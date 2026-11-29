@@ -37,7 +37,7 @@ import EditRoundModal from '@/components/match/EditRoundModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Confetti from '@/components/effects/Confetti';
 import { useMatchCelebration } from '@/components/effects/useMatchCelebration';
-import MatchMilestoneCelebrations from '@/components/milestones/MatchMilestoneCelebrations';
+import MatchSpotlights from '@/components/match/MatchSpotlights';
 import WaitingForPlayers from '@/components/match/WaitingForPlayers';
 import { gameDisplayName, rulesPathFor, toGameType } from '@/lib/games/catalog';
 import { useFullscreen } from '@/lib/hooks/useFullscreen';
@@ -395,9 +395,12 @@ export default function MatchPage() {
       </div>
 
       <Confetti active={celebrating} delayMs={CONFETTI_AFTER_CEREMONY_MS} />
-      <MatchMilestoneCelebrations
+      <MatchSpotlights
         matchId={matchId}
         currentUserId={user?.id}
+        roundsPlayed={match.roundsPlayed}
+        status={match.status}
+        playersById={playersById}
         rounds={rounds}
         roster={match.roster}
         rankPreference={match.rankPreference}

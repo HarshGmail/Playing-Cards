@@ -39,7 +39,7 @@ export default function PositionStoryCards({
             type="button"
             onClick={() => onFocus(playerId)}
             aria-pressed={isFocused}
-            className={`text-left p-3 rounded-lg border transition ${
+            className={`text-left p-3 lg:p-2 rounded-lg border transition ${
               isFocused
                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                 : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 hover:border-gray-300 dark:hover:border-gray-600'
@@ -49,7 +49,7 @@ export default function PositionStoryCards({
               <Icon className={`w-3.5 h-3.5 ${iconClassName}`} />
               {label}
             </div>
-            <div className="mt-2 flex items-center gap-2 min-w-0">
+            <div className="mt-2 lg:mt-1 flex items-center gap-2 min-w-0">
               <Avatar
                 name={playerName}
                 profilePicUrl={playersById[playerId]?.profilePicUrl}

@@ -83,11 +83,25 @@ function buildTrack(kind: RecordKind, events: PlayEvent[]): RecordTrack {
   return { records: fastestRecords(kind, reached), reached, progress: progressOf(events) };
 }
 
-export async function loadRecordBook(gameKey: string): Promise<RecordBook> {
-  const matches = await loadRecordMatches(gameKey);
+function buildRecordBook(matches: RecordMatch[]): RecordBook {
   return {
     matchWins: buildTrack('matchWins', matchWinEvents(matches)),
     gameWins: buildTrack('gameWins', gameWinEvents(matches)),
+  };
+}
+
+export async function loadRecordBook(gameKey: string): Promise<RecordBook> {
+  return buildRecordBook(await loadRecordMatches(gameKey));
+}
+
+export async function loadRecordBooksAroundMatch(
+  gameKey: string,
+  matchId: string
+): Promise<{ withMatch: RecordBook; withoutMatch: RecordBook }> {
+  const matches = await loadRecordMatches(gameKey);
+  return {
+    withMatch: buildRecordBook(matches),
+    withoutMatch: buildRecordBook(matches.filter((match) => match.matchId !== matchId)),
   };
 }
 

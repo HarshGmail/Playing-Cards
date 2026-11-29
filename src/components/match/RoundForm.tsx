@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { loadRoundDraft, saveRoundDraft } from '@/lib/hooks/useLocalStorageRoundScores';
 import {
   allScoresEntered,
+  arrowKeyTarget,
   emptyScoreDrafts,
   enterKeyAction,
   enterKeyHintFor,
@@ -107,6 +108,12 @@ export default function RoundForm({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, index: number) => {
+    const arrowTarget = arrowKeyTarget(event.key, index, players.length);
+    if (arrowTarget !== null) {
+      event.preventDefault();
+      focusPlayer(arrowTarget);
+      return;
+    }
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const action = enterKeyAction(index, players.length, canSubmit);

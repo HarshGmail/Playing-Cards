@@ -35,3 +35,12 @@ export function enterKeyHintFor(fieldIndex: number, fieldCount: number): 'next' 
 export function toSubmittedScores(playerIds: string[], drafts: ScoreDrafts) {
   return playerIds.map((playerId) => ({ playerId, value: parseInt(drafts[playerId], 10) }));
 }
+
+const ARROW_STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
+
+export function arrowKeyTarget(key: string, index: number, playerCount: number): number | null {
+  const step = ARROW_STEPS[key];
+  if (step === undefined) return null;
+  const target = index + step;
+  return target >= 0 && target < playerCount ? target : null;
+}

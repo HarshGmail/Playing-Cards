@@ -1,14 +1,21 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/fetcher';
-import type { FastestRecordsResponse, LeaderboardScope, MatchCelebration, RecordChanceView } from '@/types';
+import type {
+  FastestRecordsResponse,
+  LeaderboardScope,
+  MatchCelebration,
+  RecordChanceView,
+  RecordSetView,
+} from '@/types';
 import { recordKeys } from './keys';
 
 const RECORDS_STALE_TIME_MS = 60_000;
 const CELEBRATION_POLL_INTERVAL_MS = 5_000;
 
-interface RecordChancesResponse {
+interface MatchRecordsResponse {
   gameName: string;
   chances: RecordChanceView[];
+  recordsSet: RecordSetView[];
 }
 
 interface CelebrationsResponse {
@@ -28,11 +35,10 @@ export function useFastestRecordsQuery(game: string, scope: LeaderboardScope, su
   });
 }
 
-export function useRecordChancesQuery(matchId: string, roundsPlayed: number, enabled: boolean) {
+export function useMatchRecordsQuery(matchId: string, roundsPlayed: number, status: 'active' | 'ended') {
   return useQuery({
-    queryKey: recordKeys.onTheLine(matchId, roundsPlayed),
-    queryFn: () => apiFetch<RecordChancesResponse>(`/api/matches/${matchId}/records`),
-    enabled,
+    queryKey: recordKeys.matchRecords(matchId, roundsPlayed, status),
+    queryFn: () => apiFetch<MatchRecordsResponse>(`/api/matches/${matchId}/records`),
     staleTime: RECORDS_STALE_TIME_MS,
     placeholderData: keepPreviousData,
   });

@@ -1,6 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { RankChanges } from '@/lib/domain/rankChanges';
 import { getPositionColor } from '@/lib/domain/positionColor';
 import { POSITION_CLASSES } from '@/components/match/positionClasses';
@@ -38,7 +39,7 @@ interface StandingsTableProps {
 }
 
 const ROW_GRID =
-  'grid grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_2.75rem] sm:grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_3rem_3rem] lg:grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_2.75rem] items-center gap-x-2 sm:gap-x-3';
+  'grid grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_3rem] sm:grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_3rem_3rem] lg:grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_3.25rem_3rem] items-center gap-x-2 sm:gap-x-3';
 
 const NO_GAP = '—';
 
@@ -50,6 +51,51 @@ function formatInterval(entry: StandingsEntry): string {
   return entry.gapToAhead === null || entry.gapToAhead === 0 ? NO_GAP : `+${entry.gapToAhead}`;
 }
 
+type GapMetric = 'interval' | 'gap';
+
+const ALTERNATE_EVERY_MS = 2500;
+
+const GAP_METRICS: Record<
+  GapMetric,
+  { label: string; title: string; format: (entry: StandingsEntry) => string }
+> = {
+  interval: {
+    label: 'Int.',
+    title: 'Interval: gap to the player just above',
+    format: formatInterval,
+  },
+  gap: { label: 'Gap', title: 'Gap to the leader', format: formatGap },
+};
+
+function useAlternatingGapMetric(): GapMetric {
+  const [metric, setMetric] = useState<GapMetric>('interval');
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setMetric((current) => (current === 'interval' ? 'gap' : 'interval')),
+      ALTERNATE_EVERY_MS
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  return metric;
+}
+
+function AlternatingValue({ metric, children }: { metric: GapMetric; children: string }) {
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span
+        key={metric}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -4 }}
+        transition={{ duration: 0.18 }}
+        className="block"
+      >
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
 export default function StandingsTable({
   entries,
   playersById,
@@ -58,9 +104,11 @@ export default function StandingsTable({
   winChanceById,
   large = false,
 }: StandingsTableProps) {
+  const alternatingMetric = useAlternatingGapMetric();
+  const alternating = GAP_METRICS[alternatingMetric];
   if (entries.length === 0) {
     return (
-      <div className="p-6 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-center">
+      <div className="rounded-lg border border-gray-200 bg-white p-6 text-center dark:border-gray-700 dark:bg-gray-800">
         <p className="text-gray-600 dark:text-gray-400">No leaderboard data yet</p>
       </div>
     );
@@ -73,10 +121,10 @@ export default function StandingsTable({
   return (
     <section
       aria-label="Standings"
-      className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden"
+      className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800"
     >
       <div
-        className={`${ROW_GRID} px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700`}
+        className={`${ROW_GRID} border-b border-gray-200 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400`}
       >
         <span className="text-center">#</span>
         <span>Player</span>
@@ -84,17 +132,21 @@ export default function StandingsTable({
           Won
         </span>
         <span className="text-right">Total</span>
-        <span className="hidden sm:block lg:hidden text-right" title="Gap to the leader">
+        <span className="hidden text-right sm:block lg:hidden" title="Gap to the leader">
           Gap
         </span>
-        <span className="text-right" title="Interval: gap to the player just above">
-          Int.
+        <span className="hidden text-right sm:block lg:hidden" title={GAP_METRICS.interval.title}>
+          {GAP_METRICS.interval.label}
+        </span>
+        <span className="text-right sm:hidden lg:block" title={alternating.title}>
+          <AlternatingValue metric={alternatingMetric}>{alternating.label}</AlternatingValue>
         </span>
       </div>
 
       <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
         {entries.map((entry) => {
-          const colors = POSITION_CLASSES[getPositionColor(entry.position, entry.isLast, entry.isDnf)];
+          const colors =
+            POSITION_CLASSES[getPositionColor(entry.position, entry.isLast, entry.isDnf)];
           const change = changes.get(entry.playerId);
           const winChance = winChanceById?.get(entry.playerId);
           const identity = playersById[entry.playerId];
@@ -108,7 +160,7 @@ export default function StandingsTable({
             >
               <MovedRowFlash change={change} />
               <div
-                className={`relative h-6 w-6 justify-self-center rounded-full flex items-center justify-center text-xs font-bold ${colors.badge}`}
+                className={`relative flex h-6 w-6 items-center justify-center justify-self-center rounded-full text-xs font-bold ${colors.badge}`}
               >
                 {entry.position}
               </div>
@@ -119,10 +171,10 @@ export default function StandingsTable({
                     userName={identity?.username ?? ''}
                     displayName={entry.name}
                     profilePicUrl={identity?.profilePicUrl}
-                    className="text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
+                    className="text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
                   />
                   {entry.isSharedPosition && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400 ml-1">(tied)</span>
+                    <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">(tied)</span>
                   )}
                   <StreakBadge
                     kind="game"
@@ -135,7 +187,7 @@ export default function StandingsTable({
                   <p className="text-xs text-gray-500 dark:text-gray-400">Did Not Finish</p>
                 )}
                 {winChance !== undefined && !entry.isDnf && (
-                  <p className="text-xs text-blue-700 dark:text-blue-300 tabular-nums">
+                  <p className="text-xs tabular-nums text-blue-700 dark:text-blue-300">
                     {formatWinChance(winChance)} to win
                   </p>
                 )}
@@ -143,14 +195,21 @@ export default function StandingsTable({
               <p className="relative text-center font-semibold tabular-nums text-gray-700 dark:text-gray-200">
                 {entry.gamesWon}
               </p>
-              <p className={`relative text-right font-bold tabular-nums text-gray-900 dark:text-white ${totalSize}`}>
+              <p
+                className={`relative text-right font-bold tabular-nums text-gray-900 dark:text-white ${totalSize}`}
+              >
                 {entry.total}
               </p>
-              <p className="relative hidden sm:block lg:hidden text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
+              <p className="relative hidden text-right text-xs tabular-nums text-gray-500 dark:text-gray-400 sm:block lg:hidden">
                 {formatGap(entry)}
               </p>
-              <p className="relative text-right text-xs font-semibold tabular-nums text-gray-700 dark:text-gray-300">
+              <p className="relative hidden text-right text-xs font-semibold tabular-nums text-gray-700 dark:text-gray-300 sm:block lg:hidden">
                 {formatInterval(entry)}
+              </p>
+              <p className="relative text-right text-xs font-semibold tabular-nums text-gray-700 dark:text-gray-300 sm:hidden lg:block">
+                <AlternatingValue metric={alternatingMetric}>
+                  {alternating.format(entry)}
+                </AlternatingValue>
               </p>
             </motion.div>
           );
