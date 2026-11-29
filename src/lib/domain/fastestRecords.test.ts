@@ -7,6 +7,7 @@ import {
   progressOf,
   reachedBy,
   RECORD_THRESHOLDS,
+  recordsSetInMatch,
   recordsOnTheLine,
   type PlayEvent,
   type RecordMatch,
@@ -196,5 +197,34 @@ describe('recordsOnTheLine', () => {
       gameWinProgress: noGameWinThresholdInReach,
     });
     expect(chances).toEqual([expect.objectContaining({ kind: 'matchWins', threshold: 1, record: null })]);
+  });
+});
+
+describe('recordsSetInMatch', () => {
+  const achievement = (playerId: string, count: number, matchId: string) => ({
+    playerId,
+    count,
+    at: '2026-11-28T00:00:00Z',
+    matchId,
+    sequence: 0,
+  });
+
+  it('lists records this match set, with the record they replaced', () => {
+    const set = recordsSetInMatch(
+      'm2',
+      [
+        { kind: 'matchWins', threshold: 5, holder: achievement('harsh', 7, 'm2') },
+        { kind: 'matchWins', threshold: 10, holder: achievement('bot', 20, 'm1') },
+        { kind: 'matchWins', threshold: 1, holder: achievement('new', 1, 'm2') },
+      ],
+      [
+        { kind: 'matchWins', threshold: 5, holder: achievement('vinay', 9, 'm1') },
+        { kind: 'matchWins', threshold: 10, holder: achievement('bot', 20, 'm1') },
+      ]
+    );
+    expect(set.map((s) => [s.threshold, s.holder.playerId, s.previous?.playerId ?? null])).toEqual([
+      [5, 'harsh', 'vinay'],
+      [1, 'new', null],
+    ]);
   });
 });

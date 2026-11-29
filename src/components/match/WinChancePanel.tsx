@@ -31,7 +31,7 @@ export default function WinChancePanel({ forecast, playersById, nameById }: WinC
   return (
     <section
       aria-labelledby="win-chance-title"
-      className="space-y-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-800"
+      className="space-y-3 lg:space-y-2 rounded-lg bg-gray-50 p-4 lg:p-3 dark:bg-gray-800"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3
@@ -44,7 +44,7 @@ export default function WinChancePanel({ forecast, playersById, nameById }: WinC
         <p className="text-xs text-gray-500 dark:text-gray-400">{progressLabel(forecast)}</p>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-2 lg:space-y-1.5">
         {forecast.players.map((player) => {
           const name = nameById.get(player.playerId) ?? 'Unknown';
           const identity = playersById[player.playerId];

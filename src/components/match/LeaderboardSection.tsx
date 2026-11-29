@@ -192,7 +192,7 @@ export default function LeaderboardSection({
           {roundEntry && <div ref={roundEntryRef}>{roundEntry}</div>}
         </div>
 
-        <div className="space-y-4 min-w-0 lg:col-span-7 xl:col-span-8">
+        <div className="space-y-4 lg:space-y-3 min-w-0 lg:col-span-7 xl:col-span-8">
           <LiveChartPanel
             entries={entries}
             rounds={rounds}
@@ -212,37 +212,34 @@ export default function LeaderboardSection({
             active={!ended}
             playersById={playersById}
           />
+          {(bestRound || mostConsistent) && (
+            <div className="grid grid-cols-2 gap-3">
+              {mostConsistent && (
+                <div className="rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    Most consistent
+                  </p>
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{mostConsistent.name}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">std dev {mostConsistent.stdDev.toFixed(1)}</p>
+                </div>
+              )}
+              {bestRound && (
+                <div className="rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    Best single round
+                  </p>
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{bestRound.name}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {rankPreference === 'highest-first'
+                      ? `${bestRound.value} in round ${bestRound.round}`
+                      : `won round ${bestRound.round} by ${bestRound.margin} pts`}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {(bestRound || mostConsistent) && (
-        <div className="grid md:grid-cols-2 gap-4">
-          {mostConsistent && (
-            <div className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">
-              <p className="text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400">
-                MOST CONSISTENT
-              </p>
-              <p className="font-semibold text-gray-900 dark:text-white">{mostConsistent.name}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                std dev {mostConsistent.stdDev.toFixed(1)}
-              </p>
-            </div>
-          )}
-          {bestRound && (
-            <div className="p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">
-              <p className="text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400">
-                BEST SINGLE ROUND
-              </p>
-              <p className="font-semibold text-gray-900 dark:text-white">{bestRound.name}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {rankPreference === 'highest-first'
-                  ? `${bestRound.value} in round ${bestRound.round}`
-                  : `won round ${bestRound.round} by ${bestRound.margin} pts`}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
 
       <AnimatePresence>
         {roundMoment && (

@@ -220,3 +220,25 @@ export function recordsOnTheLine({
     ].filter((chance): chance is RecordChance => chance !== null)
   );
 }
+
+export interface RecordSet {
+  kind: RecordKind;
+  threshold: number;
+  holder: Achievement;
+  previous: Achievement | null;
+}
+
+export function recordsSetInMatch(
+  matchId: string,
+  records: FastestRecord[],
+  recordsWithoutMatch: FastestRecord[]
+): RecordSet[] {
+  return records
+    .filter((record) => record.holder.matchId === matchId)
+    .map((record) => ({
+      kind: record.kind,
+      threshold: record.threshold,
+      holder: record.holder,
+      previous: recordsWithoutMatch.find((other) => other.threshold === record.threshold)?.holder ?? null,
+    }));
+}

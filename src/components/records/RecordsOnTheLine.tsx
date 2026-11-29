@@ -2,7 +2,7 @@
 
 import { Flag } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
-import { useRecordChancesQuery } from '@/lib/queries/records';
+import { useMatchRecordsQuery } from '@/lib/queries/records';
 import { describeChance, describeRecordToBeat } from '@/lib/domain/recordCopy';
 import type { PlayersById, RecordChanceView } from '@/types';
 
@@ -19,14 +19,14 @@ function chanceCopy(chance: RecordChanceView) {
 }
 
 export default function RecordsOnTheLine({ matchId, roundsPlayed, active, playersById }: RecordsOnTheLineProps) {
-  const { data } = useRecordChancesQuery(matchId, roundsPlayed, active);
+  const { data } = useMatchRecordsQuery(matchId, roundsPlayed, active ? 'active' : 'ended');
   const chances = data?.chances ?? [];
   if (!active || chances.length === 0) return null;
 
   return (
     <section
       aria-labelledby="records-on-the-line-heading"
-      className="rounded-lg border border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 dark:border-violet-800/60 dark:from-violet-900/20 dark:to-fuchsia-900/10"
+      className="rounded-lg border border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 lg:p-3 dark:border-violet-800/60 dark:from-violet-900/20 dark:to-fuchsia-900/10"
     >
       <h3
         id="records-on-the-line-heading"
@@ -38,7 +38,7 @@ export default function RecordsOnTheLine({ matchId, roundsPlayed, active, player
       <p className="mt-0.5 text-xs text-violet-700/80 dark:text-violet-300/80">
         Fastest-to records in {data?.gameName} someone here could break this match.
       </p>
-      <ul className="mt-3 space-y-2.5">
+      <ul className="mt-3 space-y-2.5 lg:mt-2 lg:space-y-2">
         {chances.map((chance) => {
           const { headline, recordLine } = chanceCopy(chance);
           const identity = playersById[chance.playerId];

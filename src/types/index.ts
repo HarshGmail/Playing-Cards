@@ -254,6 +254,13 @@ export interface RecordChanceView {
   record: RecordHolder | null;
 }
 
+export interface RecordSetView {
+  kind: RecordKind;
+  threshold: number;
+  holder: RecordHolder;
+  previous: RecordHolder | null;
+}
+
 export interface MatchCelebration {
   id: string;
   userId: string;

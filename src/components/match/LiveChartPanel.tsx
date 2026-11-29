@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useChartHeight } from './useChartHeight';
 import dynamic from 'next/dynamic';
 import type { LeaderboardEntry, PlayersById, RosterEntry } from '@/types';
 
@@ -24,7 +25,6 @@ const CHART_MODES = [
 
 type ChartMode = (typeof CHART_MODES)[number]['value'];
 
-const FULLSCREEN_CHART_HEIGHT = 520;
 
 interface LiveChartPanelProps {
   entries: LeaderboardEntry[];
@@ -48,7 +48,7 @@ export default function LiveChartPanel({
   fullscreen,
 }: LiveChartPanelProps) {
   const [mode, setMode] = useState<ChartMode>('positions');
-  const height = fullscreen ? FULLSCREEN_CHART_HEIGHT : undefined;
+  const height = useChartHeight(fullscreen);
   const activeMode = CHART_MODES.find((option) => option.value === mode)!;
 
   return (

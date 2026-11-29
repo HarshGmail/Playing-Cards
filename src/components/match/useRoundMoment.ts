@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { latestRoundNumber, momentFromRounds, type RoundMoment } from '@/lib/domain/roundMoments';
+import { useSpotlightStore } from '@/lib/store/spotlightStore';
 
 interface RoundMomentInput {
   rounds: Array<{ round: number; scores: Array<{ playerId: string; value: number; wrongShow?: boolean }> }>;
@@ -28,6 +29,12 @@ export function useRoundMoment({ rounds, roster, rankPreference, tiebreakers, en
     const moment = momentFromRounds(rounds, roster, rankPreference, tiebreakers);
     if (moment) setShown({ moment, round: latest });
   }, [rounds, roster, rankPreference, tiebreakers, enabled]);
+
+  const setRoundMomentActive = useSpotlightStore((state) => state.setRoundMomentActive);
+  useEffect(() => {
+    setRoundMomentActive(shown !== null);
+    return () => setRoundMomentActive(false);
+  }, [shown, setRoundMomentActive]);
 
   const dismiss = useCallback(() => setShown(null), []);
   return { shown, dismiss };

@@ -17,7 +17,7 @@ import type { PlayersById } from '@/types';
 import { POSITION_CLASSES } from './positionClasses';
 
 const SHUFFLE_DELAY_MS = 450;
-const VISIBLE_MS = 2400;
+const VISIBLE_MS = 5000;
 const ROW_SPRING = { type: 'spring', stiffness: 380, damping: 30 } as const;
 
 interface RoundMomentOverlayProps {
@@ -135,7 +135,15 @@ export default function RoundMomentOverlay({ moment, round, playersById, onDone 
   const [firstStreak] = moment.streaks;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[75] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+      <motion.div
+        aria-hidden
+        onClick={onDone}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="absolute inset-0 bg-gray-950/40 backdrop-blur-[2px]"
+      />
       <motion.button
         type="button"
         onClick={onDone}
@@ -144,7 +152,7 @@ export default function RoundMomentOverlay({ moment, round, playersById, onDone 
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: -16 }}
         transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-        className="pointer-events-auto w-full max-w-sm rounded-2xl border border-gray-200 bg-white/95 p-5 text-left shadow-2xl backdrop-blur dark:border-gray-700 dark:bg-gray-900/95"
+        className="relative w-full max-w-md rounded-2xl border border-gray-200 bg-white/95 p-5 text-left shadow-2xl backdrop-blur dark:border-gray-700 dark:bg-gray-900/95"
       >
         <p className="mb-2 text-center text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
           After round {round}
