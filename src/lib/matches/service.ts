@@ -223,6 +223,7 @@ export async function createMatch(
     gameType: input.gameType,
     gameLabel: input.gameLabel,
     targetRounds: input.targetRounds,
+    ...(input.playMode === 'online' ? { playMode: input.playMode, deckCount: input.deckCount } : {}),
     status: 'active',
     deletedAt: null,
     tiebreakers: input.tiebreakers,
@@ -297,9 +298,38 @@ export async function submitRound({
   clientRoundId?: string;
 }): Promise<SubmittedRound> {
   const match = await findMatchDocument(matchId);
-
   if (match.creatorId !== userId) throw FORBIDDEN();
+  return recordRoundForMatch({ match, matchId, enteredBy: userId, scores, clientRoundId });
+}
 
+export async function recordRound({
+  matchId,
+  enteredBy,
+  scores,
+  clientRoundId,
+}: {
+  matchId: string;
+  enteredBy: string;
+  scores: RoundScore[];
+  clientRoundId?: string;
+}): Promise<SubmittedRound> {
+  const match = await findMatchDocument(matchId);
+  return recordRoundForMatch({ match, matchId, enteredBy, scores, clientRoundId });
+}
+
+async function recordRoundForMatch({
+  match,
+  matchId,
+  enteredBy,
+  scores,
+  clientRoundId,
+}: {
+  match: Match;
+  matchId: string;
+  enteredBy: string;
+  scores: RoundScore[];
+  clientRoundId?: string;
+}): Promise<SubmittedRound> {
   if (clientRoundId) {
     const alreadyRecorded = await (await getScores()).findOne(
       { matchId, clientRoundId },
@@ -339,7 +369,7 @@ export async function submitRound({
     round: nextRound,
     playerId: score.playerId,
     value: score.value,
-    enteredBy: userId,
+    enteredBy,
     enteredAt: new Date(),
     editHistory: [],
     ...(score.wrongShow ? { wrongShow: true } : {}),
@@ -362,7 +392,7 @@ export async function submitRound({
     match,
     round: nextRound,
     scores,
-    scoredBy: userId,
+    scoredBy: enteredBy,
     edited: false,
   }).catch((err) => logError('submit-round', err));
 

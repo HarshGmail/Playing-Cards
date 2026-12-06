@@ -1,8 +1,18 @@
 import { z } from 'zod';
 import { canonicalGameLabel } from '@/lib/games/catalog';
+import {
+  DEFAULT_DECK_COUNT,
+  DEFAULT_PLAY_MODE,
+  MAX_DECK_COUNT,
+  PLAY_MODES,
+  supportsOnlinePlay,
+  type PlayMode,
+} from '@/lib/games/playMode';
 
 export const MAX_TARGET_ROUNDS = 20;
 const targetRoundsSchema = z.number().int().min(1).max(MAX_TARGET_ROUNDS).nullable();
+const deckCountSchema = z.number().int().min(1).max(MAX_DECK_COUNT);
+const playModeSchema = z.enum(PLAY_MODES as [PlayMode, ...PlayMode[]]);
 
 export const createMatchSchema = z
   .object({
@@ -19,14 +29,20 @@ export const createMatchSchema = z
     spectatorIds: z.array(z.string()).optional().default([]),
     targetRounds: targetRoundsSchema.optional().default(null),
     addDirectly: z.boolean().optional().default(false),
+    playMode: playModeSchema.optional().default(DEFAULT_PLAY_MODE),
+    deckCount: deckCountSchema.optional().default(DEFAULT_DECK_COUNT),
   })
-  .transform((data) => ({
-    ...data,
-    // A label only means anything for 'other'. Normalising here keeps every
-    // consumer from having to special-case an empty string.
-    gameLabel:
-      data.gameType === 'other' && data.gameLabel ? canonicalGameLabel(data.gameLabel) : null,
-  }));
+  .transform((data) => {
+    const gameLabel = data.gameType === 'other' && data.gameLabel ? canonicalGameLabel(data.gameLabel) : null;
+    const playMode: PlayMode = supportsOnlinePlay(data.gameType, gameLabel) ? data.playMode : DEFAULT_PLAY_MODE;
+    return {
+      ...data,
+      // A label only means anything for 'other'. Normalising here keeps every
+      // consumer from having to special-case an empty string.
+      gameLabel,
+      playMode,
+    };
+  });
 
 export const updateMatchSettingsSchema = z
   .object({
@@ -35,6 +51,7 @@ export const updateMatchSettingsSchema = z
     gameType: z.enum(['least-count', 'other']),
     gameLabel: z.string().trim().max(50).optional(),
     targetRounds: targetRoundsSchema.optional().default(null),
+    deckCount: deckCountSchema.optional(),
   })
   .refine((data) => data.gameType !== 'other' || !!data.gameLabel, {
     message: 'Name the game you are playing',

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FriendMatchCard, GameType, MatchSummary } from '@/types';
+import type { FriendMatchCard, GameType, MatchSummary, PlayMode } from '@/types';
 import { apiFetch } from '@/lib/api/fetcher';
 import { gameKeys, matchKeys } from './keys';
 
@@ -19,6 +19,8 @@ interface CreateMatchRequest {
   spectatorIds?: string[];
   targetRounds?: number | null;
   addDirectly?: boolean;
+  playMode?: PlayMode;
+  deckCount?: number;
 }
 
 interface CreateMatchResponse {

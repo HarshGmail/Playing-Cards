@@ -1,4 +1,6 @@
 import { Collection } from 'mongodb';
+import type { ShowdownTable } from '@/lib/domain/onlineShowdown';
+import type { PlayMode } from '@/lib/games/playMode';
 import { getDb } from './client';
 
 export interface User {
@@ -57,6 +59,8 @@ export interface Match {
   /** Free-text game name, set only when gameType is 'other'. */
   gameLabel?: string | null;
   targetRounds?: number | null;
+  playMode?: PlayMode;
+  deckCount?: number;
   status: 'active' | 'ended';
   deletedAt: Date | null;
   tiebreakers: string[];
@@ -79,6 +83,16 @@ export interface Score {
   wrongShow?: boolean;
   clientRoundId?: string;
   editHistory: Array<{ from: number; to: number; at: Date; by: string }>;
+}
+
+export interface OnlineShowdownGame {
+  _id: string;
+  matchId: string;
+  version: number;
+  dealCount: number;
+  table: ShowdownTable | null;
+  roundRecorded: boolean;
+  updatedAt: Date;
 }
 
 export interface Friendship {
@@ -314,4 +328,9 @@ export async function getShareLinks(): Promise<Collection<ShareLink>> {
 export async function getNotifications(): Promise<Collection<Notification>> {
   const db = await getDb();
   return db.collection<Notification>('notifications');
+}
+
+export async function getOnlineShowdownGames(): Promise<Collection<OnlineShowdownGame>> {
+  const db = await getDb();
+  return db.collection<OnlineShowdownGame>('onlineShowdownGames');
 }

@@ -90,6 +90,7 @@ export async function PATCH(
           gameType: settings.gameType,
           gameLabel: settings.gameLabel,
           targetRounds: settings.targetRounds,
+          ...(settings.deckCount ? { deckCount: settings.deckCount } : {}),
           tiebreakers: alignTiebreakers(match.tiebreakers, settings.rankPreference),
         },
         $inc: { version: 1 },

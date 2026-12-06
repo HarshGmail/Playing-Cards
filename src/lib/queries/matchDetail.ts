@@ -354,6 +354,7 @@ export interface MatchSettings {
   gameType: GameType;
   gameLabel?: string;
   targetRounds: number | null;
+  deckCount?: number;
 }
 
 export function useUpdateMatchSettingsMutation(matchId: string) {

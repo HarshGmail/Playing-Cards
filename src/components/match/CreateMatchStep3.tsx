@@ -14,6 +14,7 @@ import {
 import { useCreateMatchMutation } from '@/lib/queries/matches';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import type { GameType } from '@/lib/games/catalog';
+import type { PlayMode } from '@/lib/games/playMode';
 
 interface Step3Props {
   name: string;
@@ -22,6 +23,8 @@ interface Step3Props {
   gameType: GameType;
   gameLabel?: string;
   targetRounds: number | null;
+  playMode: PlayMode;
+  deckCount: number;
   tiebreakers: string[];
   onBack: () => void;
 }
@@ -39,6 +42,8 @@ export default function CreateMatchStep3({
   gameType,
   gameLabel,
   targetRounds,
+  playMode,
+  deckCount,
   tiebreakers,
   onBack,
 }: Step3Props) {
@@ -130,6 +135,8 @@ export default function CreateMatchStep3({
         gameType,
         gameLabel,
         targetRounds,
+        playMode,
+        deckCount,
         tiebreakers,
         players: players.map((p) => p.id),
         spectatorIds: spectators.map((s) => s.id),

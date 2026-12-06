@@ -1,6 +1,16 @@
 import type { GameType } from '@/lib/games/catalog';
+import type { PlayMode } from '@/lib/games/playMode';
 
-export type { GameType };
+export type { GameType, PlayMode };
+export type {
+  OnlinePhase,
+  OnlineSeatView,
+  OnlineShowdownView,
+  OnlineTableView,
+  PickSource,
+  PublicTableEvent,
+  ShowdownReveal,
+} from '@/lib/domain/onlineShowdown';
 
 export interface User {
   id: string;
@@ -29,6 +39,8 @@ export interface Match {
   /** Free-text game name, present only when gameType is 'other'. */
   gameLabel?: string | null;
   targetRounds?: number | null;
+  playMode?: PlayMode;
+  deckCount?: number;
   status: 'active' | 'ended';
   tiebreakers: string[];
   roster: RosterEntry[];
