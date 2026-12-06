@@ -1,3 +1,6 @@
+import { recordGoal, recordSpent } from '@/lib/domain/recordCopy';
+import type { RecordKind } from '@/lib/domain/fastestRecords';
+
 export interface FormattableNotification {
   type: string;
   payload: Record<string, unknown>;
@@ -53,6 +56,32 @@ function formatMilestone(payload: Record<string, unknown>): FormattedNotificatio
     .filter(Boolean)
     .join(' ');
   return { title: 'Milestone unlocked', body: headline, url: MILESTONES_URL };
+}
+
+function recordKindOf(value: unknown): RecordKind | null {
+  return value === 'matchWins' || value === 'gameWins' ? value : null;
+}
+
+function positiveCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function formatRecordSet(payload: Record<string, unknown>): FormattedNotification {
+  const kind = recordKindOf(payload.kind);
+  const threshold = positiveCount(payload.threshold);
+  const count = positiveCount(payload.count);
+  const url = matchUrl(payload);
+  if (!kind || !threshold || !count) return { title: 'New record 🏆', body: 'You set a new fastest-to record', url };
+  const gameName = text(payload.gameName);
+  const inGame = gameName ? ` in ${gameName}` : '';
+  const previousName = text(payload.previousName);
+  const previousCount = positiveCount(payload.previousCount);
+  const beaten = previousName && previousCount ? `. Beat ${previousName}'s ${previousCount.toLocaleString('en-IN')}` : '';
+  return {
+    title: 'New record 🏆',
+    body: `Fastest to ${recordGoal(kind, threshold)}${inGame}, ${recordSpent(kind, count)}${beaten}`,
+    url,
+  };
 }
 
 function formatRoundScored(payload: Record<string, unknown>): FormattedNotification {
@@ -143,6 +172,8 @@ export function formatNotification(notification: FormattableNotification): Forma
       return formatMatchWon(p);
     case 'milestone':
       return formatMilestone(p);
+    case 'record-set':
+      return formatRecordSet(p);
     case 'game-time':
       return {
         title: 'Game time 🃏',

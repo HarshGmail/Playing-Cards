@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canonicalGameLabel } from '@/lib/games/catalog';
 
 export const MAX_TARGET_ROUNDS = 20;
 const targetRoundsSchema = z.number().int().min(1).max(MAX_TARGET_ROUNDS).nullable();
@@ -24,7 +25,7 @@ export const createMatchSchema = z
     // A label only means anything for 'other'. Normalising here keeps every
     // consumer from having to special-case an empty string.
     gameLabel:
-      data.gameType === 'other' && data.gameLabel ? data.gameLabel : null,
+      data.gameType === 'other' && data.gameLabel ? canonicalGameLabel(data.gameLabel) : null,
   }));
 
 export const updateMatchSettingsSchema = z
@@ -41,7 +42,7 @@ export const updateMatchSettingsSchema = z
   })
   .transform((data) => ({
     ...data,
-    gameLabel: data.gameType === 'other' && data.gameLabel ? data.gameLabel : null,
+    gameLabel: data.gameType === 'other' && data.gameLabel ? canonicalGameLabel(data.gameLabel) : null,
   }));
 
 export const submitRoundSchema = z.object({

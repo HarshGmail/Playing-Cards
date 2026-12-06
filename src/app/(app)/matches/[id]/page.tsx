@@ -398,8 +398,6 @@ export default function MatchPage() {
       <MatchSpotlights
         matchId={matchId}
         currentUserId={user?.id}
-        roundsPlayed={match.roundsPlayed}
-        status={match.status}
         playersById={playersById}
         rounds={rounds}
         roster={match.roster}

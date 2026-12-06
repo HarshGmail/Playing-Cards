@@ -24,6 +24,38 @@ describe('formatNotification', () => {
     });
   });
 
+  it('formats a record set with the game, pace and the record it beat', () => {
+    const result = formatNotification({
+      type: 'record-set',
+      payload: {
+        matchId: 'm1',
+        gameName: 'Least Showdown',
+        kind: 'gameWins',
+        threshold: 10,
+        count: 18,
+        previousName: 'Vinay',
+        previousCount: 22,
+      },
+    });
+    expect(result).toEqual({
+      title: 'New record 🏆',
+      body: "Fastest to 10 game wins in Least Showdown, in 18 games. Beat Vinay's 22",
+      url: '/matches/m1',
+    });
+  });
+
+  it('formats a first-ever record without a beaten holder', () => {
+    const result = formatNotification({
+      type: 'record-set',
+      payload: { matchId: 'm1', gameName: 'UNO', kind: 'matchWins', threshold: 1, count: 1 },
+    });
+    expect(result.body).toBe('Fastest to 1 match win in UNO, in 1 match');
+  });
+
+  it('falls back to a generic record body when the payload is incomplete', () => {
+    expect(formatNotification({ type: 'record-set', payload: {} }).body).toBe('You set a new fastest-to record');
+  });
+
   it('falls back to a generic milestone body when the payload is incomplete', () => {
     const result = formatNotification({ type: 'milestone', payload: {} });
     expect(result.body).toBe('New milestone');

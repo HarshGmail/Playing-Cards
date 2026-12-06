@@ -1,11 +1,23 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { GAMES, GAME_TYPES, NAMED_VARIANTS } from '@/lib/games/catalog';
+import { GAMES, GAME_TYPES, namedVariantsIn } from '@/lib/games/catalog';
 
 export const metadata: Metadata = {
   title: 'Game Rules | Playing Cards',
   description: 'House rules for the card games this app keeps score for.',
 };
+
+const RULES_CARD_CLASS =
+  'block rounded-lg border border-gray-200 dark:border-gray-800 p-4 hover:border-blue-500 dark:hover:border-blue-500 transition';
+
+function RulesCard({ href, title, blurb }: { href: string; title: string; blurb: string }) {
+  return (
+    <Link href={href} className={RULES_CARD_CLASS}>
+      <span className="font-semibold text-gray-900 dark:text-white">{title}</span>
+      <span className="block mt-1 text-sm text-gray-600 dark:text-gray-400">{blurb}</span>
+    </Link>
+  );
+}
 
 export default function RulesIndexPage() {
   const documented = GAME_TYPES.map((type) => GAMES[type]).filter(
@@ -23,28 +35,24 @@ export default function RulesIndexPage() {
       <ul className="mt-8 space-y-3">
         {documented.map((game) => (
           <li key={game.type}>
-            <Link
-              href={game.rulesPath as string}
-              className="block rounded-lg border border-gray-200 dark:border-gray-800 p-4 hover:border-blue-500 dark:hover:border-blue-500 transition"
-            >
-              <span className="font-semibold text-gray-900 dark:text-white">
-                {game.label}
-              </span>
-              <span className="block mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {game.blurb}
-              </span>
-            </Link>
+            <RulesCard href={game.rulesPath as string} title={game.label} blurb={game.blurb} />
           </li>
         ))}
-        {NAMED_VARIANTS.map((variant) => (
+        {namedVariantsIn('least-count').map((variant) => (
           <li key={variant.key}>
-            <Link
-              href={variant.rulesPath}
-              className="block rounded-lg border border-gray-200 dark:border-gray-800 p-4 hover:border-blue-500 dark:hover:border-blue-500 transition"
-            >
-              <span className="font-semibold text-gray-900 dark:text-white">{variant.label}</span>
-              <span className="block mt-1 text-sm text-gray-600 dark:text-gray-400">{variant.blurb}</span>
-            </Link>
+            <RulesCard href={variant.rulesPath} title={variant.label} blurb={variant.blurb} />
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mt-10 text-xl font-bold text-gray-900 dark:text-white">UNO</h2>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+        How each format plays. Scoring is up to your table: pick highest or lowest wins when you create the match.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {namedVariantsIn('uno').map((variant) => (
+          <li key={variant.key}>
+            <RulesCard href={variant.rulesPath} title={variant.label} blurb={variant.blurb} />
           </li>
         ))}
       </ul>

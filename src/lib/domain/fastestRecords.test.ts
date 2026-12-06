@@ -7,8 +7,11 @@ import {
   progressOf,
   reachedBy,
   RECORD_THRESHOLDS,
+  recordSetKey,
+  recordsSetAcrossKinds,
   recordsSetInMatch,
   recordsOnTheLine,
+  unannouncedRecordsSet,
   type PlayEvent,
   type RecordMatch,
 } from './fastestRecords';
@@ -226,5 +229,50 @@ describe('recordsSetInMatch', () => {
       [5, 'harsh', 'vinay'],
       [1, 'new', null],
     ]);
+  });
+});
+
+describe('recordsSetAcrossKinds', () => {
+  const achievement = (playerId: string, count: number, matchId: string) => ({
+    playerId,
+    count,
+    at: '2026-12-01T00:00:00Z',
+    matchId,
+    sequence: 0,
+  });
+
+  it('collects match-win and game-win records set in the match', () => {
+    const withMatch = {
+      matchWins: { records: [{ kind: 'matchWins' as const, threshold: 1, holder: achievement('akash', 1, 'm9') }] },
+      gameWins: { records: [{ kind: 'gameWins' as const, threshold: 10, holder: achievement('harsh', 18, 'm9') }] },
+    };
+    const withoutMatch = {
+      matchWins: { records: [] },
+      gameWins: { records: [{ kind: 'gameWins' as const, threshold: 10, holder: achievement('vinay', 22, 'm1') }] },
+    };
+
+    const set = recordsSetAcrossKinds('m9', withMatch, withoutMatch);
+
+    expect(set.map(recordSetKey)).toEqual(['matchWins:1:akash:1', 'gameWins:10:harsh:18']);
+    expect(set[1].previous?.playerId).toBe('vinay');
+  });
+});
+
+describe('unannouncedRecordsSet', () => {
+  const record = (playerId: string, count: number) => ({
+    kind: 'gameWins' as const,
+    threshold: 10,
+    holder: { playerId, count, at: '2026-12-01T00:00:00Z', matchId: 'm9', sequence: 0 },
+    previous: null,
+  });
+
+  it('skips records already announced for the same holder and count', () => {
+    const announced = new Set(['gameWins:10:harsh:18']);
+    expect(unannouncedRecordsSet([record('harsh', 18)], announced)).toEqual([]);
+  });
+
+  it('announces again when an edited round changes the count', () => {
+    const announced = new Set(['gameWins:10:harsh:18']);
+    expect(unannouncedRecordsSet([record('harsh', 17)], announced)).toHaveLength(1);
   });
 });

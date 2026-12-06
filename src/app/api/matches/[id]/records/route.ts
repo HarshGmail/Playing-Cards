@@ -4,7 +4,7 @@ import { success, notFound, error, forbidden } from '@/lib/api/respond';
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { loadViewableMatch } from '@/lib/api/viewableMatch';
 import { ratingGameFor } from '@/lib/games/catalog';
-import { recordsOnTheLine, recordsSetInMatch, type Achievement } from '@/lib/domain/fastestRecords';
+import { recordsOnTheLine, recordsSetAcrossKinds, type Achievement } from '@/lib/domain/fastestRecords';
 import { loadIdentities, UNKNOWN_IDENTITY, type PlayerIdentity } from '@/lib/stats/identities';
 import { loadRecordBooksAroundMatch, toRecordHolder } from '@/lib/stats/fastestRecords';
 import type { RecordChanceView, RecordSetView } from '@/types';
@@ -42,10 +42,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const game = ratingGameFor(match.gameType, match.gameLabel);
     const { withMatch, withoutMatch } = await loadRecordBooksAroundMatch(game.key, params.id);
 
-    const recordsSet = [
-      ...recordsSetInMatch(params.id, withMatch.matchWins.records, withoutMatch.matchWins.records),
-      ...recordsSetInMatch(params.id, withMatch.gameWins.records, withoutMatch.gameWins.records),
-    ];
+    const recordsSet = recordsSetAcrossKinds(params.id, withMatch, withoutMatch);
     const chances =
       match.status === 'active'
         ? recordsOnTheLine({

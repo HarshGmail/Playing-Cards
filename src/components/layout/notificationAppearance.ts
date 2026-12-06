@@ -76,6 +76,7 @@ const APPEARANCE_BY_TYPE: Record<NotificationType, NotificationAppearance> = {
   'round-scored': { icon: Calculator, ...SLATE },
   'match-won': { icon: Trophy, ...GOLD },
   milestone: { icon: Sparkles, ...MILESTONE },
+  'record-set': { icon: Trophy, ...GOLD },
   'game-time': { icon: AlarmClock, ...VIOLET },
   'avatar-removed': { icon: ImageOff, ...RED },
   announcement: { icon: Megaphone, ...VIOLET },

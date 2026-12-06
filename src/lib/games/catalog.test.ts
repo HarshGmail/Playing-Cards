@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { gameDisplayName, isLeastShowdown, ratingGameFor, rulesPathFor, toGameType } from './catalog';
+import {
+  gameDisplayName,
+  canonicalGameLabel,
+  isLeastShowdown,
+  NAMED_VARIANTS,
+  namedVariantFor,
+  namedVariantsIn,
+  ratingGameFor,
+  rulesPathFor,
+  toGameType,
+} from './catalog';
 
 describe('toGameType', () => {
   it('passes through known game types', () => {
@@ -84,5 +94,45 @@ describe('ratingGameFor', () => {
   it('falls back to a shared key when an other game has no usable name', () => {
     expect(ratingGameFor('other', null).key).toBe('other');
     expect(ratingGameFor('other', '???').key).toBe('other');
+  });
+});
+
+describe('named variants', () => {
+  it('keys every variant by the rating key its label produces', () => {
+    for (const variant of NAMED_VARIANTS) {
+      expect(ratingGameFor('other', variant.label).key).toBe(variant.key);
+    }
+  });
+
+  it('lists the four UNO formats under the UNO family', () => {
+    expect(namedVariantsIn('uno').map((variant) => variant.label)).toEqual([
+      'UNO',
+      "Liar's UNO",
+      'UNO No Mercy',
+      'UNO Flip',
+    ]);
+  });
+
+  it('links each UNO format to its own rules page, whatever the casing typed', () => {
+    expect(rulesPathFor('other', 'uno')).toBe('/rules/uno');
+    expect(rulesPathFor('other', "liar's uno")).toBe('/rules/liars-uno');
+    expect(rulesPathFor('other', 'UNO  no mercy')).toBe('/rules/uno-no-mercy');
+    expect(rulesPathFor('other', 'Uno Flip')).toBe('/rules/uno-flip');
+  });
+
+  it('keeps the UNO formats apart as separate games', () => {
+    expect(namedVariantFor('other', 'UNO Flip')?.key).toBe('uno-flip');
+    expect(namedVariantFor('other', 'UNO Flip Plus')).toBeNull();
+  });
+});
+
+describe('canonicalGameLabel', () => {
+  it('rewrites a typed name of a known format to its official label', () => {
+    expect(canonicalGameLabel('uno no mercy')).toBe('UNO No Mercy');
+    expect(canonicalGameLabel('least  showdown')).toBe('Least Showdown');
+  });
+
+  it('leaves any other game exactly as typed', () => {
+    expect(canonicalGameLabel('Exploding Kittens')).toBe('Exploding Kittens');
   });
 });

@@ -80,11 +80,20 @@ export function rulesPathFor(gameType: GameType | undefined, gameLabel?: string 
   return GAMES[toGameType(gameType)].rulesPath ?? namedVariantFor(gameType, gameLabel)?.rulesPath ?? null;
 }
 
+export type GameFamily = 'least-count' | 'uno';
+
+export const GAME_FAMILY_LABELS: Record<GameFamily, string> = {
+  'least-count': 'Least Count',
+  uno: 'UNO',
+};
+
 export interface NamedVariant {
   key: string;
   label: string;
   blurb: string;
   rulesPath: string;
+  family: GameFamily;
+  defaultRankPreference: 'highest-first' | 'lowest-first';
 }
 
 export const LEAST_SHOWDOWN: NamedVariant = {
@@ -92,16 +101,65 @@ export const LEAST_SHOWDOWN: NamedVariant = {
   label: 'Least Showdown',
   blurb: '7 cards and an open joker. Call Show when you are lowest; a wrong show costs 50.',
   rulesPath: '/rules/least-showdown',
+  family: 'least-count',
+  defaultRankPreference: 'lowest-first',
 };
 
-export const NAMED_VARIANTS: NamedVariant[] = [LEAST_SHOWDOWN];
+export const UNO_CLASSIC: NamedVariant = {
+  key: 'uno',
+  label: 'UNO',
+  blurb: 'Classic 108-card UNO. Match colour, number or symbol and be first to empty your hand.',
+  rulesPath: '/rules/uno',
+  family: 'uno',
+  defaultRankPreference: 'highest-first',
+};
+
+export const LIARS_UNO: NamedVariant = {
+  key: 'liar-s-uno',
+  label: "Liar's UNO",
+  blurb: "Play Liar's Cards face down and claim what they are. Get caught bluffing and you draw.",
+  rulesPath: '/rules/liars-uno',
+  family: 'uno',
+  defaultRankPreference: 'highest-first',
+};
+
+export const UNO_NO_MERCY: NamedVariant = {
+  key: 'uno-no-mercy',
+  label: 'UNO No Mercy',
+  blurb: '168 brutal cards, stacked draws, 7-0 swaps and the Mercy rule: hold 25 cards and you are out.',
+  rulesPath: '/rules/uno-no-mercy',
+  family: 'uno',
+  defaultRankPreference: 'highest-first',
+};
+
+export const UNO_FLIP: NamedVariant = {
+  key: 'uno-flip',
+  label: 'UNO Flip',
+  blurb: 'Double-sided deck. A Flip card turns every card over to the much nastier Dark Side.',
+  rulesPath: '/rules/uno-flip',
+  family: 'uno',
+  defaultRankPreference: 'highest-first',
+};
+
+export const NAMED_VARIANTS: NamedVariant[] = [LEAST_SHOWDOWN, UNO_CLASSIC, LIARS_UNO, UNO_NO_MERCY, UNO_FLIP];
+
+export function namedVariantsIn(family: GameFamily): NamedVariant[] {
+  return NAMED_VARIANTS.filter((variant) => variant.family === family);
+}
+
+export function namedVariantByKey(key: string): NamedVariant | null {
+  return NAMED_VARIANTS.find((variant) => variant.key === key) ?? null;
+}
 
 export function namedVariantFor(
   gameType: GameType | undefined,
   gameLabel?: string | null
 ): NamedVariant | null {
-  const key = ratingGameFor(gameType, gameLabel).key;
-  return NAMED_VARIANTS.find((variant) => variant.key === key) ?? null;
+  return namedVariantByKey(ratingGameFor(gameType, gameLabel).key);
+}
+
+export function canonicalGameLabel(gameLabel: string): string {
+  return namedVariantFor('other', gameLabel)?.label ?? gameLabel;
 }
 
 export function isLeastShowdown(gameType: GameType | undefined, gameLabel?: string | null): boolean {
