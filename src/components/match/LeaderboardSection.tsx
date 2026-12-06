@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, MotionConfig } from 'framer-motion';
-import { Plus } from 'lucide-react';
+import { BarChart3, Plus } from 'lucide-react';
 import LeaderboardPodium from '@/components/match/LeaderboardPodium';
 import LiveChartPanel from '@/components/match/LiveChartPanel';
 import StandingsTable from '@/components/match/StandingsTable';
@@ -45,6 +45,7 @@ interface LeaderboardSectionProps {
   roundEntry?: ReactNode;
   canAddRound?: boolean;
   fullscreen?: boolean;
+  besideTable?: boolean;
 }
 
 function findBestSingleRound(
@@ -108,7 +109,9 @@ export default function LeaderboardSection({
   roundEntry = null,
   canAddRound = false,
   fullscreen = false,
+  besideTable = false,
 }: LeaderboardSectionProps) {
+  const [chartsOpen, setChartsOpen] = useState(false);
   const { entries, changes } = useRankTransition(matchId, latestEntries);
   const { shown: roundMoment, dismiss: dismissRoundMoment } = useRoundMoment({
     rounds,
@@ -173,9 +176,13 @@ export default function LeaderboardSection({
         </MotionConfig>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className={besideTable ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-12 lg:items-start'}>
         <div
-          className={`space-y-4 lg:col-span-5 xl:col-span-4 lg:sticky lg:overflow-y-auto lg:pr-1 ${sidebarPosition}`}
+          className={
+            besideTable
+              ? 'space-y-4'
+              : `space-y-4 lg:col-span-5 xl:col-span-4 lg:sticky lg:overflow-y-auto lg:pr-1 ${sidebarPosition}`
+          }
         >
           <MotionConfig reducedMotion="user">
             <LayoutGroup id={`standings-${matchId}`}>
@@ -192,7 +199,25 @@ export default function LeaderboardSection({
           {roundEntry && <div ref={roundEntryRef}>{roundEntry}</div>}
         </div>
 
-        <div className="space-y-4 lg:space-y-3 min-w-0 lg:col-span-7 xl:col-span-8">
+        {besideTable && (
+          <button
+            type="button"
+            onClick={() => setChartsOpen((open) => !open)}
+            aria-expanded={chartsOpen}
+            className="lg:hidden flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            <BarChart3 className="h-4 w-4" aria-hidden />
+            {chartsOpen ? 'Hide charts & stats' : 'Charts & stats'}
+          </button>
+        )}
+
+        <div
+          className={
+            besideTable
+              ? `${chartsOpen ? 'block' : 'hidden'} lg:block space-y-4 min-w-0`
+              : 'space-y-4 lg:space-y-3 min-w-0 lg:col-span-7 xl:col-span-8'
+          }
+        >
           <LiveChartPanel
             entries={entries}
             rounds={rounds}

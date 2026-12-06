@@ -107,6 +107,20 @@ Enter every player's card total for the round. Tap **+50 wrong show** on the pla
 called a wrong show; the app adds the 50 for you and keeps count. The match scorecard
 tracks each player's correct shows, wrong shows and the times they beat someone's show.
 
+## Playing online
+
+A Least Showdown match can be created with **Play online** instead of tracking scores. The app
+shuffles, deals and enforces the rules above, and scores each round for you. A few points the
+table rules leave open are settled like this online:
+
+- **Printed JOKER as the open joker:** only the printed jokers are jokers that round.
+- **The first open card** does nothing special, even if it is a J or the 7♥, but a 7♥ there
+  still cannot be picked up.
+- **Sequences** are exactly three cards with the ace low (`A 2 3`, never `Q K A`), and jokers
+  cannot fill a gap.
+- **The 7♥** keeps its pick-two and stays unpickable even when 7s are the joker rank.
+- **First player** moves one seat round the table every round.
+
 ## Winning the match
 
 The player with the **lowest cumulative score** when the match ends wins.

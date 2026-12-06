@@ -14,6 +14,8 @@ export const matchKeys = {
   joinRequests: (id: string) => [...matchKeys.all, id, 'join-requests'] as const,
   submitRound: (id: string) => [...matchKeys.all, id, 'submit-round'] as const,
   forecast: (id: string, version: number) => [...matchKeys.all, id, 'forecast', version] as const,
+  online: (id: string) => [...matchKeys.all, id, 'online'] as const,
+  onlineAction: (id: string) => [...matchKeys.all, id, 'online-action'] as const,
 };
 
 export const gameKeys = {

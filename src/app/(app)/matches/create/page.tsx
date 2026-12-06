@@ -5,6 +5,7 @@ import CreateMatchStep1 from '@/components/match/CreateMatchStep1';
 import CreateMatchStep2 from '@/components/match/CreateMatchStep2';
 import CreateMatchStep3 from '@/components/match/CreateMatchStep3';
 import type { GameType } from '@/lib/games/catalog';
+import { DEFAULT_DECK_COUNT, DEFAULT_PLAY_MODE, type PlayMode } from '@/lib/games/playMode';
 
 export default function CreateMatchPage() {
   const [step, setStep] = useState(1);
@@ -15,6 +16,8 @@ export default function CreateMatchPage() {
     gameType: 'least-count' as GameType,
     gameLabel: undefined as string | undefined,
     targetRounds: null as number | null,
+    playMode: DEFAULT_PLAY_MODE as PlayMode,
+    deckCount: DEFAULT_DECK_COUNT,
     tiebreakers: [] as string[],
   });
 
@@ -25,6 +28,8 @@ export default function CreateMatchPage() {
     gameType: GameType;
     gameLabel?: string;
     targetRounds: number | null;
+    playMode: PlayMode;
+    deckCount: number;
   }) => {
     setFormData((prev) => ({
       ...prev,
@@ -93,6 +98,8 @@ export default function CreateMatchPage() {
               gameType={formData.gameType}
               gameLabel={formData.gameLabel}
               targetRounds={formData.targetRounds}
+              playMode={formData.playMode}
+              deckCount={formData.deckCount}
               tiebreakers={formData.tiebreakers}
               onBack={() => setStep(2)}
             />

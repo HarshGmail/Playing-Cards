@@ -39,6 +39,8 @@ import Confetti from '@/components/effects/Confetti';
 import { useMatchCelebration } from '@/components/effects/useMatchCelebration';
 import MatchSpotlights from '@/components/match/MatchSpotlights';
 import WaitingForPlayers from '@/components/match/WaitingForPlayers';
+import OnlineTable from '@/components/match/online/OnlineTable';
+import { deckCountOf, isOnlinePlay } from '@/lib/games/playMode';
 import { gameDisplayName, rulesPathFor, toGameType } from '@/lib/games/catalog';
 import { useFullscreen } from '@/lib/hooks/useFullscreen';
 import { clearRoundDraft } from '@/lib/hooks/useLocalStorageRoundScores';
@@ -133,6 +135,10 @@ export default function MatchPage() {
     queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
   };
 
+  const handleOnlineRoundScored = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
+  }, [queryClient, matchId]);
+
   const handleEndMatch = () => {
     endMatchMutation.mutate(undefined, {
       onSuccess: () => setConfirmingEnd(false),
@@ -197,11 +203,12 @@ export default function MatchPage() {
   // a match of some other game.
   const isLeastCount = toGameType(match.gameType) === 'least-count';
   const isShowdown = isLeastShowdown(match.gameType, match.gameLabel);
+  const isOnline = isOnlinePlay(match);
   // The scorer alone is not a match. Rounds are rejected below two active
   // players, so surface why rather than letting the form 409.
   const activePlayers = match.roster.filter((r: any) => r.status === 'active');
   const canScoreRound = activePlayers.length >= 2;
-  const canEnterRounds = isCreator && match.status === 'active';
+  const canEnterRounds = isCreator && match.status === 'active' && !isOnline;
   const tabs = [
     { id: LIVE_TAB, label: match.status === 'ended' ? 'Results' : 'Live' },
     { id: 'scoreboard', label: 'Scoreboard' },
@@ -345,7 +352,42 @@ export default function MatchPage() {
         </div>
 
         <div className="space-y-6">
-          {tab === LIVE_TAB && state && (
+          {tab === LIVE_TAB && state && isOnline && (
+            <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+              <div className="min-w-0 lg:col-span-7 xl:col-span-8">
+                <OnlineTable
+                  matchId={matchId}
+                  hostId={match.creatorId}
+                  viewerId={user?.id ?? null}
+                  roster={match.roster}
+                  playersById={playersById}
+                  roundsPlayed={match.roundsPlayed}
+                  deckCount={deckCountOf(match)}
+                  matchActive={match.status === 'active'}
+                  pendingInviteCount={pendingInvites.length}
+                  onRoundScored={handleOnlineRoundScored}
+                />
+              </div>
+              <div className="min-w-0 lg:col-span-5 xl:col-span-4">
+                <LeaderboardSection
+                  key={matchId}
+                  matchId={matchId}
+                  entries={state.leaderboard}
+                  rounds={rounds}
+                  players={match.roster}
+                  playersById={playersById}
+                  rankPreference={match.rankPreference}
+                  tiebreakers={match.tiebreakers}
+                  ended={match.status === 'ended'}
+                  forecast={match.targetRounds ? forecast : null}
+                  roundEntry={roundEntry}
+                  fullscreen={fullscreen.active}
+                  besideTable
+                />
+              </div>
+            </div>
+          )}
+          {tab === LIVE_TAB && state && !isOnline && (
             <LeaderboardSection
               key={matchId}
               matchId={matchId}

@@ -7,6 +7,8 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toGameType, type GameType } from '@/lib/games/catalog';
 import GamePicker, { type GameSelection } from '@/components/match/GamePicker';
 import TargetRoundsField from '@/components/match/TargetRoundsField';
+import DeckCountField from '@/components/match/online/DeckCountField';
+import { deckCountOf, isOnlinePlay, type PlayMode } from '@/lib/games/playMode';
 import { useDeleteMatchMutation, useUpdateMatchSettingsMutation } from '@/lib/queries/matchDetail';
 
 type RankPreference = 'highest-first' | 'lowest-first';
@@ -19,6 +21,8 @@ interface MatchSettingsModalProps {
     gameType?: GameType;
     gameLabel?: string | null;
     targetRounds?: number | null;
+    playMode?: PlayMode;
+    deckCount?: number;
     roundsPlayed: number;
   };
   onClose: () => void;
@@ -41,11 +45,13 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
   const [gameLabel, setGameLabel] = useState(match.gameLabel ?? '');
   const [rankPreference, setRankPreference] = useState<RankPreference>(match.rankPreference);
   const [targetRounds, setTargetRounds] = useState<number | null>(match.targetRounds ?? null);
+  const [deckCount, setDeckCount] = useState(deckCountOf(match));
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const busy = updateSettings.isPending || deleteMatch.isPending;
   const scoringChanged = rankPreference !== match.rankPreference;
+  const playsOnline = isOnlinePlay({ gameType, gameLabel, playMode: match.playMode });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -79,6 +85,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
         gameType,
         gameLabel: gameType === 'other' ? gameLabel.trim() : undefined,
         targetRounds,
+        ...(playsOnline ? { deckCount } : {}),
       });
       onClose();
     } catch (err) {
@@ -154,6 +161,17 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
             fieldClassName={FIELD_CLASSES}
             labelClassName={LABEL_CLASSES}
           />
+
+          {playsOnline && (
+            <DeckCountField
+              id="match-settings-decks"
+              value={deckCount}
+              onChange={setDeckCount}
+              hint="Takes effect from the next deal."
+              fieldClassName={FIELD_CLASSES}
+              labelClassName={LABEL_CLASSES}
+            />
+          )}
 
           <div>
             <label htmlFor="match-settings-ranking" className={LABEL_CLASSES}>
