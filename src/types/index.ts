@@ -261,13 +261,23 @@ export interface RecordSetView {
   previous: RecordHolder | null;
 }
 
-export interface MatchCelebration {
+export interface RecordCelebration {
+  kind: RecordKind;
+  threshold: number;
+  count: number;
+  previous: { name: string; count: number } | null;
+}
+
+interface CelebrationBase {
   id: string;
   userId: string;
   userName: string;
-  milestoneId: string;
   createdAt: string;
 }
+
+export type MatchCelebration =
+  | (CelebrationBase & { type: 'milestone'; milestoneId: string })
+  | (CelebrationBase & { type: 'record'; record: RecordCelebration });
 
 export type LeaderboardScope = 'friends' | 'global';
 export type LeaderboardMetric = 'rating' | 'winPct' | 'matchWins' | 'gamesWon';
@@ -377,6 +387,7 @@ export type NotificationType =
   | 'round-scored'
   | 'match-won'
   | 'milestone'
+  | 'record-set'
   | 'game-time'
   | 'avatar-removed'
   | 'announcement';

@@ -8,17 +8,16 @@ import { MILESTONE_THEMES } from '@/components/milestones/milestoneStyles';
 import { findMilestone } from '@/lib/domain/milestones';
 import { recordGoal, recordSpent } from '@/lib/domain/recordCopy';
 import { milestoneTagline, roundContextFor } from '@/lib/domain/roundMoments';
-import { useMatchCelebrationsQuery, useMatchRecordsQuery } from '@/lib/queries/records';
+import { useMatchCelebrationsQuery } from '@/lib/queries/records';
 import { useSpotlightStore } from '@/lib/store/spotlightStore';
-import type { MatchCelebration, PlayersById, RecordSetView } from '@/types';
+import type { MatchCelebration, PlayersById } from '@/types';
 
 const SEEN_KEY_PREFIX = 'match-celebrations-seen:';
 const SHOW_FOR_MS = 5500;
 const CARD_SPRING = { type: 'spring', stiffness: 300, damping: 24 } as const;
 
-type Spotlight =
-  | { id: string; kind: 'record'; record: RecordSetView }
-  | { id: string; kind: 'milestone'; celebration: MatchCelebration };
+type RecordSpotlight = Extract<MatchCelebration, { type: 'record' }>;
+type MilestoneSpotlight = Extract<MatchCelebration, { type: 'milestone' }>;
 
 function seenKeyFor(matchId: string): string {
   return `${SEEN_KEY_PREFIX}${matchId}`;
@@ -40,24 +39,21 @@ function writeSeen(matchId: string, seen: Set<string>): void {
   }
 }
 
-function recordSpotlightId(record: RecordSetView): string {
-  return `record:${record.kind}:${record.threshold}:${record.holder.userId}:${record.holder.count}`;
-}
-
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
 }
 
-function RecordFace({ record, viewerId, playersById }: { record: RecordSetView; viewerId?: string; playersById: PlayersById }) {
-  const isSelf = record.holder.userId === viewerId;
+function RecordFace({ celebration, viewerId, playersById }: { celebration: RecordSpotlight; viewerId?: string; playersById: PlayersById }) {
+  const { record } = celebration;
+  const isSelf = celebration.userId === viewerId;
   const previous = record.previous;
   return (
     <div className="flex flex-col items-center text-center text-amber-950">
       <p className="text-xs font-black uppercase tracking-[0.3em]">New record</p>
       <div className="relative mt-4">
         <Avatar
-          name={record.holder.name}
-          profilePicUrl={record.holder.profilePicUrl ?? playersById[record.holder.userId]?.profilePicUrl}
+          name={celebration.userName}
+          profilePicUrl={playersById[celebration.userId]?.profilePicUrl}
           size={88}
           className="ring-4 ring-white/80"
         />
@@ -65,10 +61,10 @@ function RecordFace({ record, viewerId, playersById }: { record: RecordSetView; 
           🏆
         </span>
       </div>
-      <p className="mt-4 text-2xl font-black leading-tight">{isSelf ? 'You did it!' : record.holder.name}</p>
+      <p className="mt-4 text-2xl font-black leading-tight">{isSelf ? 'You did it!' : celebration.userName}</p>
       <p className="mt-1 text-sm font-semibold">Fastest to {recordGoal(record.kind, record.threshold)}</p>
-      <p className="mt-3 text-5xl font-black tabular-nums leading-none">{record.holder.count.toLocaleString('en-IN')}</p>
-      <p className="text-sm font-semibold opacity-80">{recordSpent(record.kind, record.holder.count).replace(/^in /, '')}</p>
+      <p className="mt-3 text-5xl font-black tabular-nums leading-none">{record.count.toLocaleString('en-IN')}</p>
+      <p className="text-sm font-semibold opacity-80">{recordSpent(record.kind, record.count).replace(/^in /, '')}</p>
       <p className="mt-4 rounded-full bg-white/40 px-4 py-1.5 text-sm font-bold">
         {previous
           ? `Beat ${firstName(previous.name)}'s ${previous.count.toLocaleString('en-IN')}`
@@ -78,7 +74,7 @@ function RecordFace({ record, viewerId, playersById }: { record: RecordSetView; 
   );
 }
 
-function MilestoneFace({ celebration, isSelf, tagline }: { celebration: MatchCelebration; isSelf: boolean; tagline: string }) {
+function MilestoneFace({ celebration, isSelf, tagline }: { celebration: MilestoneSpotlight; isSelf: boolean; tagline: string }) {
   const milestone = findMilestone(celebration.milestoneId)!;
   const theme = MILESTONE_THEMES[milestone.color];
   return (
@@ -99,17 +95,18 @@ function MilestoneFace({ celebration, isSelf, tagline }: { celebration: MatchCel
   );
 }
 
-function cardSurface(spotlight: Spotlight): string {
-  if (spotlight.kind === 'record') return 'bg-gradient-to-br from-amber-200 via-amber-300 to-orange-400';
-  const milestone = findMilestone(spotlight.celebration.milestoneId)!;
-  return MILESTONE_THEMES[milestone.color].card;
+function cardSurface(spotlight: MatchCelebration): string {
+  if (spotlight.type === 'record') return 'bg-gradient-to-br from-amber-200 via-amber-300 to-orange-400';
+  return MILESTONE_THEMES[findMilestone(spotlight.milestoneId)!.color].card;
+}
+
+function canShow(celebration: MatchCelebration): boolean {
+  return celebration.type === 'record' || findMilestone(celebration.milestoneId) !== undefined;
 }
 
 interface MatchSpotlightsProps {
   matchId: string;
   currentUserId?: string;
-  roundsPlayed: number;
-  status: 'active' | 'ended';
   playersById: PlayersById;
   rounds: Parameters<typeof roundContextFor>[1];
   roster: Parameters<typeof roundContextFor>[2];
@@ -120,8 +117,6 @@ interface MatchSpotlightsProps {
 export default function MatchSpotlights({
   matchId,
   currentUserId,
-  roundsPlayed,
-  status,
   playersById,
   rounds,
   roster,
@@ -131,25 +126,16 @@ export default function MatchSpotlights({
   const reduceMotion = useReducedMotion();
   const roundMomentActive = useSpotlightStore((state) => state.roundMomentActive);
   const { data: celebrations = [] } = useMatchCelebrationsQuery(matchId);
-  const { data: records } = useMatchRecordsQuery(matchId, roundsPlayed, status);
   const [seen, setSeen] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     setSeen(readSeen(matchId));
   }, [matchId]);
 
-  const queue = useMemo<Spotlight[]>(() => {
+  const queue = useMemo<MatchCelebration[]>(() => {
     if (!seen) return [];
-    const recordSpotlights: Spotlight[] = (records?.recordsSet ?? []).map((record) => ({
-      id: recordSpotlightId(record),
-      kind: 'record',
-      record,
-    }));
-    const milestoneSpotlights: Spotlight[] = celebrations
-      .filter((celebration) => findMilestone(celebration.milestoneId))
-      .map((celebration) => ({ id: celebration.id, kind: 'milestone', celebration }));
-    return [...recordSpotlights, ...milestoneSpotlights].filter((spotlight) => !seen.has(spotlight.id));
-  }, [seen, records, celebrations]);
+    return celebrations.filter((celebration) => canShow(celebration) && !seen.has(celebration.id));
+  }, [seen, celebrations]);
 
   const current = roundMomentActive ? null : queue[0] ?? null;
   useConfettiBurst(current?.id);
@@ -194,14 +180,14 @@ export default function MatchSpotlights({
               transition={CARD_SPRING}
               className={`relative w-full max-w-md rounded-3xl p-8 shadow-2xl ring-4 ring-white/50 ${cardSurface(current)}`}
             >
-              {current.kind === 'record' ? (
-                <RecordFace record={current.record} viewerId={currentUserId} playersById={playersById} />
+              {current.type === 'record' ? (
+                <RecordFace celebration={current} viewerId={currentUserId} playersById={playersById} />
               ) : (
                 <MilestoneFace
-                  celebration={current.celebration}
-                  isSelf={current.celebration.userId === currentUserId}
+                  celebration={current}
+                  isSelf={current.userId === currentUserId}
                   tagline={milestoneTagline(
-                    roundContextFor(current.celebration.userId, rounds, roster, rankPreference, tiebreakers)
+                    roundContextFor(current.userId, rounds, roster, rankPreference, tiebreakers)
                   )}
                 />
               )}

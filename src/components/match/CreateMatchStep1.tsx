@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { GAMES, type GameType } from '@/lib/games/catalog';
+import { GAMES, rulesPathFor, type GameType } from '@/lib/games/catalog';
 import GamePicker, { type GameSelection } from '@/components/match/GamePicker';
 import TargetRoundsField from '@/components/match/TargetRoundsField';
 
@@ -28,7 +28,7 @@ export default function CreateMatchStep1({ onNext }: Step1Props) {
   const [targetRounds, setTargetRounds] = useState<number | null>(null);
   const [error, setError] = useState('');
 
-  const rulesPath = GAMES[gameType].rulesPath;
+  const rulesPath = rulesPathFor(gameType, gameLabel);
 
   // Picking a game prefills the ranking direction it is normally played with —
   // Least Count is always lowest-wins — but leaves the field editable.

@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { GAMES, ratingGameFor, type GameType } from '@/lib/games/catalog';
+import {
+  GAME_FAMILY_LABELS,
+  GAMES,
+  namedVariantByKey,
+  namedVariantsIn,
+  ratingGameFor,
+  type GameType,
+  type NamedVariant,
+} from '@/lib/games/catalog';
 import { usePlayedGamesQuery } from '@/lib/queries/games';
 import type { PlayedGame } from '@/types';
 
@@ -23,16 +31,40 @@ interface GamePickerProps {
 const LEAST_COUNT_OPTION = 'least-count';
 const NEW_GAME_OPTION = 'other:new';
 const PLAYED_GAME_PREFIX = 'played:';
+const VARIANT_PREFIX = 'variant:';
 const GAME_LABEL_MAX_LENGTH = 50;
+const LEAST_COUNT_VARIANTS = namedVariantsIn('least-count');
+const UNO_VARIANTS = namedVariantsIn('uno');
 
 function playedOptionFor(key: string): string {
   return `${PLAYED_GAME_PREFIX}${key}`;
 }
 
+function variantOptionFor(key: string): string {
+  return `${VARIANT_PREFIX}${key}`;
+}
+
+function variantForOption(option: string): NamedVariant | null {
+  return option.startsWith(VARIANT_PREFIX) ? namedVariantByKey(option.slice(VARIANT_PREFIX.length)) : null;
+}
+
 function matchingOption(value: GameSelection, playedGames: PlayedGame[]): string {
   if (value.gameType !== 'other') return LEAST_COUNT_OPTION;
   const key = ratingGameFor('other', value.gameLabel).key;
+  if (namedVariantByKey(key)) return variantOptionFor(key);
   return playedGames.some((game) => game.key === key) ? playedOptionFor(key) : NEW_GAME_OPTION;
+}
+
+function VariantOptions({ variants }: { variants: NamedVariant[] }) {
+  return (
+    <>
+      {variants.map((variant) => (
+        <option key={variant.key} value={variantOptionFor(variant.key)}>
+          {variant.label}
+        </option>
+      ))}
+    </>
+  );
 }
 
 export default function GamePicker({
@@ -46,11 +78,14 @@ export default function GamePicker({
   const [typingNewGame, setTypingNewGame] = useState(false);
 
   const selectedOption = typingNewGame ? NEW_GAME_OPTION : matchingOption(value, playedGames);
-  const selectedPlayedGame = playedGames.find(
+  const playedElsewhere = playedGames.filter((game) => !namedVariantByKey(game.key));
+  const selectedPlayedGame = playedElsewhere.find(
     (game) => playedOptionFor(game.key) === selectedOption
   );
+  const selectedVariant = variantForOption(selectedOption);
   const selectedBlurb =
-    selectedOption === LEAST_COUNT_OPTION ? GAMES['least-count'].blurb : GAMES.other.blurb;
+    selectedVariant?.blurb ??
+    (selectedOption === LEAST_COUNT_OPTION ? GAMES['least-count'].blurb : GAMES.other.blurb);
 
   const handleSelect = (option: string) => {
     if (option === LEAST_COUNT_OPTION) {
@@ -64,6 +99,16 @@ export default function GamePicker({
     if (option === NEW_GAME_OPTION) {
       setTypingNewGame(true);
       onChange({ gameType: 'other', gameLabel: '' }, GAMES.other.defaultRankPreference);
+      return;
+    }
+    const variant = variantForOption(option);
+    if (variant) {
+      setTypingNewGame(false);
+      const history = playedGames.find((game) => game.key === variant.key);
+      onChange(
+        { gameType: 'other', gameLabel: variant.label },
+        history?.rankPreference ?? variant.defaultRankPreference
+      );
       return;
     }
     const game = playedGames.find((g) => playedOptionFor(g.key) === option);
@@ -84,10 +129,16 @@ export default function GamePicker({
           onChange={(e) => handleSelect(e.target.value)}
           className={fieldClassName}
         >
-          <option value={LEAST_COUNT_OPTION}>{GAMES['least-count'].label}</option>
-          {playedGames.length > 0 && (
+          <optgroup label={GAME_FAMILY_LABELS['least-count']}>
+            <option value={LEAST_COUNT_OPTION}>{GAMES['least-count'].label}</option>
+            <VariantOptions variants={LEAST_COUNT_VARIANTS} />
+          </optgroup>
+          <optgroup label={GAME_FAMILY_LABELS.uno}>
+            <VariantOptions variants={UNO_VARIANTS} />
+          </optgroup>
+          {playedElsewhere.length > 0 && (
             <optgroup label="Played before">
-              {playedGames.map((game) => (
+              {playedElsewhere.map((game) => (
                 <option key={game.key} value={playedOptionFor(game.key)}>
                   {game.name}
                 </option>

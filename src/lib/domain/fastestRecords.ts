@@ -242,3 +242,27 @@ export function recordsSetInMatch(
       previous: recordsWithoutMatch.find((other) => other.threshold === record.threshold)?.holder ?? null,
     }));
 }
+
+export interface RecordBookTracks {
+  matchWins: { records: FastestRecord[] };
+  gameWins: { records: FastestRecord[] };
+}
+
+export function recordsSetAcrossKinds(
+  matchId: string,
+  withMatch: RecordBookTracks,
+  withoutMatch: RecordBookTracks
+): RecordSet[] {
+  return [
+    ...recordsSetInMatch(matchId, withMatch.matchWins.records, withoutMatch.matchWins.records),
+    ...recordsSetInMatch(matchId, withMatch.gameWins.records, withoutMatch.gameWins.records),
+  ];
+}
+
+export function recordSetKey(record: Pick<RecordSet, 'kind' | 'threshold' | 'holder'>): string {
+  return `${record.kind}:${record.threshold}:${record.holder.playerId}:${record.holder.count}`;
+}
+
+export function unannouncedRecordsSet(recordsSet: RecordSet[], announcedKeys: Set<string>): RecordSet[] {
+  return recordsSet.filter((record) => !announcedKeys.has(recordSetKey(record)));
+}

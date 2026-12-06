@@ -158,6 +158,7 @@ export interface Notification {
     | 'round-scored'
     | 'match-won'
     | 'milestone'
+    | 'record-set'
     | 'game-time'
     | 'avatar-removed'
     | 'announcement';
