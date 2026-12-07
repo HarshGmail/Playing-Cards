@@ -458,7 +458,7 @@ export default function OnlineTable({
 
         {table ? (
           <>
-            <div className="mb-3 flex flex-wrap justify-center gap-x-1 gap-y-3">
+            <div className="mb-3 flex flex-wrap justify-center gap-x-1 gap-y-3 lg:mb-6 lg:gap-x-16">
               {opponentsAround(
                 table.seats.map((seat) => seat.playerId),
                 seatedViewerId
