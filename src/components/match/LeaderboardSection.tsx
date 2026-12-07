@@ -96,6 +96,11 @@ function findMostConsistent(entries: LeaderboardEntry[]) {
 
 const ROUND_ENTRY_SCROLL_DELAY_MS = 350;
 
+const SPLIT_GRID_CLASS = 'grid gap-4 lg:grid-cols-12 lg:items-start';
+const STANDINGS_COLUMN_CLASS = 'space-y-4 lg:col-span-5 xl:col-span-4';
+const STICKY_STANDINGS_COLUMN_CLASS = `${STANDINGS_COLUMN_CLASS} lg:sticky lg:overflow-y-auto lg:pr-1`;
+const CHARTS_COLUMN_CLASS = 'space-y-4 lg:space-y-3 min-w-0 lg:col-span-7 xl:col-span-8';
+
 export default function LeaderboardSection({
   matchId,
   entries: latestEntries,
@@ -176,12 +181,12 @@ export default function LeaderboardSection({
         </MotionConfig>
       )}
 
-      <div className={besideTable ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-12 lg:items-start'}>
+      <div className={SPLIT_GRID_CLASS}>
         <div
           className={
             besideTable
-              ? 'space-y-4'
-              : `space-y-4 lg:col-span-5 xl:col-span-4 lg:sticky lg:overflow-y-auto lg:pr-1 ${sidebarPosition}`
+              ? STANDINGS_COLUMN_CLASS
+              : `${STICKY_STANDINGS_COLUMN_CLASS} ${sidebarPosition}`
           }
         >
           <MotionConfig reducedMotion="user">
@@ -214,8 +219,8 @@ export default function LeaderboardSection({
         <div
           className={
             besideTable
-              ? `${chartsOpen ? 'block' : 'hidden'} lg:block space-y-4 min-w-0`
-              : 'space-y-4 lg:space-y-3 min-w-0 lg:col-span-7 xl:col-span-8'
+              ? `${chartsOpen ? 'block' : 'hidden'} lg:block ${CHARTS_COLUMN_CLASS}`
+              : CHARTS_COLUMN_CLASS
           }
         >
           <LiveChartPanel
