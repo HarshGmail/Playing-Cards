@@ -25,6 +25,7 @@ import {
 import { deckCountOf, isOnlinePlay } from '@/lib/games/playMode';
 import { logError } from '@/lib/logger';
 import { completeRoundRecording, MatchServiceError, persistRoundScores } from './service';
+import { saveRoundHistory } from './onlineShowdownHistory';
 import { waitForTableChange } from './onlineTableWait';
 import { watchTableChanges } from './onlineTableWatch';
 
@@ -327,6 +328,13 @@ export async function showOnline({
     dealCount: game.dealCount,
     roundRecorded: false,
   });
+  await saveRoundHistory({
+    matchId,
+    dealNumber: table.dealNumber,
+    table,
+    outcome: 'show',
+    now: new Date(),
+  }).catch((err) => logError('online-round-history', err));
   const recorded = await recordRevealedRound(matchId, match, revealed).catch((err) => {
     logError('online-show', err);
     return revealed;
@@ -349,5 +357,12 @@ export async function cancelOnlineRound({
     dealCount: game.dealCount,
     roundRecorded: false,
   });
+  await saveRoundHistory({
+    matchId,
+    dealNumber: game.table.dealNumber,
+    table: game.table,
+    outcome: 'cancelled',
+    now: new Date(),
+  }).catch((err) => logError('online-round-history', err));
   return viewForPlayer(snapshotOf(saved), userId);
 }

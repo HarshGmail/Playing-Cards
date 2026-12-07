@@ -7,6 +7,7 @@ import Avatar from '@/components/common/Avatar';
 import { sortShowdownHand, type ShowdownRank } from '@/lib/cards/showdownCards';
 import { WRONG_SHOW_PENALTY } from '@/lib/domain/showdownStats';
 import type { PlayersById, ShowdownReveal } from '@/types';
+import LapTotalsChart from './LapTotalsChart';
 import PlayingCard from './PlayingCard';
 
 const ROW_STAGGER_SECONDS = 0.35;
@@ -171,6 +172,17 @@ export default function RevealPanel({
               );
             })}
           </ul>
+
+          {reveal.lapTotals && (
+            <div className="px-4 pb-2">
+              <LapTotalsChart
+                lapTotals={reveal.lapTotals}
+                seats={seats}
+                showerId={reveal.showerId}
+                playersById={playersById}
+              />
+            </div>
+          )}
 
           <div className="border-t border-gray-100 p-4 dark:border-gray-700/60">{dealControl}</div>
         </motion.div>

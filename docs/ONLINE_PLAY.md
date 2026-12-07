@@ -10,6 +10,10 @@ deals and runs every turn instead of players typing in round totals. The game ru
 | --- | --- |
 | Card codes, shoe, values, jokers | `src/lib/cards/showdownCards.ts` |
 | Fisher-Yates (pure, takes an index source) | `src/lib/cards/shuffle.ts` |
+| Compact 2-character card notation for storage | `src/lib/cards/compactCards.ts` |
+| Round history builder (pure) | `src/lib/domain/onlineShowdownHistory.ts` |
+| Round history save, indexes and query | `src/lib/matches/onlineShowdownHistory.ts` |
+| Round history API | `src/app/api/matches/[id]/online/rounds/route.ts` (GET) |
 | Crypto index source and `secureShuffle` (server only, `node:crypto`) | `src/lib/cards/secureShuffle.ts` |
 | Pure engine: deal, turns, sets, specials, show, laps, player view | `src/lib/domain/onlineShowdown.ts` |
 | Toast copy for table events | `src/lib/domain/onlineShowdownCopy.ts` |
@@ -62,7 +66,9 @@ top), `openPile` (last is the top), `topSet` (the most recent put-down, so the c
 A lap is one full rotation of the seats. `seatAdvances` counts every seat the turn passes,
 including skipped seats, and `lap = 1 + floor(seatAdvances / seats)`. Each time a lap
 completes, `lapSnapshots` records every player's hand total and card count at that moment.
-That, plus the full `log`, is what a later per-lap win % feature needs; nothing reads it yet.
+The Show reveal carries `lapTotals` (each player's total at every completed lap, then their final
+total), which drives the lap chart in `RevealPanel`, and the round history stores the same numbers.
+The full `log` is what a later per-lap win % feature needs; nothing reads it yet.
 
 ## Shuffle and deal
 
@@ -132,6 +138,62 @@ fails after the reveal, `roundRecorded` stays false and the next deal retries it
 shuffling. Show is refused (`ROSTER_CHANGED`) if the active roster no longer matches the seats,
 since the round pipeline needs a score for exactly the active players; the host cancels and
 deals again.
+
+## Round history
+
+Every deal is stored permanently in the `onlineShowdownRounds` collection, one document per deal,
+so a round can be replayed and per-player analytics can be run later. The table in
+`onlineShowdownGames` is still overwritten on each deal; the history is the durable record.
+
+### Compact card notation
+
+Cards are stored as fixed 2-character codes: rank then suit (`9D`, `TS`, `QH`), and `X1` / `X2`
+for printed jokers. The deck copy index is dropped, because identical cards from different decks
+are interchangeable for replay and analytics. A list of cards is one string of concatenated codes,
+so a hand is `"9DTSQHX1..."` and a 54-card deck order is 108 characters. `compactCards.ts` exports
+`toCompactCard`, `compactCards`, `expandCompactCards` and `compactCardTotal` (scores a compact hand
+with the same rules as `showdownHandTotal`).
+
+### Document shape
+
+`_id` is `${matchId}:${dealNumber}`. Written once per deal, when it ends: by Show (`outcome:
+'show'`) or by the host cancelling it (`outcome: 'cancelled'`). The write is an upsert by `_id`
+and is awaited after the reveal or cancel is saved; a failure is logged and never fails the move.
+
+| Field | Meaning |
+| --- | --- |
+| `matchId`, `dealNumber`, `round`, `decks` | Which match and deal; the match round it scores into; deck count |
+| `createdAt`, `endedAt` | Both set to the time the deal ended, since the table carries no deal timestamp |
+| `outcome` | `'show'` or `'cancelled'` |
+| `deckOrder` | The full shuffled shoe in dealt order, compact |
+| `jokerCard`, `jokerRank`, `firstOpenCard` | The open joker, its rank, and the first open card |
+| `firstPlayerId` | The player who started the round |
+| `players[]` | One flat object per seat: `userId`, `seat` (index in seat order), `initialHand` and `initialTotal` (from replaying the deal), `finalHand` and `finalTotal` (at Show; `null` when cancelled), `lapTotals`, `score` (`null` when cancelled), `calledShow` |
+| `laps` | Laps completed when the deal ended (`lapSnapshots.length`) |
+| `show` | `null` when cancelled, otherwise `{ userId, lap, total, lowestOtherTotal, correct, margin }` |
+| `moves` | Put-down moves made in the deal |
+
+`lapTotals` holds each completed lap's total, and for a show a final entry for the Show. So a
+show on lap 3 has `laps: 2` and three entries per player. `margin` is `lowestOtherTotal` minus the
+shower's total: positive is a safe show, negative a wrong one.
+
+`players` is an array of flat objects on purpose, so analytics can query `{ 'players.userId': X }`
+and `{ 'show.userId': X }` directly.
+
+### Indexes
+
+Ensured lazily and memoised in `src/lib/matches/onlineShowdownHistory.ts`, the same way the
+notification TTL index is ensured:
+
+- `{ matchId: 1, dealNumber: 1 }` (the match's history in deal order)
+- `{ 'players.userId': 1, endedAt: -1 }` (a player's rounds, newest first)
+- `{ 'show.userId': 1 }` (a player's shows)
+
+### API
+
+`GET /api/matches/[id]/online/rounds` returns `{ rounds }`, the match's history documents sorted by
+`dealNumber`. Access uses `loadViewableMatch`, the same check as the poll: participants and their
+friends may read it. No UI reads it yet.
 
 ## API and polling contract
 

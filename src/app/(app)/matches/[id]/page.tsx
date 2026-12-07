@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useUIStore } from '@/lib/store/uiStore';
@@ -45,11 +45,13 @@ import { deckCountOf, isOnlinePlay } from '@/lib/games/playMode';
 import { gameDisplayName, rulesPathFor, toGameType } from '@/lib/games/catalog';
 import { useFullscreen } from '@/lib/hooks/useFullscreen';
 import { clearRoundDraft } from '@/lib/hooks/useLocalStorageRoundScores';
-import { Maximize, Minimize, Settings } from 'lucide-react';
+import { Maximize, Minimize, Settings, Tv } from 'lucide-react';
 
 const CONFETTI_AFTER_CEREMONY_MS = 900;
 
 const LIVE_TAB = 'live';
+const TV_VIEW_PARAM = 'view';
+const TV_VIEW_VALUE = 'tv';
 
 export default function MatchPage() {
   const params = useParams();
@@ -59,6 +61,10 @@ export default function MatchPage() {
   const { addToast } = useUIStore();
   const [tab, setTab] = useState(LIVE_TAB);
   const fullscreen = useFullscreen();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tvRequested = searchParams.get(TV_VIEW_PARAM) === TV_VIEW_VALUE;
   const [editingRound, setEditingRound] = useState<number | null>(null);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [confirmingResume, setConfirmingResume] = useState(false);
@@ -205,6 +211,8 @@ export default function MatchPage() {
   const isLeastCount = toGameType(match.gameType) === 'least-count';
   const isShowdown = isLeastShowdown(match.gameType, match.gameLabel);
   const isOnline = isOnlinePlay(match);
+  const tvMode = tvRequested && isOnline;
+  const expandedLayout = fullscreen.active || tvMode;
   // The scorer alone is not a match. Rounds are rejected below two active
   // players, so surface why rather than letting the form 409.
   const activePlayers = match.roster.filter((r: any) => r.status === 'active');
@@ -242,22 +250,59 @@ export default function MatchPage() {
     scoringEntry
   );
 
+  const handleTvModeToggle = () => {
+    if (tvMode) {
+      setTvModeParam(false);
+      if (fullscreen.active) void fullscreen.toggle();
+      return;
+    }
+    setTvModeParam(true);
+    if (fullscreen.supported && !fullscreen.active) void fullscreen.toggle();
+  };
+
+  const setTvModeParam = (enabled: boolean) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (enabled) params.set(TV_VIEW_PARAM, TV_VIEW_VALUE);
+    else params.delete(TV_VIEW_PARAM);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
   return (
     <div
       className={`min-h-screen bg-gray-50 dark:bg-gray-900 px-4 ${
-        fullscreen.active ? 'py-4 sm:px-6' : 'py-8'
+        expandedLayout ? 'py-4 sm:px-6' : 'py-8'
       }`}
     >
-      <div className={fullscreen.active ? 'max-w-none' : 'max-w-7xl mx-auto'}>
+      <div className={expandedLayout ? 'max-w-none' : 'max-w-7xl mx-auto'}>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+          <h1
+            className={`font-bold text-gray-900 dark:text-white ${
+              tvMode ? 'text-3xl sm:text-5xl' : 'text-2xl sm:text-3xl'
+            }`}
+          >
             {match.name}
           </h1>
           <div className="flex items-center gap-2 shrink-0">
-            {match.status === 'ended' && match.roundsPlayed > 0 && (
+            {isOnline && tab === LIVE_TAB && (
+              <button
+                type="button"
+                onClick={handleTvModeToggle}
+                aria-pressed={tvMode}
+                className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg font-medium text-sm sm:text-base transition shrink-0 ${
+                  tvMode
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                    : 'bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200'
+                }`}
+              >
+                <Tv className="w-4 h-4" aria-hidden />
+                {tvMode ? 'Exit TV mode' : 'TV mode'}
+              </button>
+            )}
+            {!tvMode && match.status === 'ended' && match.roundsPlayed > 0 && (
               <MatchRecapButton matchId={matchId} matchName={match.name} />
             )}
-            {fullscreen.supported && (
+            {!tvMode && fullscreen.supported && (
               <button
                 type="button"
                 onClick={fullscreen.toggle}
@@ -272,13 +317,13 @@ export default function MatchPage() {
                 )}
               </button>
             )}
-            {isCreator && (
+            {isCreator && !tvMode && (
               <ShareMatchButton
                 matchId={matchId}
                 canForceAdd={!!user?.isAdmin && match.status === 'active'}
               />
             )}
-            {isCreator && (
+            {isCreator && !tvMode && (
               <button
                 type="button"
                 onClick={() => setShowSettings(true)}
@@ -288,7 +333,7 @@ export default function MatchPage() {
                 <Settings className="w-5 h-5" />
               </button>
             )}
-            {isCreator && match.status === 'active' && (
+            {isCreator && match.status === 'active' && !tvMode && (
               <button
                 onClick={() => setConfirmingEnd(true)}
                 disabled={endMatchMutation.isPending}
@@ -297,7 +342,7 @@ export default function MatchPage() {
                 {endMatchMutation.isPending ? 'Ending...' : 'End Match'}
               </button>
             )}
-            {isCreator && match.status === 'ended' && (
+            {isCreator && match.status === 'ended' && !tvMode && (
               <button
                 onClick={() => setConfirmingResume(true)}
                 disabled={resumeMatchMutation.isPending}
@@ -308,6 +353,7 @@ export default function MatchPage() {
             )}
           </div>
         </div>
+        {!tvMode && (
         <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mb-6">
           {gameName} • Round {match.roundsPlayed} • {match.roster.length} players
           {pendingInvites.length > 0 && ` • ${pendingInvites.length} invited`} •{' '}
@@ -325,15 +371,19 @@ export default function MatchPage() {
             </>
           )}
         </p>
+        )}
 
-        <OfflineRoundsBanner pendingCount={outbox.pendingCount} syncing={outbox.syncing} />
+        {!tvMode && (
+          <OfflineRoundsBanner pendingCount={outbox.pendingCount} syncing={outbox.syncing} />
+        )}
 
-        {isCreator && (
+        {isCreator && !tvMode && (
           <div className="mb-6">
             <JoinRequestsPanel matchId={matchId} isCreator={isCreator} />
           </div>
         )}
 
+        {!tvMode && (
         <div className="mb-6 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
           <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 min-w-min">
             {tabs.map((t) => (
@@ -351,6 +401,7 @@ export default function MatchPage() {
             ))}
           </div>
         </div>
+        )}
 
         <div className="space-y-6">
           {tab === LIVE_TAB && state && isOnline && (
@@ -366,6 +417,7 @@ export default function MatchPage() {
                 matchActive={match.status === 'active'}
                 pendingInviteCount={pendingInvites.length}
                 onRoundScored={handleOnlineRoundScored}
+                tvMode={tvMode}
               />
               <LeaderboardSection
                 key={matchId}
@@ -379,7 +431,7 @@ export default function MatchPage() {
                 ended={match.status === 'ended'}
                 forecast={match.targetRounds ? forecast : null}
                 roundEntry={roundEntry}
-                fullscreen={fullscreen.active}
+                fullscreen={expandedLayout}
                 besideTable
               />
             </div>

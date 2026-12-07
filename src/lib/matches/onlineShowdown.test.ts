@@ -7,6 +7,8 @@ const findOneAndReplace = vi.fn();
 const persistRoundScores = vi.fn();
 const completeRoundRecording = vi.fn();
 const canWatchMatch = vi.fn();
+const replaceRoundHistory = vi.fn();
+const createRoundHistoryIndexes = vi.fn();
 
 class FakeMatchServiceError extends Error {
   constructor(
@@ -27,6 +29,10 @@ vi.mock('@/lib/db/collections', () => ({
     findOne: findOneGame,
     findOneAndReplace,
     watch: (pipeline: unknown) => watchGames(pipeline),
+  }),
+  getOnlineShowdownRounds: async () => ({
+    replaceOne: replaceRoundHistory,
+    createIndexes: createRoundHistoryIndexes,
   }),
 }));
 vi.mock('./service', () => ({
@@ -144,6 +150,8 @@ beforeEach(() => {
   canWatchMatch.mockResolvedValue(true);
   persistRoundScores.mockImplementation(async (input) => persistedRoundFrom(input));
   completeRoundRecording.mockResolvedValue(undefined);
+  replaceRoundHistory.mockResolvedValue({});
+  createRoundHistoryIndexes.mockResolvedValue([]);
 });
 
 describe('pollOnlineGame', () => {
@@ -352,6 +360,31 @@ describe('showOnline', () => {
     expect(logError).toHaveBeenCalledWith('online-round', sideEffectFailure);
   });
 
+  it('saves the round history by deal id once the reveal is stored', async () => {
+    findOneGame.mockResolvedValue(gameDoc());
+    await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    expect(replaceRoundHistory).toHaveBeenCalledWith(
+      { _id: `${MATCH_ID}:2` },
+      expect.objectContaining({ _id: `${MATCH_ID}:2`, outcome: 'show', matchId: MATCH_ID }),
+      { upsert: true }
+    );
+    const savedOrder = replaceRoundHistory.mock.invocationCallOrder[0];
+    const revealWrite = findOneAndReplace.mock.calls.findIndex(
+      ([, replacement]) => (replacement as { table: { reveal: unknown } }).table?.reveal
+    );
+    expect(savedOrder).toBeGreaterThan(findOneAndReplace.mock.invocationCallOrder[revealWrite]);
+  });
+
+  it('keeps the Show successful when the round history cannot be saved', async () => {
+    const { logError } = await import('@/lib/logger');
+    const historyFailure = new Error('history outage');
+    replaceRoundHistory.mockRejectedValue(historyFailure);
+    findOneGame.mockResolvedValue(gameDoc());
+    const view = await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    expect(view.phase).toBe('revealed');
+    expect(logError).toHaveBeenCalledWith('online-round-history', historyFailure);
+  });
+
   it('refuses to score a round whose roster changed', async () => {
     findOneGame.mockResolvedValue(gameDoc());
     findOneMatch.mockResolvedValue(
@@ -375,5 +408,15 @@ describe('cancelOnlineRound', () => {
     ).toBe('FORBIDDEN');
     const view = await cancelOnlineRound({ matchId: MATCH_ID, userId: HOST, expectedVersion: 4 });
     expect(view.phase).toBe('idle');
+  });
+
+  it('saves the cancelled deal to the round history', async () => {
+    findOneGame.mockResolvedValue(gameDoc());
+    await cancelOnlineRound({ matchId: MATCH_ID, userId: HOST, expectedVersion: 4 });
+    expect(replaceRoundHistory).toHaveBeenCalledWith(
+      { _id: `${MATCH_ID}:2` },
+      expect.objectContaining({ outcome: 'cancelled', show: null }),
+      { upsert: true }
+    );
   });
 });
