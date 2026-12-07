@@ -354,38 +354,34 @@ export default function MatchPage() {
 
         <div className="space-y-6">
           {tab === LIVE_TAB && state && isOnline && (
-            <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-              <div className="min-w-0 lg:col-span-7 xl:col-span-8">
-                <OnlineTable
-                  matchId={matchId}
-                  hostId={match.creatorId}
-                  viewerId={user?.id ?? null}
-                  roster={match.roster}
-                  playersById={playersById}
-                  roundsPlayed={match.roundsPlayed}
-                  deckCount={deckCountOf(match)}
-                  matchActive={match.status === 'active'}
-                  pendingInviteCount={pendingInvites.length}
-                  onRoundScored={handleOnlineRoundScored}
-                />
-              </div>
-              <div className="min-w-0 lg:col-span-5 xl:col-span-4">
-                <LeaderboardSection
-                  key={matchId}
-                  matchId={matchId}
-                  entries={state.leaderboard}
-                  rounds={rounds}
-                  players={match.roster}
-                  playersById={playersById}
-                  rankPreference={match.rankPreference}
-                  tiebreakers={match.tiebreakers}
-                  ended={match.status === 'ended'}
-                  forecast={match.targetRounds ? forecast : null}
-                  roundEntry={roundEntry}
-                  fullscreen={fullscreen.active}
-                  besideTable
-                />
-              </div>
+            <div className="space-y-6">
+              <OnlineTable
+                matchId={matchId}
+                hostId={match.creatorId}
+                viewerId={user?.id ?? null}
+                roster={match.roster}
+                playersById={playersById}
+                roundsPlayed={match.roundsPlayed}
+                deckCount={deckCountOf(match)}
+                matchActive={match.status === 'active'}
+                pendingInviteCount={pendingInvites.length}
+                onRoundScored={handleOnlineRoundScored}
+              />
+              <LeaderboardSection
+                key={matchId}
+                matchId={matchId}
+                entries={state.leaderboard}
+                rounds={rounds}
+                players={match.roster}
+                playersById={playersById}
+                rankPreference={match.rankPreference}
+                tiebreakers={match.tiebreakers}
+                ended={match.status === 'ended'}
+                forecast={match.targetRounds ? forecast : null}
+                roundEntry={roundEntry}
+                fullscreen={fullscreen.active}
+                besideTable
+              />
             </div>
           )}
           {tab === LIVE_TAB && state && !isOnline && (
