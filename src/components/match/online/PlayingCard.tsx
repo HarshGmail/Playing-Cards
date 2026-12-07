@@ -68,6 +68,7 @@ interface PlayingCardProps {
   size?: CardSize;
   jokerRank?: ShowdownRank | null;
   selected?: boolean;
+  highlighted?: boolean;
   className?: string;
 }
 
@@ -85,12 +86,17 @@ export default function PlayingCard({
   size = 'md',
   jokerRank = null,
   selected = false,
+  highlighted = false,
   className = '',
 }: PlayingCardProps) {
   const card = parseShowdownCard(code);
   const colour = isRedCard(code) ? 'text-red-600' : 'text-gray-900';
   const showJokerBadge = card.suit !== null && isJoker(code, jokerRank) && size !== 'xs';
-  const ring = selected ? 'ring-4 ring-amber-400 dark:ring-amber-300' : '';
+  const ring = selected
+    ? 'ring-4 ring-amber-400 dark:ring-amber-300'
+    : highlighted
+      ? 'ring-4 ring-sky-400 dark:ring-sky-300'
+      : '';
 
   return (
     <div

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { GameType, Match, MatchState, RosterEntry, WinForecast } from '@/types';
 import { apiFetch } from '@/lib/api/fetcher';
 import { applyOptimisticRound, type CachedRound, type SubmittedScore } from '@/lib/domain/optimisticRound';
 import { isNetworkFailure, queuedFor, type QueuedRound } from '@/lib/domain/roundOutbox';
 import { useRoundOutboxStore } from '@/lib/store/roundOutboxStore';
-import { gameKeys, matchKeys } from './keys';
+import { gameKeys, matchKeys, recordKeys } from './keys';
 
 interface MatchResponse {
   match: Match;
@@ -30,6 +37,12 @@ interface RoundsResponse {
 }
 
 const LIVE_POLL_INTERVAL_MS = 5_000;
+
+export function invalidateLiveMatch(queryClient: QueryClient, matchId: string) {
+  queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
+  queryClient.invalidateQueries({ queryKey: recordKeys.matchRecordsPrefix(matchId) });
+  queryClient.invalidateQueries({ queryKey: recordKeys.celebrations(matchId) });
+}
 
 export function useQueuedRounds(matchId: string): QueuedRound[] {
   const entries = useRoundOutboxStore((state) => state.entries);

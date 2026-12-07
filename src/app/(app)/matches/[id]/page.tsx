@@ -18,6 +18,7 @@ import {
   useResumeMatchMutation,
   useWinForecastQuery,
   useRoundOutboxSync,
+  invalidateLiveMatch,
 } from '@/lib/queries/matchDetail';
 import type { SubmittedScore } from '@/lib/domain/optimisticRound';
 import { newClientRoundId } from '@/lib/domain/roundOutbox';
@@ -136,7 +137,7 @@ export default function MatchPage() {
   };
 
   const handleOnlineRoundScored = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
+    invalidateLiveMatch(queryClient, matchId);
   }, [queryClient, matchId]);
 
   const handleEndMatch = () => {

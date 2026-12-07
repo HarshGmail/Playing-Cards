@@ -73,7 +73,7 @@ export default function RevealPanel({
   return (
     <MotionConfig reducedMotion="user">
       <motion.div
-        className="absolute inset-0 z-40 flex items-end justify-center bg-gray-950/60 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+        className="absolute inset-0 z-40 flex items-end justify-center bg-gray-950/60 p-2 sm:items-center sm:p-4"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

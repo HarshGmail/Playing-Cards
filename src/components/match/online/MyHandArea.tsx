@@ -2,7 +2,7 @@
 
 import type { Ref } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownToLine, Layers, Megaphone, Undo2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpDown, Layers, Megaphone, Undo2 } from 'lucide-react';
 import {
   showdownCardLabel,
   type ShowdownCardCode,
@@ -26,6 +26,7 @@ interface MyHandAreaProps {
   hand: ShowdownCardCode[];
   handTotal: number;
   selected: ShowdownCardCode[];
+  highlighted: ShowdownCardCode[];
   staged: ShowdownCardCode[] | null;
   discard: Discard | null;
   matchesOpenCard: boolean;
@@ -37,6 +38,8 @@ interface MyHandAreaProps {
   canDrawClosed: boolean;
   busy: boolean;
   onToggle: (card: ShowdownCardCode) => void;
+  onReorder: (cards: ShowdownCardCode[]) => void;
+  onSort: () => void;
   onPutDown: () => void;
   onPickOpen: () => void;
   onPickClosed: () => void;
@@ -64,6 +67,7 @@ export default function MyHandArea({
   hand,
   handTotal,
   selected,
+  highlighted,
   staged,
   discard,
   matchesOpenCard,
@@ -75,6 +79,8 @@ export default function MyHandArea({
   canDrawClosed,
   busy,
   onToggle,
+  onReorder,
+  onSort,
   onPutDown,
   onPickOpen,
   onPickClosed,
@@ -86,10 +92,23 @@ export default function MyHandArea({
     <div className="mt-2">
       <div className="flex items-center justify-between px-1 text-xs text-gray-600 dark:text-gray-400">
         <span className="font-semibold uppercase tracking-wide">Your hand</span>
-        <span>
-          Total{' '}
-          <span className="font-bold tabular-nums text-gray-900 dark:text-white">{handTotal}</span>
-        </span>
+        <div className="flex items-center gap-3">
+          <span>
+            Total{' '}
+            <span className="font-bold tabular-nums text-gray-900 dark:text-white">
+              {handTotal}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onSort}
+            disabled={busy || hand.length < 2}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold text-gray-600 hover:text-gray-900 disabled:opacity-40 dark:text-gray-300 dark:hover:text-white"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden />
+            Sort
+          </button>
+        </div>
       </div>
 
       <AnimatePresence>
@@ -115,9 +134,11 @@ export default function MyHandArea({
       <HandFan
         cards={hand}
         selected={selected}
+        highlighted={highlighted}
         jokerRank={jokerRank}
         interactive={!staged && !busy}
         onToggle={onToggle}
+        onReorder={onReorder}
         handRef={handRef}
       />
 

@@ -1,14 +1,14 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Avatar from '@/components/common/Avatar';
 import { CardBack } from './PlayingCard';
 
 const MAX_FANNED_BACKS = 5;
 const FAN_STEP_DEGREES = 9;
-const TURN_PULSE = {
-  boxShadow: ['0 0 0 0 rgba(251,191,36,0.75)', '0 0 0 9px rgba(251,191,36,0)'],
-};
+const AT_REST = { scale: 1 };
+const TURN_ARRIVAL = { scale: [0.9, 1] };
+const TURN_ARRIVAL_TRANSITION = { duration: 0.3, ease: 'easeOut' } as const;
 
 interface OpponentSeatProps {
   name: string;
@@ -31,15 +31,14 @@ export default function OpponentSeat({
   isFirst,
   seatRef,
 }: OpponentSeatProps) {
-  const reduceMotion = useReducedMotion();
   const shownBacks = Math.min(cardCount, MAX_FANNED_BACKS);
 
   return (
     <div ref={seatRef} className="flex w-[5.5rem] flex-col items-center gap-1 text-center">
       <motion.div
         className={`rounded-full ${isTurn ? 'ring-4 ring-amber-400 dark:ring-amber-300' : 'ring-2 ring-transparent'}`}
-        animate={isTurn && !reduceMotion ? TURN_PULSE : undefined}
-        transition={isTurn ? { duration: 1.2, repeat: Infinity } : undefined}
+        animate={isTurn ? TURN_ARRIVAL : AT_REST}
+        transition={TURN_ARRIVAL_TRANSITION}
       >
         <Avatar name={name} profilePicUrl={profilePicUrl} size={40} />
       </motion.div>
