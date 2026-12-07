@@ -4,6 +4,8 @@ import { motion } from 'framer-motion';
 import Avatar from '@/components/common/Avatar';
 import { CardBack } from './PlayingCard';
 
+const AVATAR_SIZE = 40;
+const AVATAR_SIZE_LG = 56;
 const MAX_FANNED_BACKS = 5;
 const FAN_STEP_DEGREES = 9;
 const AT_REST = { scale: 1 };
@@ -34,31 +36,39 @@ export default function OpponentSeat({
   const shownBacks = Math.min(cardCount, MAX_FANNED_BACKS);
 
   return (
-    <div ref={seatRef} className="flex w-[5.5rem] flex-col items-center gap-1 text-center">
+    <div ref={seatRef} className="flex w-[5.5rem] flex-col items-center gap-1 text-center lg:w-40">
       <motion.div
         className={`rounded-full ${isTurn ? 'ring-4 ring-amber-400 dark:ring-amber-300' : 'ring-2 ring-transparent'}`}
         animate={isTurn ? TURN_ARRIVAL : AT_REST}
         transition={TURN_ARRIVAL_TRANSITION}
       >
-        <Avatar name={name} profilePicUrl={profilePicUrl} size={40} />
+        <div className="lg:hidden">
+          <Avatar name={name} profilePicUrl={profilePicUrl} size={AVATAR_SIZE} />
+        </div>
+        <div className="hidden lg:block">
+          <Avatar name={name} profilePicUrl={profilePicUrl} size={AVATAR_SIZE_LG} />
+        </div>
       </motion.div>
       <p
-        className={`w-full truncate text-xs font-semibold ${
+        className={`w-full truncate text-xs font-semibold lg:text-sm ${
           isTurn ? 'text-amber-700 dark:text-amber-300' : 'text-gray-800 dark:text-gray-200'
         }`}
       >
         {name}
       </p>
-      <div className="relative flex h-9 items-end justify-center" aria-label={`${cardCount} cards`}>
+      <div
+        className="relative flex h-9 items-end justify-center lg:h-[3.25rem]"
+        aria-label={`${cardCount} cards`}
+      >
         {Array.from({ length: shownBacks }, (_, index) => (
           <CardBack
             key={index}
             size="xs"
-            className="-ml-3 origin-bottom first:ml-0"
+            className="-ml-3 origin-bottom first:ml-0 lg:-ml-5 lg:h-[2.9rem] lg:w-[1.95rem]"
             style={{ transform: `rotate(${fanAngle(index, shownBacks)}deg)` }}
           />
         ))}
-        <span className="absolute -right-3 -top-1 rounded-full bg-gray-900 px-1.5 text-[10px] font-bold leading-4 text-white dark:bg-gray-100 dark:text-gray-900">
+        <span className="absolute -right-3 -top-1 rounded-full bg-gray-900 px-1.5 text-[10px] font-bold leading-4 text-white lg:-right-4 lg:-top-1.5 lg:px-2 lg:text-xs lg:leading-5 dark:bg-gray-100 dark:text-gray-900">
           {cardCount}
         </span>
       </div>
