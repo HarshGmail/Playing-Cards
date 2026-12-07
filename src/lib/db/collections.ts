@@ -133,7 +133,8 @@ export interface OnlineShowdownRound {
   players: OnlineShowdownRoundPlayer[];
   laps: number;
   show: OnlineShowdownRoundShow | null;
-  moves: number;
+  moveCount: number;
+  moves: string[];
 }
 
 export interface Friendship {
