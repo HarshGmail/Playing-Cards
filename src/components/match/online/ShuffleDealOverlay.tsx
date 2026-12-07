@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { HAND_SIZE } from '@/lib/cards/showdownCards';
+import { centerWithin, type Point } from './elementGeometry';
 import { CardBack } from './PlayingCard';
 
 const SHUFFLE_STACK_SIZE = 14;
@@ -19,11 +20,6 @@ const STACK_STEP_PX = 0.6;
 const SHUFFLE_TIMES = [0, 0.16, 0.3, 0.48, 0.62, 0.8, 1];
 const CENTERED_MD_CARD = '-ml-[1.625rem] -mt-9';
 
-interface Point {
-  x: number;
-  y: number;
-}
-
 interface Layout {
   origin: Point;
   targets: Point[];
@@ -35,12 +31,6 @@ interface ShuffleDealOverlayProps {
   targetFor: (playerId: string) => HTMLElement | null;
   dealOrder: string[];
   onDone: () => void;
-}
-
-function centerWithin(element: HTMLElement, container: HTMLElement): Point {
-  const box = element.getBoundingClientRect();
-  const frame = container.getBoundingClientRect();
-  return { x: box.left + box.width / 2 - frame.left, y: box.top + box.height / 2 - frame.top };
 }
 
 function shuffleKeyframes(index: number) {

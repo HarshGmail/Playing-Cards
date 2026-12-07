@@ -64,8 +64,9 @@ export const recordKeys = {
   all: ['records'] as const,
   fastest: (game: string, scope: string, subject: string) =>
     [...recordKeys.all, 'fastest', game, scope, subject] as const,
+  matchRecordsPrefix: (matchId: string) => [...recordKeys.all, 'match', matchId] as const,
   matchRecords: (matchId: string, roundsPlayed: number, status: string) =>
-    [...recordKeys.all, 'match', matchId, roundsPlayed, status] as const,
+    [...recordKeys.matchRecordsPrefix(matchId), roundsPlayed, status] as const,
   celebrations: (matchId: string) => [...recordKeys.all, 'celebrations', matchId] as const,
 };
 

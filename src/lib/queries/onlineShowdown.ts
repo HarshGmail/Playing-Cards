@@ -3,8 +3,10 @@ import { apiFetch } from '@/lib/api/fetcher';
 import type { OnlineActionInput } from '@/lib/schemas/onlineShowdown';
 import type { OnlineShowdownView } from '@/types';
 import { matchKeys } from './keys';
+import { invalidateLiveMatch } from './matchDetail';
 
-export const ONLINE_POLL_INTERVAL_MS = 1_000;
+export const ONLINE_RELISTEN_DELAY_MS = 150;
+export const ONLINE_RETRY_INTERVAL_MS = 1_000;
 
 export type OnlineShowdownAction = OnlineActionInput;
 
@@ -19,6 +21,10 @@ function onlineUrl(matchId: string): string {
   return `/api/matches/${matchId}/online`;
 }
 
+function holdsRecordedReveal(game: OnlineShowdownView): boolean {
+  return game.phase === 'revealed' && game.roundRecorded;
+}
+
 export function useOnlineGameQuery(matchId: string, live: boolean) {
   const queryClient = useQueryClient();
   const key = matchKeys.online(matchId);
@@ -26,17 +32,23 @@ export function useOnlineGameQuery(matchId: string, live: boolean) {
 
   return useQuery({
     queryKey: key,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const cached = queryClient.getQueryData<OnlineShowdownView>(key);
-      const url = cached ? `${onlineUrl(matchId)}?v=${cached.version}` : onlineUrl(matchId);
-      const result = await apiFetch<OnlinePollResponse>(url);
+      const url = cached
+        ? `${onlineUrl(matchId)}?v=${cached.version}&wait=1`
+        : onlineUrl(matchId);
+      const result = await apiFetch<OnlinePollResponse>(url, { signal });
       const latest = queryClient.getQueryData<OnlineShowdownView>(key) ?? null;
       if (result.unchanged) return latest;
       return latest && latest.version > result.game.version ? latest : result.game;
     },
-    refetchInterval: live && !acting ? ONLINE_POLL_INTERVAL_MS : false,
+    refetchInterval: (query) => {
+      if (!live || acting) return false;
+      return query.state.fetchFailureCount > 0 ? ONLINE_RETRY_INTERVAL_MS : ONLINE_RELISTEN_DELAY_MS;
+    },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    retry: 1,
   });
 }
 
@@ -54,6 +66,7 @@ export function useOnlineActionMutation(matchId: string) {
       }).then((data) => data.game),
     onSuccess: (game) => {
       queryClient.setQueryData(key, game);
+      if (holdsRecordedReveal(game)) invalidateLiveMatch(queryClient, matchId);
     },
     onError: () => {
       queryClient.invalidateQueries({ queryKey: key, exact: true });

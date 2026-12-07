@@ -24,7 +24,9 @@ import {
 } from '@/lib/domain/onlineShowdown';
 import { deckCountOf, isOnlinePlay } from '@/lib/games/playMode';
 import { logError } from '@/lib/logger';
-import { MatchServiceError, recordRound } from './service';
+import { completeRoundRecording, MatchServiceError, persistRoundScores } from './service';
+import { waitForTableChange } from './onlineTableWait';
+import { watchTableChanges } from './onlineTableWatch';
 
 export type OnlinePollResult =
   { unchanged: true; version: number } | { unchanged: false; game: OnlineShowdownView };
@@ -42,6 +44,7 @@ interface GameChanges {
 }
 
 const NO_GAME_VERSION = 0;
+export const LONG_POLL_TIMEOUT_MS = 8_000;
 const DUPLICATE_KEY_ERROR = 11000;
 const CLIENT_ROUND_ID_PREFIX = 'online';
 
@@ -171,37 +174,65 @@ function clientRoundIdFor(matchId: string, dealCount: number): string {
 
 async function recordRevealedRound(
   matchId: string,
+  match: Match,
   game: OnlineShowdownGame
 ): Promise<OnlineShowdownGame> {
   const table = game.table!;
   const reveal = table.reveal!;
-  await recordRound({
+  const persisted = await persistRoundScores({
+    match,
     matchId,
     enteredBy: reveal.showerId,
     scores: roundScoresFromReveal(table.seats, reveal),
     clientRoundId: clientRoundIdFor(matchId, game.dealCount),
   });
-  return replaceGame(matchId, game.version, {
+  const saved = await replaceGame(matchId, game.version, {
     table,
     dealCount: game.dealCount,
     roundRecorded: true,
   });
+  await completeRoundRecording(persisted).catch((err) => logError('online-round', err));
+  return saved;
 }
 
 async function assertCanWatch(match: Match, userId: string) {
   if (!(await canWatchMatch(match, userId))) throw FORBIDDEN();
 }
 
+async function readStoredVersion(matchId: string): Promise<number> {
+  const games = await getOnlineShowdownGames();
+  return versionOf(await games.findOne({ _id: matchId }, { projection: { version: 1 } }));
+}
+
+async function longPollOnlineGame(
+  matchId: string,
+  userId: string,
+  knownVersion: number
+): Promise<OnlinePollResult> {
+  await assertCanWatch(await loadMatch(matchId), userId);
+  const outcome = await waitForTableChange({
+    knownVersion,
+    readVersion: () => readStoredVersion(matchId),
+    subscribe: (handlers) => watchTableChanges(matchId, handlers),
+    timeoutMs: LONG_POLL_TIMEOUT_MS,
+  });
+  if (outcome === 'timeout') return { unchanged: true, version: knownVersion };
+  return { unchanged: false, game: viewForPlayer(snapshotOf(await loadGame(matchId)), userId) };
+}
+
 export async function pollOnlineGame({
   matchId,
   userId,
   knownVersion,
+  wait = false,
 }: {
   matchId: string;
   userId: string;
   knownVersion: number | null;
+  wait?: boolean;
 }): Promise<OnlinePollResult> {
   if (!ObjectId.isValid(matchId)) throw NOT_FOUND();
+  if (knownVersion !== null && wait) return longPollOnlineGame(matchId, userId, knownVersion);
   const games = await getOnlineShowdownGames();
   if (knownVersion !== null) {
     const changed = await games.findOne({ _id: matchId, version: { $ne: knownVersion } });
@@ -227,7 +258,7 @@ export async function dealOnlineRound({
     throw conflict('ROUND_IN_PROGRESS', 'Finish or cancel the current round first.');
   }
   if (game?.table?.reveal && !game.roundRecorded) {
-    game = await recordRevealedRound(matchId, game);
+    game = await recordRevealedRound(matchId, match, game);
     match = await loadMatch(matchId);
   }
 
@@ -296,7 +327,7 @@ export async function showOnline({
     dealCount: game.dealCount,
     roundRecorded: false,
   });
-  const recorded = await recordRevealedRound(matchId, revealed).catch((err) => {
+  const recorded = await recordRevealedRound(matchId, match, revealed).catch((err) => {
     logError('online-show', err);
     return revealed;
   });

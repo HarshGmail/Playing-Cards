@@ -4,7 +4,8 @@ import { ObjectId } from 'mongodb';
 const findOneMatch = vi.fn();
 const findOneGame = vi.fn();
 const findOneAndReplace = vi.fn();
-const recordRound = vi.fn();
+const persistRoundScores = vi.fn();
+const completeRoundRecording = vi.fn();
 const canWatchMatch = vi.fn();
 
 class FakeMatchServiceError extends Error {
@@ -17,21 +18,35 @@ class FakeMatchServiceError extends Error {
   }
 }
 
+const watchGames = vi.fn();
+const closeChangeStream = vi.fn(async () => {});
+
 vi.mock('@/lib/db/collections', () => ({
   getMatches: async () => ({ findOne: findOneMatch }),
-  getOnlineShowdownGames: async () => ({ findOne: findOneGame, findOneAndReplace }),
+  getOnlineShowdownGames: async () => ({
+    findOne: findOneGame,
+    findOneAndReplace,
+    watch: (pipeline: unknown) => watchGames(pipeline),
+  }),
 }));
 vi.mock('./service', () => ({
   MatchServiceError: FakeMatchServiceError,
-  recordRound: (input: unknown) => recordRound(input),
+  persistRoundScores: (input: unknown) => persistRoundScores(input),
+  completeRoundRecording: (persisted: unknown) => completeRoundRecording(persisted),
 }));
 vi.mock('@/lib/api/viewableMatch', () => ({
   canWatchMatch: (...args: unknown[]) => canWatchMatch(...args),
 }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 
-const { cancelOnlineRound, dealOnlineRound, playOnlineTurn, pollOnlineGame, showOnline } =
-  await import('./onlineShowdown');
+const {
+  cancelOnlineRound,
+  dealOnlineRound,
+  LONG_POLL_TIMEOUT_MS,
+  playOnlineTurn,
+  pollOnlineGame,
+  showOnline,
+} = await import('./onlineShowdown');
 const { startRound } = await import('@/lib/domain/onlineShowdown');
 const { buildShoe, rankOf } = await import('@/lib/cards/showdownCards');
 
@@ -102,11 +117,33 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string | null> 
   }
 }
 
+function persistedRoundFrom(input: {
+  match: { roundsPlayed: number; version: number };
+  matchId: string;
+  enteredBy: string;
+  scores: unknown[];
+  clientRoundId?: string;
+}) {
+  return {
+    ...input,
+    submitted: {
+      matchId: input.matchId,
+      round: input.match.roundsPlayed + 1,
+      scoreCount: input.scores.length,
+      version: input.match.version + 1,
+    },
+    isNewRound: true,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  watchGames.mockImplementation(() => ({ on: vi.fn(), close: closeChangeStream }));
   findOneMatch.mockResolvedValue(matchDoc());
   findOneAndReplace.mockImplementation(async (_filter, replacement) => replacement);
   canWatchMatch.mockResolvedValue(true);
+  persistRoundScores.mockImplementation(async (input) => persistedRoundFrom(input));
+  completeRoundRecording.mockResolvedValue(undefined);
 });
 
 describe('pollOnlineGame', () => {
@@ -136,6 +173,55 @@ describe('pollOnlineGame', () => {
         pollOnlineGame({ matchId: MATCH_ID, userId: 'z'.repeat(24), knownVersion: null })
       )
     ).toBe('FORBIDDEN');
+  });
+
+  it('answers a long poll with the viewer view as soon as the version moved', async () => {
+    const game = gameDoc();
+    findOneGame.mockResolvedValue(game);
+    const result = await pollOnlineGame({
+      matchId: MATCH_ID,
+      userId: SECOND,
+      knownVersion: 3,
+      wait: true,
+    });
+    expect(result.unchanged).toBe(false);
+    if (result.unchanged) return;
+    expect(result.game.table?.myHand).toEqual(game.table.hands[SECOND]);
+    expect(closeChangeStream).toHaveBeenCalledOnce();
+  });
+
+  it('holds a long poll until the timeout, then answers unchanged', async () => {
+    vi.useFakeTimers();
+    try {
+      findOneGame.mockResolvedValue(gameDoc());
+      const pending = pollOnlineGame({
+        matchId: MATCH_ID,
+        userId: SECOND,
+        knownVersion: 4,
+        wait: true,
+      });
+      await vi.advanceTimersByTimeAsync(LONG_POLL_TIMEOUT_MS);
+      expect(await pending).toEqual({ unchanged: true, version: 4 });
+      expect(closeChangeStream).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a long poll from a viewer who cannot watch, before holding anything', async () => {
+    findOneGame.mockResolvedValue(gameDoc());
+    canWatchMatch.mockResolvedValue(false);
+    expect(
+      await rejectionCode(
+        pollOnlineGame({
+          matchId: MATCH_ID,
+          userId: 'z'.repeat(24),
+          knownVersion: 4,
+          wait: true,
+        })
+      )
+    ).toBe('FORBIDDEN');
+    expect(watchGames).not.toHaveBeenCalled();
   });
 });
 
@@ -228,18 +314,42 @@ describe('showOnline', () => {
     findOneGame.mockResolvedValue(gameDoc());
     const view = await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
     expect(view.phase).toBe('revealed');
-    expect(recordRound).toHaveBeenCalledWith(
+    expect(persistRoundScores).toHaveBeenCalledWith(
       expect.objectContaining({
         matchId: MATCH_ID,
         enteredBy: SECOND,
         clientRoundId: `online-${MATCH_ID}-2`,
       })
     );
-    const { scores } = recordRound.mock.calls[0][0] as {
+    const { scores } = persistRoundScores.mock.calls[0][0] as {
       scores: Array<{ playerId: string; wrongShow?: boolean }>;
     };
     expect(scores.map((score) => score.playerId)).toEqual([HOST, SECOND, THIRD]);
+    expect(completeRoundRecording).toHaveBeenCalledTimes(1);
     expect(view.table?.reveal?.hands[HOST]).toHaveLength(7);
+  });
+
+  it('marks the round recorded before the slow after-round side effects run', async () => {
+    findOneGame.mockResolvedValue(gameDoc());
+    await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    const recordedWrite = findOneAndReplace.mock.calls.findIndex(
+      ([, replacement]) => (replacement as { roundRecorded: boolean }).roundRecorded === true
+    );
+    expect(recordedWrite).toBeGreaterThanOrEqual(0);
+    expect(findOneAndReplace.mock.invocationCallOrder[recordedWrite]).toBeLessThan(
+      completeRoundRecording.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('keeps the Show successful when the after-round side effects fail', async () => {
+    const { logError } = await import('@/lib/logger');
+    const sideEffectFailure = new Error('notification outage');
+    completeRoundRecording.mockRejectedValue(sideEffectFailure);
+    findOneGame.mockResolvedValue(gameDoc());
+    const view = await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    expect(view.phase).toBe('revealed');
+    expect(view.roundRecorded).toBe(true);
+    expect(logError).toHaveBeenCalledWith('online-round', sideEffectFailure);
   });
 
   it('refuses to score a round whose roster changed', async () => {
@@ -250,7 +360,8 @@ describe('showOnline', () => {
     expect(
       await rejectionCode(showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 }))
     ).toBe('ROSTER_CHANGED');
-    expect(recordRound).not.toHaveBeenCalled();
+    expect(persistRoundScores).not.toHaveBeenCalled();
+    expect(completeRoundRecording).not.toHaveBeenCalled();
   });
 });
 

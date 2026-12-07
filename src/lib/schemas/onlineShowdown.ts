@@ -20,6 +20,10 @@ export const onlineActionSchema = z.discriminatedUnion('action', [
 
 export const onlinePollQuerySchema = z.object({
   v: z.coerce.number().int().min(0).optional(),
+  wait: z
+    .enum(['0', '1'])
+    .optional()
+    .transform((value) => value === '1'),
 });
 
 export type OnlineActionInput = z.infer<typeof onlineActionSchema>;

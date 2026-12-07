@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
+import type { Match } from '@/lib/db/collections';
 
 const findOneMatch = vi.fn();
 const updateOne = vi.fn();
@@ -27,7 +28,7 @@ vi.mock('@/lib/domain/matchInvites', () => ({ invitePlayersToMatch: vi.fn(async 
 vi.mock('@/lib/stats/winProbability', () => ({ computeWinForecast: vi.fn(async () => null) }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 
-const { submitRound, MatchServiceError } = await import('./service');
+const { submitRound, persistRoundScores, completeRoundRecording, MatchServiceError } = await import('./service');
 
 const CREATOR = 'a'.repeat(24);
 const SECOND = 'b'.repeat(24);
@@ -162,6 +163,52 @@ describe('submitRound', () => {
     });
     expect(result).toMatchObject({ round: 3, version: 5 });
     expect(insertMany).not.toHaveBeenCalled();
+    expect(onRoundsChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('persistRoundScores and completeRoundRecording', () => {
+  function persistInput(overrides: Record<string, unknown> = {}) {
+    return {
+      match: matchDoc() as unknown as Match,
+      matchId: MATCH_ID,
+      enteredBy: CREATOR,
+      scores: allScores([CREATOR, SECOND, THIRD]),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    findOneMatch.mockReset();
+    updateOne.mockReset();
+    insertMany.mockReset();
+    findOneScore.mockReset().mockResolvedValue(null);
+    onRoundsChanged.mockReset().mockResolvedValue(undefined);
+    notifyRoundScored.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('saves the round and bumps the match without running the after-round side effects', async () => {
+    const persisted = await persistRoundScores(persistInput());
+    expect(persisted).toMatchObject({ isNewRound: true, submitted: { matchId: MATCH_ID, round: 3, version: 6 } });
+    expect(insertMany).toHaveBeenCalledTimes(1);
+    expect(updateOne.mock.calls[0][1]).toMatchObject({ $set: { roundsPlayed: 3 }, $inc: { version: 1 } });
+    expect(notifyRoundScored).not.toHaveBeenCalled();
+    expect(onRoundsChanged).not.toHaveBeenCalled();
+  });
+
+  it('notifies players and recomputes standings once the round is saved', async () => {
+    const persisted = await persistRoundScores(persistInput());
+    await completeRoundRecording(persisted);
+    expect(notifyRoundScored).toHaveBeenCalledWith(expect.objectContaining({ round: 3, scoredBy: CREATOR }));
+    expect(onRoundsChanged).toHaveBeenCalledWith(MATCH_ID);
+  });
+
+  it('skips the after-round side effects for a retried round', async () => {
+    findOneScore.mockResolvedValue({ round: 3 });
+    const persisted = await persistRoundScores(persistInput({ clientRoundId: 'round-abc' }));
+    expect(persisted).toMatchObject({ isNewRound: false, submitted: { round: 3, version: 5 } });
+    await completeRoundRecording(persisted);
+    expect(notifyRoundScored).not.toHaveBeenCalled();
     expect(onRoundsChanged).not.toHaveBeenCalled();
   });
 });

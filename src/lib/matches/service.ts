@@ -317,26 +317,53 @@ export async function recordRound({
   return recordRoundForMatch({ match, matchId, enteredBy, scores, clientRoundId });
 }
 
-async function recordRoundForMatch({
-  match,
-  matchId,
-  enteredBy,
-  scores,
-  clientRoundId,
-}: {
+interface RoundPersistenceInput {
   match: Match;
   matchId: string;
   enteredBy: string;
   scores: RoundScore[];
   clientRoundId?: string;
-}): Promise<SubmittedRound> {
+}
+
+export interface PersistedRound {
+  submitted: SubmittedRound;
+  match: Match;
+  scores: RoundScore[];
+  enteredBy: string;
+  isNewRound: boolean;
+}
+
+async function recordRoundForMatch(input: RoundPersistenceInput): Promise<SubmittedRound> {
+  const persisted = await persistRoundScores(input);
+  await completeRoundRecording(persisted);
+  return persisted.submitted;
+}
+
+export async function persistRoundScores({
+  match,
+  matchId,
+  enteredBy,
+  scores,
+  clientRoundId,
+}: RoundPersistenceInput): Promise<PersistedRound> {
   if (clientRoundId) {
     const alreadyRecorded = await (await getScores()).findOne(
       { matchId, clientRoundId },
       { projection: { round: 1 } }
     );
     if (alreadyRecorded) {
-      return { matchId, round: alreadyRecorded.round, scoreCount: scores.length, version: match.version };
+      return {
+        submitted: {
+          matchId,
+          round: alreadyRecorded.round,
+          scoreCount: scores.length,
+          version: match.version,
+        },
+        match,
+        scores,
+        enteredBy,
+        isNewRound: false,
+      };
     }
   }
 
@@ -388,22 +415,33 @@ async function recordRoundForMatch({
     );
   });
 
+  return {
+    submitted: {
+      matchId,
+      round: nextRound,
+      scoreCount: scoreDocuments.length,
+      version: match.version + 1,
+    },
+    match,
+    scores,
+    enteredBy,
+    isNewRound: true,
+  };
+}
+
+export async function completeRoundRecording(persisted: PersistedRound): Promise<void> {
+  if (!persisted.isNewRound) return;
+  const { submitted, match, scores, enteredBy } = persisted;
+
   await notifyRoundScored({
     match,
-    round: nextRound,
+    round: submitted.round,
     scores,
     scoredBy: enteredBy,
     edited: false,
   }).catch((err) => logError('submit-round', err));
 
-  await onRoundsChanged(matchId).catch((err) => logError('submit-round', err));
-
-  return {
-    matchId,
-    round: nextRound,
-    scoreCount: scoreDocuments.length,
-    version: match.version + 1,
-  };
+  await onRoundsChanged(submitted.matchId).catch((err) => logError('submit-round', err));
 }
 
 export async function endMatch({

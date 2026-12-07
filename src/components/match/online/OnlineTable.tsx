@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Eye, Trophy } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import WaitingForPlayers from '@/components/match/WaitingForPlayers';
+import { addedHandCards, mergeHandOrder } from '@/lib/cards/handOrder';
 import {
   CARDS_PER_DECK,
   showdownHandTotal,
@@ -33,13 +34,16 @@ import {
 import { useUIStore } from '@/lib/store/uiStore';
 import type { PlayersById, RosterEntry } from '@/types';
 import { CardBack } from './PlayingCard';
+import DrawnCardReveal from './DrawnCardReveal';
 import MyHandArea from './MyHandArea';
 import OpponentSeat from './OpponentSeat';
 import RevealPanel, { DealButton } from './RevealPanel';
 import ShuffleDealOverlay from './ShuffleDealOverlay';
 import TableCenter from './TableCenter';
+import { handOrderStorageKey, readStoredHandOrder, writeStoredHandOrder } from './handOrderStorage';
 
 const TOAST_VISIBLE_MS = 3600;
+const DRAWN_HIGHLIGHT_MS = 1500;
 const MAX_CARDS_PER_PUT_DOWN = 3;
 const SEAT_KEY_SEPARATOR = ',';
 
@@ -79,6 +83,14 @@ function activeSeatsOf(roster: RosterEntry[]): RosterEntry[] {
 
 function decksLabel(deckCount: number): string {
   return `${deckCount} deck${deckCount === 1 ? '' : 's'} · ${deckCount * CARDS_PER_DECK} cards`;
+}
+
+function initialHandOrder(
+  storageKey: string | null,
+  hand: ShowdownCardCode[] | null
+): ShowdownCardCode[] {
+  const saved = storageKey ? readStoredHandOrder(storageKey) : null;
+  return saved ?? sortShowdownHand(hand ?? []);
 }
 
 function withCardToggled(selected: ShowdownCardCode[], card: ShowdownCardCode): ShowdownCardCode[] {
@@ -154,8 +166,11 @@ export default function OnlineTable({
   const deckRef = useRef<HTMLDivElement>(null);
   const handRef = useRef<HTMLDivElement>(null);
   const seatElements = useRef(new Map<string, HTMLElement>());
+  const tableCenterRef = useRef<HTMLDivElement>(null);
   const lastDealSeen = useRef<number | null>(null);
   const lastEventSeen = useRef<number | null | undefined>(undefined);
+  const handSnapshot = useRef<{ dealNumber: number | null; hand: ShowdownCardCode[] } | null>(null);
+  const pendingPick = useRef<PickSource | null>(null);
 
   const [selected, setSelected] = useState<ShowdownCardCode[]>([]);
   const [staged, setStaged] = useState<ShowdownCardCode[] | null>(null);
@@ -164,6 +179,14 @@ export default function OnlineTable({
   const [animatingDeal, setAnimatingDeal] = useState<number | null>(null);
   const [revealOpen, setRevealOpen] = useState(false);
   const [toast, setToast] = useState<ShownToast | null>(null);
+  const [drawnReveal, setDrawnReveal] = useState<{ id: number; cards: ShowdownCardCode[] } | null>(
+    null
+  );
+  const [highlightedCards, setHighlightedCards] = useState<ShowdownCardCode[]>([]);
+  const [handOrderState, setHandOrderState] = useState<{
+    key: string | null;
+    order: ShowdownCardCode[];
+  }>({ key: null, order: [] });
 
   const table = game?.table ?? null;
   const phase = game?.phase ?? 'idle';
@@ -181,6 +204,18 @@ export default function OnlineTable({
 
   const dealNumber = table?.dealNumber ?? null;
   const moveCount = table?.moveCount ?? 0;
+
+  const handOrderKey = dealNumber === null ? null : handOrderStorageKey(matchId, dealNumber);
+  if (handOrderState.key !== handOrderKey) {
+    setHandOrderState({ key: handOrderKey, order: initialHandOrder(handOrderKey, myHand) });
+  }
+  const handOrder = handOrderState.key === handOrderKey ? handOrderState.order : [];
+
+  const applyHandOrder = (order: ShowdownCardCode[]) => {
+    setHandOrderState({ key: handOrderKey, order });
+    if (handOrderKey) writeStoredHandOrder(handOrderKey, order);
+  };
+
   useEffect(() => {
     if (dealNumber === null) return;
     const seen = lastDealSeen.current;
@@ -190,7 +225,36 @@ export default function OnlineTable({
     setAnimatingDeal(dealNumber);
     setSelected([]);
     setStaged(null);
+    setDrawnReveal(null);
+    setHighlightedCards([]);
+    pendingPick.current = null;
   }, [dealNumber, moveCount, phase]);
+
+  useEffect(() => {
+    const previous = handSnapshot.current;
+    handSnapshot.current = { dealNumber, hand: myHand ?? [] };
+    if (!previous || previous.dealNumber !== dealNumber || !myHand) return;
+    const newCards = addedHandCards(previous.hand, myHand);
+    if (newCards.length === 0) return;
+    const drewOpenCard = pendingPick.current === 'open';
+    pendingPick.current = null;
+    if (drewOpenCard) return;
+    setDrawnReveal((current) => ({
+      id: (current?.id ?? 0) + 1,
+      cards: [...(current?.cards ?? []), ...newCards],
+    }));
+  }, [myHand, dealNumber]);
+
+  useEffect(() => {
+    if (highlightedCards.length === 0) return;
+    const timer = window.setTimeout(() => setHighlightedCards([]), DRAWN_HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlightedCards]);
+
+  const handleDrawnCardsLanded = useCallback((cards: ShowdownCardCode[]) => {
+    setDrawnReveal(null);
+    setHighlightedCards(cards);
+  }, []);
 
   const lastEvent = table?.lastEvent ?? null;
   const lastEventSeq = lastEvent?.seq ?? null;
@@ -257,6 +321,7 @@ export default function OnlineTable({
     tableAction.mutate(action, {
       onSuccess,
       onError: (err) => {
+        pendingPick.current = null;
         setStaged(null);
         addToast({ type: 'error', message: err.message || 'That move did not go through.' });
       },
@@ -269,12 +334,15 @@ export default function OnlineTable({
   const canDrawClosed = !!table && closedDrawAvailable(table.closedCount, table.openPileCount);
   const canPickSomething = !!table && (table.canPickOpen || canDrawClosed);
   const handTotal = myHand && table ? showdownHandTotal(myHand, table.jokerRank) : 0;
+  const revealingCards = drawnReveal?.cards ?? [];
+  const orderedHand = myHand ? mergeHandOrder(handOrder, myHand) : [];
   const visibleHand =
     animatingDeal !== null || !myHand
       ? []
-      : sortShowdownHand(myHand.filter((card) => !staged?.includes(card)));
+      : orderedHand.filter((card) => !staged?.includes(card) && !revealingCards.includes(card));
 
   const submitPutDown = (cards: ShowdownCardCode[], pick: PickSource | null) => {
+    pendingPick.current = pick;
     runAction({ action: 'put-down', version, discard: cards, pick }, () => {
       setStaged(null);
       setSelected([]);
@@ -401,7 +469,24 @@ export default function OnlineTable({
               ))}
             </div>
 
-            <div className="relative">
+            <div className="mb-2 flex min-h-[2.25rem] items-center justify-center">
+              <AnimatePresence mode="wait">
+                {toast && (
+                  <motion.div
+                    key={toast.key}
+                    role="status"
+                    className={`w-full max-w-md rounded-xl px-3 py-2 text-center text-xs font-semibold shadow-lg sm:text-sm ${TOAST_TONE_CLASSES[toast.tone]}`}
+                    initial={{ y: -6, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -6, opacity: 0 }}
+                  >
+                    {toast.message}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div ref={tableCenterRef}>
               <TableCenter
                 jokerCard={table.jokerCard}
                 jokerRank={table.jokerRank}
@@ -416,20 +501,6 @@ export default function OnlineTable({
                 onPickClosed={() => handlePick('closed')}
                 deckRef={deckRef}
               />
-              <AnimatePresence>
-                {toast && (
-                  <motion.div
-                    key={toast.key}
-                    role="status"
-                    className={`absolute inset-x-2 -top-3 z-20 mx-auto max-w-md rounded-xl px-3 py-2 text-center text-xs font-semibold shadow-lg sm:text-sm ${TOAST_TONE_CLASSES[toast.tone]}`}
-                    initial={{ y: -16, opacity: 0, scale: 0.95 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: -12, opacity: 0 }}
-                  >
-                    {toast.message}
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
 
             {isSeated ? (
@@ -437,6 +508,7 @@ export default function OnlineTable({
                 hand={visibleHand}
                 handTotal={handTotal}
                 selected={liveSelected}
+                highlighted={highlightedCards}
                 staged={staged}
                 discard={discard}
                 matchesOpenCard={matchesOpenCard}
@@ -448,6 +520,10 @@ export default function OnlineTable({
                 canDrawClosed={canDrawClosed}
                 busy={locked || animatingDeal !== null}
                 onToggle={(card) => setSelected((current) => withCardToggled(current, card))}
+                onReorder={(visibleOrder) =>
+                  applyHandOrder(mergeHandOrder(visibleOrder, myHand ?? []))
+                }
+                onSort={() => applyHandOrder(sortShowdownHand(myHand ?? []))}
                 onPutDown={handlePutDown}
                 onPickOpen={() => handlePick('open')}
                 onPickClosed={() => handlePick('closed')}
@@ -484,6 +560,18 @@ export default function OnlineTable({
             targetFor={targetFor}
             dealOrder={dealOrder}
             onDone={finishDealAnimation}
+          />
+        )}
+
+        {drawnReveal && table && (
+          <DrawnCardReveal
+            key={drawnReveal.id}
+            cards={drawnReveal.cards}
+            jokerRank={table.jokerRank}
+            containerRef={rootRef}
+            originRef={tableCenterRef}
+            targetRef={handRef}
+            onLanded={handleDrawnCardsLanded}
           />
         )}
 
