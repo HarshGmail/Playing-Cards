@@ -224,6 +224,8 @@ export default function LeaderboardSection({
           }
         >
           <LiveChartPanel
+            matchId={matchId}
+            showLaps={besideTable}
             entries={entries}
             rounds={rounds}
             players={players}

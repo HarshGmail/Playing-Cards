@@ -1,7 +1,7 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/fetcher';
 import type { OnlineActionInput } from '@/lib/schemas/onlineShowdown';
-import type { OnlineShowdownView } from '@/types';
+import type { OnlineRoundHistory, OnlineShowdownView } from '@/types';
 import { matchKeys } from './keys';
 import { invalidateLiveMatch } from './matchDetail';
 
@@ -15,6 +15,10 @@ type OnlinePollResponse =
 
 interface OnlineActionResponse {
   game: OnlineShowdownView;
+}
+
+interface OnlineRoundHistoryResponse {
+  rounds: OnlineRoundHistory[];
 }
 
 function onlineUrl(matchId: string): string {
@@ -49,6 +53,17 @@ export function useOnlineGameQuery(matchId: string, live: boolean) {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: 1,
+  });
+}
+
+export function useOnlineRoundHistoryQuery(matchId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: matchKeys.onlineRounds(matchId),
+    queryFn: () =>
+      apiFetch<OnlineRoundHistoryResponse>(`/api/matches/${matchId}/online/rounds`).then(
+        (data) => data.rounds
+      ),
+    enabled,
   });
 }
 
