@@ -95,6 +95,47 @@ export interface OnlineShowdownGame {
   updatedAt: Date;
 }
 
+export interface OnlineShowdownRoundPlayer {
+  userId: string;
+  seat: number;
+  initialHand: string;
+  initialTotal: number;
+  finalHand: string | null;
+  finalTotal: number | null;
+  lapTotals: number[];
+  score: number | null;
+  calledShow: boolean;
+}
+
+export interface OnlineShowdownRoundShow {
+  userId: string;
+  lap: number;
+  total: number;
+  lowestOtherTotal: number;
+  correct: boolean;
+  margin: number;
+}
+
+export interface OnlineShowdownRound {
+  _id: string;
+  matchId: string;
+  dealNumber: number;
+  round: number;
+  decks: number;
+  createdAt: Date;
+  endedAt: Date;
+  outcome: 'show' | 'cancelled';
+  deckOrder: string;
+  jokerCard: string;
+  jokerRank: string;
+  firstOpenCard: string;
+  firstPlayerId: string;
+  players: OnlineShowdownRoundPlayer[];
+  laps: number;
+  show: OnlineShowdownRoundShow | null;
+  moves: number;
+}
+
 export interface Friendship {
   _id?: { toString(): string };
   userA: string;
@@ -333,4 +374,9 @@ export async function getNotifications(): Promise<Collection<Notification>> {
 export async function getOnlineShowdownGames(): Promise<Collection<OnlineShowdownGame>> {
   const db = await getDb();
   return db.collection<OnlineShowdownGame>('onlineShowdownGames');
+}
+
+export async function getOnlineShowdownRounds(): Promise<Collection<OnlineShowdownRound>> {
+  const db = await getDb();
+  return db.collection<OnlineShowdownRound>('onlineShowdownRounds');
 }

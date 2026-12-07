@@ -46,6 +46,8 @@ const TOAST_VISIBLE_MS = 3600;
 const DRAWN_HIGHLIGHT_MS = 1500;
 const MAX_CARDS_PER_PUT_DOWN = 3;
 const SEAT_KEY_SEPARATOR = ',';
+const ROUND_LABEL_CLASSES = 'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
+const TV_ROUND_LABEL_CLASSES = 'text-2xl font-bold text-gray-900 dark:text-white sm:text-4xl';
 
 const TOAST_TONE_CLASSES: Record<TableEventTone, string> = {
   info: 'bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900',
@@ -65,6 +67,7 @@ interface OnlineTableProps {
   matchActive: boolean;
   pendingInviteCount: number;
   onRoundScored: () => void;
+  tvMode?: boolean;
 }
 
 interface ShownToast extends TableEventCopy {
@@ -158,6 +161,7 @@ export default function OnlineTable({
   matchActive,
   pendingInviteCount,
   onRoundScored,
+  tvMode = false,
 }: OnlineTableProps) {
   const { data: game } = useOnlineGameQuery(matchId, matchActive);
   const tableAction = useOnlineActionMutation(matchId);
@@ -196,7 +200,9 @@ export default function OnlineTable({
   const isHost = viewerId === hostId;
   const myHand = table?.myHand ?? null;
   const isSeated = myHand !== null;
-  const myTurn = phase === 'playing' && !!viewerId && table?.turnPlayerId === viewerId;
+  const actsAsSpectator = tvMode || !isSeated;
+  const seatedViewerId = actsAsSpectator ? null : viewerId;
+  const myTurn = !actsAsSpectator && phase === 'playing' && !!viewerId && table?.turnPlayerId === viewerId;
   const nameOf = useCallback(
     (playerId: string) => playersById[playerId]?.name ?? 'Player',
     [playersById]
@@ -233,7 +239,7 @@ export default function OnlineTable({
   useEffect(() => {
     const previous = handSnapshot.current;
     handSnapshot.current = { dealNumber, hand: myHand ?? [] };
-    if (!previous || previous.dealNumber !== dealNumber || !myHand) return;
+    if (!previous || previous.dealNumber !== dealNumber || !myHand || actsAsSpectator) return;
     const newCards = addedHandCards(previous.hand, myHand);
     if (newCards.length === 0) return;
     const drewOpenCard = pendingPick.current === 'open';
@@ -243,7 +249,7 @@ export default function OnlineTable({
       id: (current?.id ?? 0) + 1,
       cards: [...(current?.cards ?? []), ...newCards],
     }));
-  }, [myHand, dealNumber]);
+  }, [myHand, dealNumber, actsAsSpectator]);
 
   useEffect(() => {
     if (highlightedCards.length === 0) return;
@@ -268,8 +274,8 @@ export default function OnlineTable({
       lastEvent.kind === 'show'
     )
       return;
-    setToast({ ...describeTableEvent(lastEvent, viewerId, nameOf), key: lastEvent.seq });
-  }, [lastEventSeq, lastEvent, viewerId, nameOf]);
+    setToast({ ...describeTableEvent(lastEvent, seatedViewerId, nameOf), key: lastEvent.seq });
+  }, [lastEventSeq, lastEvent, seatedViewerId, nameOf]);
 
   useEffect(() => {
     if (!toast) return;
@@ -295,10 +301,10 @@ export default function OnlineTable({
 
   const targetFor = useCallback(
     (playerId: string) =>
-      playerId === viewerId && isSeated
+      playerId === viewerId && !actsAsSpectator
         ? handRef.current
         : (seatElements.current.get(playerId) ?? null),
-    [viewerId, isSeated]
+    [viewerId, actsAsSpectator]
   );
 
   const seatRefFor = useCallback(
@@ -407,7 +413,7 @@ export default function OnlineTable({
         className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className={tvMode ? TV_ROUND_LABEL_CLASSES : ROUND_LABEL_CLASSES}>
             {table
               ? `Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
               : 'Online table'}
@@ -455,7 +461,7 @@ export default function OnlineTable({
             <div className="mb-3 flex flex-wrap justify-center gap-x-1 gap-y-3">
               {opponentsAround(
                 table.seats.map((seat) => seat.playerId),
-                isSeated ? viewerId : null
+                seatedViewerId
               ).map((playerId) => (
                 <OpponentSeat
                   key={playerId}
@@ -503,7 +509,7 @@ export default function OnlineTable({
               />
             </div>
 
-            {isSeated ? (
+            {!actsAsSpectator ? (
               <MyHandArea
                 hand={visibleHand}
                 handTotal={handTotal}
@@ -534,7 +540,7 @@ export default function OnlineTable({
             ) : (
               <p className="mt-4 flex items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                 <Eye className="h-4 w-4" aria-hidden />
-                You are watching this table.
+                {tvMode ? 'TV mode: hands are hidden' : 'You are watching this table.'}
               </p>
             )}
           </>
@@ -563,7 +569,7 @@ export default function OnlineTable({
           />
         )}
 
-        {drawnReveal && table && (
+        {drawnReveal && table && !actsAsSpectator && (
           <DrawnCardReveal
             key={drawnReveal.id}
             cards={drawnReveal.cards}

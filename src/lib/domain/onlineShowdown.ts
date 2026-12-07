@@ -67,6 +67,7 @@ export interface ShowdownReveal {
   totals: Record<string, number>;
   scores: Record<string, number>;
   hands: Record<string, ShowdownCardCode[]>;
+  lapTotals?: Record<string, number[]>;
 }
 
 export interface ShowdownTable {
@@ -408,6 +409,22 @@ function lapSnapshotFor(table: ShowdownTable, lap: number): LapSnapshot {
   };
 }
 
+export function completedLapTotalsOf(table: ShowdownTable, playerId: string): number[] {
+  return table.lapSnapshots.map((snapshot) => snapshot.handTotals[playerId]);
+}
+
+export function lapTotalsWithFinal(
+  table: ShowdownTable,
+  finalTotals: Record<string, number>
+): Record<string, number[]> {
+  return Object.fromEntries(
+    table.seats.map((playerId) => [
+      playerId,
+      [...completedLapTotalsOf(table, playerId), finalTotals[playerId]],
+    ])
+  );
+}
+
 function advanceTurn(table: ShowdownTable, steps: number): ShowdownTable {
   const seatCount = table.seats.length;
   const seatAdvances = table.seatAdvances + steps;
@@ -559,7 +576,14 @@ export function applyShow(table: ShowdownTable, playerId: string): ShowdownTable
   );
   return {
     ...table,
-    reveal: { showerId: playerId, correct, totals, scores, hands },
+    reveal: {
+      showerId: playerId,
+      correct,
+      totals,
+      scores,
+      hands,
+      lapTotals: lapTotalsWithFinal(table, totals),
+    },
     log: [...table.log, baseEvent(table, playerId, 'show')],
   };
 }
