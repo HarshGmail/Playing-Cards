@@ -90,6 +90,7 @@ export default function RecordFlipCard({
                       userId={holder.userId}
                       userName={holder.username}
                       displayName={holder.name}
+                      showAvatar={false}
                       className="text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
                     />
                   </p>
