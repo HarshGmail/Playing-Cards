@@ -171,7 +171,8 @@ and is awaited after the reveal or cancel is saved; a failure is logged and neve
 | `players[]` | One flat object per seat: `userId`, `seat` (index in seat order), `initialHand` and `initialTotal` (from replaying the deal), `finalHand` and `finalTotal` (at Show; `null` when cancelled), `lapTotals`, `score` (`null` when cancelled), `calledShow` |
 | `laps` | Laps completed when the deal ended (`lapSnapshots.length`) |
 | `show` | `null` when cancelled, otherwise `{ userId, lap, total, lowestOtherTotal, correct, margin }` |
-| `moves` | Put-down moves made in the deal |
+| `moveCount` | Put-down moves made in the deal |
+| `moves` | One compact string per event in log order, every turn of the deal (see Moves below) |
 
 `lapTotals` holds each completed lap's total, and for a show a final entry for the Show. So a
 show on lap 3 has `laps: 2` and three entries per player. `margin` is `lowestOtherTotal` minus the
@@ -179,6 +180,42 @@ shower's total: positive is a safe show, negative a wrong one.
 
 `players` is an array of flat objects on purpose, so analytics can query `{ 'players.userId': X }`
 and `{ 'show.userId': X }` directly.
+
+### Moves
+
+`moves` is the event log as one short string per event, in order. A Show is an event too, so a
+deal with 20 put-downs and a Show has 21 entries. The string is read left to right:
+
+| Part | Meaning |
+| --- | --- |
+| seat | One base-36 character for the actor's seat index (`0`-`9`, then `a`-`z`) |
+| down | Compact cards put down, concatenated (`''` for a Show) |
+| pick | `o` took the open card, `c` drew from the closed deck, `-` no pick (matched the open card, or nothing to pick up), `*` Show |
+| got | Compact card received for `o` or `c`, always stored, even for `o`, so replay never depends on reshuffle randomness. `''` otherwise |
+| penalty | Only for a 7 of hearts pick two: `!` then the hit seat's base-36 character then the compact penalty cards. `''` otherwise |
+
+Examples: `1KSc4H` (seat 1 put down KS and drew 4H), `0QHQDo9S` (seat 0 put down QH and QD and
+took the open 9S), `27Hc2D!0KS3C` (seat 2 put down 7H, drew 2D, and seat 0 drew KS and 3C), `2*`
+(seat 2 showed). No pick mark appears in a card code, and the seat letter is only ever read as the
+first character, so the string parses without ambiguity. `encodeMove` and `parseMove` in
+`src/lib/domain/onlineShowdownHistory.ts` are the codec.
+
+The full state at each turn is not stored. `replayRound(doc)` derives it on read from
+`players[].initialHand` and `firstOpenCard` by replaying `moves`. Each state is
+`{ seat, held, open, down, pick, got, kept, total }` with compact strings, where `open` is the top
+of the open pile before the move and `total` uses the joker rank. `replayedFinalHands(doc)` returns
+each seat's hand at the end, which equals `players[].finalHand` for a Show.
+
+Example query: every move where seat 1 picked up from the open pile, with the round it belongs to.
+Seat 1 is the character `1`, so the pattern starts with it and ends at the `o` pick mark.
+
+```js
+db.onlineShowdownRounds.aggregate([
+  { $unwind: '$moves' },
+  { $match: { moves: { $regex: '^1[0-9A-Z]*o' } } },
+  { $project: { matchId: 1, dealNumber: 1, move: '$moves' } },
+]);
+```
 
 ### Indexes
 
