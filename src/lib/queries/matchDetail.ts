@@ -42,6 +42,7 @@ export function invalidateLiveMatch(queryClient: QueryClient, matchId: string) {
   queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
   queryClient.invalidateQueries({ queryKey: recordKeys.matchRecordsPrefix(matchId) });
   queryClient.invalidateQueries({ queryKey: recordKeys.celebrations(matchId) });
+  queryClient.invalidateQueries({ queryKey: matchKeys.onlineRounds(matchId) });
 }
 
 export function useQueuedRounds(matchId: string): QueuedRound[] {

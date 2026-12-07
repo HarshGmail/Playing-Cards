@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useChartHeight } from './useChartHeight';
 import dynamic from 'next/dynamic';
+import LapTotalsTab from '@/components/match/online/LapTotalsTab';
+import { useOnlineRoundHistoryQuery } from '@/lib/queries/onlineShowdown';
 import type { LeaderboardEntry, PlayersById, RosterEntry } from '@/types';
 
 const TotalsChart = dynamic(() => import('@/components/match/charts/TotalsChart'), { ssr: false });
@@ -21,12 +23,14 @@ const CHART_MODES = [
   { value: 'scores', label: 'Scores', title: 'Score Trend' },
   { value: 'totals', label: 'Totals', title: 'Totals' },
   { value: 'rounds-won', label: 'Wins', title: 'Rounds Won' },
+  { value: 'laps', label: 'Laps', title: 'Hand totals by lap' },
 ] as const;
 
 type ChartMode = (typeof CHART_MODES)[number]['value'];
 
-
 interface LiveChartPanelProps {
+  matchId?: string;
+  showLaps?: boolean;
   entries: LeaderboardEntry[];
   rounds: Array<{ round: number; scores: Array<{ playerId: string; value: number }> }>;
   players: RosterEntry[];
@@ -38,6 +42,8 @@ interface LiveChartPanelProps {
 }
 
 export default function LiveChartPanel({
+  matchId,
+  showLaps = false,
   entries,
   rounds,
   players,
@@ -50,6 +56,11 @@ export default function LiveChartPanel({
   const [mode, setMode] = useState<ChartMode>('positions');
   const height = useChartHeight(fullscreen);
   const activeMode = CHART_MODES.find((option) => option.value === mode)!;
+  const visibleModes = CHART_MODES.filter((option) => option.value !== 'laps' || showLaps);
+  const roundHistoryQuery = useOnlineRoundHistoryQuery(
+    matchId ?? '',
+    showLaps && mode === 'laps'
+  );
 
   return (
     <section
@@ -63,7 +74,7 @@ export default function LiveChartPanel({
           aria-label="Chart type"
           className="inline-flex p-0.5 rounded-lg bg-gray-100 dark:bg-gray-900/60"
         >
-          {CHART_MODES.map((option) => (
+          {visibleModes.map((option) => (
             <button
               key={option.value}
               type="button"
@@ -106,6 +117,13 @@ export default function LiveChartPanel({
       )}
       {mode === 'rounds-won' && (
         <RoundsWonChart entries={entries} playersById={playersById} height={height} />
+      )}
+      {mode === 'laps' && (
+        <LapTotalsTab
+          rounds={roundHistoryQuery.data}
+          playersById={playersById}
+          height={height}
+        />
       )}
     </section>
   );

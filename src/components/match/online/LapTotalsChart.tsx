@@ -3,9 +3,8 @@
 import Highcharts from 'highcharts';
 import HighchartsReact from 'highcharts-react-official';
 import { AXIS_LABEL_COLOR, GRID_LINE_COLOR } from '@/components/match/charts/raceFrame';
-import type { PlayersById } from '@/types';
+import type { OnlineRoundHistoryPlayer, PlayersById } from '@/types';
 
-const CHART_HEIGHT = 180;
 const SHOWER_LINE_WIDTH = 4;
 const PLAYER_LINE_WIDTH = 2;
 const SHOW_LABEL = 'Show';
@@ -13,14 +12,14 @@ const MIN_POINTS_TO_DRAW = 2;
 const UNKNOWN_PLAYER_NAME = 'Player';
 
 interface LapTotalsChartProps {
-  lapTotals: Record<string, number[]>;
-  seats: string[];
+  players: OnlineRoundHistoryPlayer[];
   showerId: string;
   playersById: PlayersById;
+  height?: number;
 }
 
-function pointCountOf(lapTotals: Record<string, number[]>): number {
-  return Math.max(0, ...Object.values(lapTotals).map((totals) => totals.length));
+function pointCountOf(players: OnlineRoundHistoryPlayer[]): number {
+  return Math.max(0, ...players.map((player) => player.lapTotals.length));
 }
 
 function lapLabelsFor(pointCount: number): string[] {
@@ -34,18 +33,19 @@ function finalTotalOf(totals: number[]): number {
 }
 
 export default function LapTotalsChart({
-  lapTotals,
-  seats,
+  players,
   showerId,
   playersById,
+  height,
 }: LapTotalsChartProps) {
-  const pointCount = pointCountOf(lapTotals);
+  const pointCount = pointCountOf(players);
   if (pointCount < MIN_POINTS_TO_DRAW) return null;
 
-  const showerFinalTotal = finalTotalOf(lapTotals[showerId] ?? [0]);
+  const showerTotals = players.find((player) => player.userId === showerId)?.lapTotals ?? [0];
+  const showerFinalTotal = finalTotalOf(showerTotals);
 
   const options: Highcharts.Options = {
-    chart: { type: 'line', backgroundColor: 'transparent', height: CHART_HEIGHT },
+    chart: { type: 'line', backgroundColor: 'transparent', height },
     title: { text: undefined },
     credits: { enabled: false },
     tooltip: { shared: true },
@@ -75,11 +75,11 @@ export default function LapTotalsChart({
       ],
     },
     legend: { itemStyle: { color: AXIS_LABEL_COLOR }, itemHoverStyle: { color: AXIS_LABEL_COLOR } },
-    series: seats.map((playerId) => ({
+    series: players.map((player) => ({
       type: 'line',
-      name: playersById[playerId]?.name ?? UNKNOWN_PLAYER_NAME,
-      data: lapTotals[playerId] ?? [],
-      lineWidth: playerId === showerId ? SHOWER_LINE_WIDTH : PLAYER_LINE_WIDTH,
+      name: playersById[player.userId]?.name ?? UNKNOWN_PLAYER_NAME,
+      data: player.lapTotals,
+      lineWidth: player.userId === showerId ? SHOWER_LINE_WIDTH : PLAYER_LINE_WIDTH,
       marker: { enabled: true, radius: 3 },
     })),
   };

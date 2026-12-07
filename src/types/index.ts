@@ -12,6 +12,20 @@ export type {
   ShowdownReveal,
 } from '@/lib/domain/onlineShowdown';
 
+export interface OnlineRoundHistoryPlayer {
+  userId: string;
+  lapTotals: number[];
+  calledShow: boolean;
+}
+
+export interface OnlineRoundHistory {
+  dealNumber: number;
+  round: number;
+  outcome: 'show' | 'cancelled';
+  players: OnlineRoundHistoryPlayer[];
+  show: { userId: string } | null;
+}
+
 export interface User {
   id: string;
   name: string;
