@@ -47,7 +47,8 @@ const DRAWN_HIGHLIGHT_MS = 1500;
 const MAX_CARDS_PER_PUT_DOWN = 3;
 const SEAT_KEY_SEPARATOR = ',';
 const ROUND_LABEL_CLASSES = 'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
-const TV_ROUND_LABEL_CLASSES = 'text-2xl font-bold text-gray-900 dark:text-white sm:text-4xl';
+const HOST_SEAT_ROW_CLASSES = 'mb-2 flex flex-wrap justify-center gap-x-3 gap-y-2';
+const TABLE_SEAT_ROW_CLASSES = 'mb-3 flex flex-wrap justify-center gap-x-1 gap-y-3 lg:mb-6 lg:gap-x-16';
 
 const TOAST_TONE_CLASSES: Record<TableEventTone, string> = {
   info: 'bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900',
@@ -67,7 +68,7 @@ interface OnlineTableProps {
   matchActive: boolean;
   pendingInviteCount: number;
   onRoundScored: () => void;
-  tvMode?: boolean;
+  hostMode?: boolean;
 }
 
 interface ShownToast extends TableEventCopy {
@@ -84,7 +85,7 @@ function activeSeatsOf(roster: RosterEntry[]): RosterEntry[] {
   return roster.filter((entry) => entry.status === 'active').sort((a, b) => a.order - b.order);
 }
 
-function decksLabel(deckCount: number): string {
+export function decksLabel(deckCount: number): string {
   return `${deckCount} deck${deckCount === 1 ? '' : 's'} · ${deckCount * CARDS_PER_DECK} cards`;
 }
 
@@ -161,7 +162,7 @@ export default function OnlineTable({
   matchActive,
   pendingInviteCount,
   onRoundScored,
-  tvMode = false,
+  hostMode = false,
 }: OnlineTableProps) {
   const { data: game } = useOnlineGameQuery(matchId, matchActive);
   const tableAction = useOnlineActionMutation(matchId);
@@ -200,7 +201,7 @@ export default function OnlineTable({
   const isHost = viewerId === hostId;
   const myHand = table?.myHand ?? null;
   const isSeated = myHand !== null;
-  const actsAsSpectator = tvMode || !isSeated;
+  const actsAsSpectator = hostMode || !isSeated;
   const seatedViewerId = actsAsSpectator ? null : viewerId;
   const myTurn = !actsAsSpectator && phase === 'playing' && !!viewerId && table?.turnPlayerId === viewerId;
   const nameOf = useCallback(
@@ -411,6 +412,9 @@ export default function OnlineTable({
   );
 
   const turnName = table?.turnPlayerId ? nameOf(table.turnPlayerId) : null;
+  const showRoundResultButton = phase === 'revealed' && !revealOpen;
+  const showCancelRoundButton = phase === 'playing' && isHost;
+  const showHeaderRow = !hostMode || showRoundResultButton || showCancelRoundButton;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -419,53 +423,59 @@ export default function OnlineTable({
         aria-label="Card table"
         className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-4"
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className={tvMode ? TV_ROUND_LABEL_CLASSES : ROUND_LABEL_CLASSES}>
-            {table
-              ? `Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
-              : 'Online table'}
+        {showHeaderRow && (
+          <div
+            className={`${hostMode ? 'mb-2' : 'mb-3'} flex flex-wrap items-center justify-between gap-2`}
+          >
+            {!hostMode && (
+              <div className={ROUND_LABEL_CLASSES}>
+                {table
+                  ? `Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
+                  : 'Online table'}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              {!hostMode && phase === 'playing' && turnName && (
+                <motion.span
+                  key={table?.turnPlayerId}
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                    myTurn
+                      ? 'bg-amber-400 text-amber-950'
+                      : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+                  }`}
+                >
+                  {myTurn ? 'Your turn' : `${turnName}'s turn`}
+                </motion.span>
+              )}
+              {showRoundResultButton && (
+                <button
+                  type="button"
+                  onClick={() => setRevealOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                >
+                  <Trophy className="h-3.5 w-3.5" aria-hidden />
+                  Round result
+                </button>
+              )}
+              {showCancelRoundButton && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingCancel(true)}
+                  disabled={busy}
+                  className="text-xs font-semibold text-gray-500 hover:text-red-600 dark:text-gray-400"
+                >
+                  Cancel round
+                </button>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {phase === 'playing' && turnName && (
-              <motion.span
-                key={table?.turnPlayerId}
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                  myTurn
-                    ? 'bg-amber-400 text-amber-950'
-                    : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
-                }`}
-              >
-                {myTurn ? 'Your turn' : `${turnName}'s turn`}
-              </motion.span>
-            )}
-            {phase === 'revealed' && !revealOpen && (
-              <button
-                type="button"
-                onClick={() => setRevealOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-              >
-                <Trophy className="h-3.5 w-3.5" aria-hidden />
-                Round result
-              </button>
-            )}
-            {phase === 'playing' && isHost && (
-              <button
-                type="button"
-                onClick={() => setConfirmingCancel(true)}
-                disabled={busy}
-                className="text-xs font-semibold text-gray-500 hover:text-red-600 dark:text-gray-400"
-              >
-                Cancel round
-              </button>
-            )}
-          </div>
-        </div>
+        )}
 
         {table ? (
           <>
-            <div className="mb-3 flex flex-wrap justify-center gap-x-1 gap-y-3 lg:mb-6 lg:gap-x-16">
+            <div className={hostMode ? HOST_SEAT_ROW_CLASSES : TABLE_SEAT_ROW_CLASSES}>
               {opponentsAround(
                 table.seats.map((seat) => seat.playerId),
                 seatedViewerId
@@ -478,6 +488,7 @@ export default function OnlineTable({
                   isTurn={table.turnPlayerId === playerId}
                   isFirst={table.firstPlayerId === playerId}
                   seatRef={seatRefFor(playerId)}
+                  compact={hostMode}
                 />
               ))}
             </div>
@@ -513,6 +524,7 @@ export default function OnlineTable({
                 onPickOpen={() => handlePick('open')}
                 onPickClosed={() => handlePick('closed')}
                 deckRef={deckRef}
+                compact={hostMode}
               />
             </div>
 
@@ -550,7 +562,7 @@ export default function OnlineTable({
             ) : (
               <p className="mt-4 flex items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                 <Eye className="h-4 w-4" aria-hidden />
-                {tvMode ? 'TV mode: hands are hidden' : 'You are watching this table.'}
+                {hostMode ? 'Host mode: hands are hidden' : 'You are watching this table.'}
               </p>
             )}
           </>

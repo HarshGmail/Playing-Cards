@@ -36,6 +36,7 @@ interface StandingsTableProps {
   gameStreaks?: GameStreaksByPlayer;
   winChanceById?: Map<string, number>;
   large?: boolean;
+  dense?: boolean;
 }
 
 const ROW_GRID =
@@ -103,6 +104,7 @@ export default function StandingsTable({
   gameStreaks,
   winChanceById,
   large = false,
+  dense = false,
 }: StandingsTableProps) {
   const alternatingMetric = useAlternatingGapMetric();
   const alternating = GAP_METRICS[alternatingMetric];
@@ -114,9 +116,9 @@ export default function StandingsTable({
     );
   }
 
-  const nameSize = large ? 'text-base xl:text-lg' : 'text-sm sm:text-base';
-  const totalSize = large ? 'text-xl xl:text-2xl' : 'text-base sm:text-lg';
-  const rowPadding = large ? 'py-3' : 'py-2.5';
+  const nameSize = large ? 'text-base xl:text-lg' : dense ? 'text-sm' : 'text-sm sm:text-base';
+  const totalSize = large ? 'text-xl xl:text-2xl' : dense ? 'text-base' : 'text-base sm:text-lg';
+  const rowPadding = large ? 'py-3' : dense ? 'py-1.5' : 'py-2.5';
 
   return (
     <section

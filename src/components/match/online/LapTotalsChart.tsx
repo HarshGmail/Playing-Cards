@@ -10,12 +10,20 @@ const PLAYER_LINE_WIDTH = 2;
 const SHOW_LABEL = 'Show';
 const MIN_POINTS_TO_DRAW = 2;
 const UNKNOWN_PLAYER_NAME = 'Player';
+const IDEAL_MARKER_WIDTH = 1;
+const IDEAL_MARKER_DASH_STYLE = 'ShortDot';
+
+export interface IdealShowMarker {
+  lap: number;
+  label: string;
+}
 
 interface LapTotalsChartProps {
   players: OnlineRoundHistoryPlayer[];
   showerId: string;
   playersById: PlayersById;
   height?: number;
+  idealShow?: IdealShowMarker | null;
 }
 
 function pointCountOf(players: OnlineRoundHistoryPlayer[]): number {
@@ -37,6 +45,7 @@ export default function LapTotalsChart({
   showerId,
   playersById,
   height,
+  idealShow,
 }: LapTotalsChartProps) {
   const pointCount = pointCountOf(players);
   if (pointCount < MIN_POINTS_TO_DRAW) return null;
@@ -53,6 +62,23 @@ export default function LapTotalsChart({
       categories: lapLabelsFor(pointCount),
       title: { text: 'Lap', style: { color: AXIS_LABEL_COLOR } },
       labels: { style: { color: AXIS_LABEL_COLOR } },
+      plotLines: idealShow
+        ? [
+            {
+              value: idealShow.lap - 1,
+              color: AXIS_LABEL_COLOR,
+              width: IDEAL_MARKER_WIDTH,
+              dashStyle: IDEAL_MARKER_DASH_STYLE,
+              zIndex: 3,
+              label: {
+                text: idealShow.label,
+                align: 'left',
+                rotation: 0,
+                style: { color: AXIS_LABEL_COLOR },
+              },
+            },
+          ]
+        : [],
     },
     yAxis: {
       title: { text: 'Hand total', style: { color: AXIS_LABEL_COLOR } },

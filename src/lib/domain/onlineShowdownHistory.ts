@@ -55,6 +55,13 @@ export interface ReplayedMoveState {
   total: number;
 }
 
+export interface ReplayableRound {
+  players: Pick<OnlineShowdownRoundPlayer, 'initialHand'>[];
+  moves: string[];
+  firstOpenCard: string;
+  jokerRank: string;
+}
+
 const SEAT_RADIX = 36;
 const PENALTY_MARK = '!';
 const PICK_MARKS: Record<MovePick, string> = {
@@ -94,10 +101,7 @@ function penaltyCodeOf(event: TableEvent, seatIndexOf: (playerId: string) => num
   return `${PENALTY_MARK}${hitSeat}${compactCards(event.penaltyCards)}`;
 }
 
-export function encodeMove(
-  event: TableEvent,
-  seatIndexOf: (playerId: string) => number
-): string {
+export function encodeMove(event: TableEvent, seatIndexOf: (playerId: string) => number): string {
   const gained = gainedCardOf(event);
   return [
     seatChar(seatIndexOf(event.playerId)),
@@ -140,11 +144,7 @@ export function parseMove(move: string): ParsedMove {
   };
 }
 
-function lapTotalsFor(
-  table: ShowdownTable,
-  playerId: string,
-  finalTotal: number | null
-): number[] {
+function lapTotalsFor(table: ShowdownTable, playerId: string, finalTotal: number | null): number[] {
   const completed = completedLapTotalsOf(table, playerId);
   return finalTotal === null ? completed : [...completed, finalTotal];
 }
@@ -236,9 +236,7 @@ interface PlayedOutRound {
   finalHands: string[][];
 }
 
-function playOut(
-  round: Pick<OnlineShowdownRound, 'players' | 'moves' | 'firstOpenCard' | 'jokerRank'>
-): PlayedOutRound {
+function playOut(round: ReplayableRound): PlayedOutRound {
   const hands = round.players.map((player) => expandCompactCards(player.initialHand));
   let openTop: string | null = round.firstOpenCard;
   const states = round.moves.map((move) => {
@@ -270,14 +268,10 @@ function playOut(
   return { states, finalHands: hands };
 }
 
-export function replayRound(
-  round: Pick<OnlineShowdownRound, 'players' | 'moves' | 'firstOpenCard' | 'jokerRank'>
-): ReplayedMoveState[] {
+export function replayRound(round: ReplayableRound): ReplayedMoveState[] {
   return playOut(round).states;
 }
 
-export function replayedFinalHands(
-  round: Pick<OnlineShowdownRound, 'players' | 'moves' | 'firstOpenCard' | 'jokerRank'>
-): string[][] {
+export function replayedFinalHands(round: ReplayableRound): string[][] {
   return playOut(round).finalHands;
 }
