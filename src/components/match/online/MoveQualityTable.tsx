@@ -1,6 +1,7 @@
 'use client';
 
 import PlayerNameLink from '@/components/common/PlayerNameLink';
+import type { PlayerMoveQuality } from '@/lib/domain/moveQuality';
 import type { PlayersById } from '@/types';
 
 const UNKNOWN_PLAYER_NAME = 'Player';
@@ -13,18 +14,10 @@ const NUMERIC_HEADER_CLASS = `${HEADER_CLASS} text-right`;
 const CELL_CLASS = 'px-2 py-1.5 text-sm text-gray-700 dark:text-gray-200';
 const NUMERIC_CELL_CLASS = `${CELL_CLASS} text-right tabular-nums`;
 
-export interface MoveQualityTableRow {
-  userId: string;
-  bestMovePct: number | null;
-  avgRegret: number | null;
-  missedWinningShows: number;
-  luck: number | null;
-  idealShowWins: number;
-}
-
 interface MoveQualityTableProps {
-  rows: MoveQualityTableRow[];
+  rows: PlayerMoveQuality[];
   playersById: PlayersById;
+  showIdealWins: boolean;
 }
 
 function formatPercent(value: number | null): string {
@@ -40,7 +33,11 @@ function formatLuck(value: number | null): string {
   return value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1);
 }
 
-export default function MoveQualityTable({ rows, playersById }: MoveQualityTableProps) {
+export default function MoveQualityTable({
+  rows,
+  playersById,
+  showIdealWins,
+}: MoveQualityTableProps) {
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto">
@@ -48,13 +45,15 @@ export default function MoveQualityTable({ rows, playersById }: MoveQualityTable
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-700">
               <th className={HEADER_CLASS}>Player</th>
+              <th className={NUMERIC_HEADER_CLASS}>Rounds won</th>
+              <th className={NUMERIC_HEADER_CLASS}>Wrong shows</th>
               <th className={NUMERIC_HEADER_CLASS}>Best move</th>
               <th className={NUMERIC_HEADER_CLASS}>Avg regret</th>
               <th className={NUMERIC_HEADER_CLASS}>Missed wins</th>
               <th className={NUMERIC_HEADER_CLASS} title={LUCK_TITLE}>
                 Luck
               </th>
-              <th className={NUMERIC_HEADER_CLASS}>Ideal wins</th>
+              {showIdealWins && <th className={NUMERIC_HEADER_CLASS}>Ideal wins</th>}
             </tr>
           </thead>
           <tbody>
@@ -72,11 +71,15 @@ export default function MoveQualityTable({ rows, playersById }: MoveQualityTable
                       className="text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
                     />
                   </td>
+                  <td className={NUMERIC_CELL_CLASS}>{row.roundsWon}</td>
+                  <td className={NUMERIC_CELL_CLASS}>{row.wrongShows}</td>
                   <td className={NUMERIC_CELL_CLASS}>{formatPercent(row.bestMovePct)}</td>
                   <td className={NUMERIC_CELL_CLASS}>{formatRegret(row.avgRegret)}</td>
                   <td className={NUMERIC_CELL_CLASS}>{row.missedWinningShows}</td>
                   <td className={NUMERIC_CELL_CLASS}>{formatLuck(row.luck)}</td>
-                  <td className={NUMERIC_CELL_CLASS}>{row.idealShowWins}</td>
+                  {showIdealWins && (
+                    <td className={NUMERIC_CELL_CLASS}>{row.idealShowWins}</td>
+                  )}
                 </tr>
               );
             })}

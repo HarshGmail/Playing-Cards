@@ -30,6 +30,7 @@ const FIRST_LAP = 1;
 const PERCENT = 100;
 const NO_PICK_POINTS = 0;
 const SHOW_PICK = 'show';
+const SHOWN_OUTCOME = 'show';
 const DECK_SEPARATOR = '.';
 
 export type PutDownPick = Exclude<MovePick, typeof SHOW_PICK>;
@@ -50,6 +51,12 @@ export interface MoveQualityRound {
 
 export interface AnalysableRound extends MoveQualityRound {
   moves: string[];
+}
+
+export interface MatchMoveQualityRound extends MoveQualityRound {
+  outcome: 'show' | 'cancelled';
+  players: Array<MoveQualityPlayer & { score: number | null }>;
+  show: { userId: string; correct: boolean } | null;
 }
 
 export interface IdealShowOpportunity {
@@ -112,6 +119,8 @@ export interface PlayerMoveQuality extends MoveTally, MoveRates {
   userId: string;
   rounds: number;
   idealShowWins: number;
+  roundsWon: number;
+  wrongShows: number;
 }
 
 interface TurnRecord {
@@ -477,29 +486,78 @@ export function moveQualityForRound(round: MoveQualityRound): RoundMoveQuality |
   return { seats, turns: valuations.map(turnQualityOf), ideal };
 }
 
-export function matchMoveQuality(rounds: MoveQualityRound[]): PlayerMoveQuality[] {
-  const totals = new Map<string, { tally: MoveTally; rounds: number; idealShowWins: number }>();
+interface PlayerTotals {
+  tally: MoveTally;
+  rounds: number;
+  idealShowWins: number;
+  roundsWon: number;
+  wrongShows: number;
+}
+
+const EMPTY_PLAYER_TOTALS: PlayerTotals = {
+  tally: EMPTY_TALLY,
+  rounds: 0,
+  idealShowWins: 0,
+  roundsWon: 0,
+  wrongShows: 0,
+};
+
+function lowestScoreUserIds(round: MatchMoveQualityRound): string[] {
+  if (round.outcome !== SHOWN_OUTCOME) return [];
+  const scored = round.players.flatMap((player) =>
+    player.score === null ? [] : [{ userId: player.userId, score: player.score }]
+  );
+  if (scored.length === 0) return [];
+  const lowest = Math.min(...scored.map((entry) => entry.score));
+  return scored.filter((entry) => entry.score === lowest).map((entry) => entry.userId);
+}
+
+function wrongShowerUserIds(round: MatchMoveQualityRound): string[] {
+  return round.show !== null && !round.show.correct ? [round.show.userId] : [];
+}
+
+function updatePlayerTotals(
+  totals: Map<string, PlayerTotals>,
+  userId: string,
+  update: (current: PlayerTotals) => PlayerTotals
+): void {
+  totals.set(userId, update(totals.get(userId) ?? EMPTY_PLAYER_TOTALS));
+}
+
+export function matchMoveQuality(rounds: MatchMoveQualityRound[]): PlayerMoveQuality[] {
+  const totals = new Map<string, PlayerTotals>();
   for (const round of rounds) {
     const quality = moveQualityForRound(round);
-    if (quality === null) continue;
-    for (const seat of quality.seats) {
-      const previous = totals.get(seat.userId) ?? {
-        tally: EMPTY_TALLY,
-        rounds: 0,
-        idealShowWins: 0,
-      };
-      const wonIdeal = quality.ideal.winner?.userId === seat.userId;
-      totals.set(seat.userId, {
-        tally: addTallies(previous.tally, seat),
-        rounds: previous.rounds + 1,
-        idealShowWins: previous.idealShowWins + (wonIdeal ? 1 : 0),
-      });
+    if (quality !== null) {
+      for (const seat of quality.seats) {
+        const wonIdeal = quality.ideal.winner?.userId === seat.userId;
+        updatePlayerTotals(totals, seat.userId, (current) => ({
+          ...current,
+          tally: addTallies(current.tally, seat),
+          rounds: current.rounds + 1,
+          idealShowWins: current.idealShowWins + (wonIdeal ? 1 : 0),
+        }));
+      }
+    }
+    for (const userId of lowestScoreUserIds(round)) {
+      updatePlayerTotals(totals, userId, (current) => ({
+        ...current,
+        roundsWon: current.roundsWon + 1,
+      }));
+    }
+    for (const userId of wrongShowerUserIds(round)) {
+      updatePlayerTotals(totals, userId, (current) => ({
+        ...current,
+        wrongShows: current.wrongShows + 1,
+      }));
     }
   }
   return [...totals.entries()].map(([userId, entry]) => ({
     userId,
     rounds: entry.rounds,
     idealShowWins: entry.idealShowWins,
+    roundsWon: entry.roundsWon,
+    wrongShows: entry.wrongShows,
     ...entry.tally,
     ...ratesOf(entry.tally),
   }));

@@ -15,7 +15,7 @@ import { gameRunsByPlayer } from '@/lib/domain/streaks';
 import { useOnlineGameQuery } from '@/lib/queries/onlineShowdown';
 import type { LeaderboardEntry, PlayersById, RosterEntry, WinForecast } from '@/types';
 
-type PanelTab = 'charts' | 'showdown' | 'win-chances';
+type PanelTab = 'standings' | 'showdown' | 'win-chances';
 
 interface HostMatchLayoutProps {
   matchId: string;
@@ -100,12 +100,12 @@ export default function HostMatchLayout({
   );
 
   const panelTabs: Array<{ id: PanelTab; label: string }> = [
-    { id: 'charts', label: 'Charts' },
+    { id: 'standings', label: 'Standings' },
     ...(showdownPanel ? [{ id: 'showdown' as const, label: 'Showdown stats' }] : []),
     ...(showForecast ? [{ id: 'win-chances' as const, label: 'Win chances' }] : []),
   ];
-  const [requestedTab, setRequestedTab] = useState<PanelTab>('charts');
-  const activeTab = panelTabs.some((tab) => tab.id === requestedTab) ? requestedTab : 'charts';
+  const [requestedTab, setRequestedTab] = useState<PanelTab>('standings');
+  const activeTab = panelTabs.some((tab) => tab.id === requestedTab) ? requestedTab : 'standings';
 
   const roundLine = table
     ? `Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
@@ -144,9 +144,9 @@ export default function HostMatchLayout({
         </button>
       </header>
 
-      <div className="mt-3 grid min-h-0 flex-1 grid-cols-[minmax(0,58fr)_minmax(0,42fr)] grid-rows-[minmax(0,1fr)] gap-3">
-        <div className="flex min-h-0 min-w-0 flex-col gap-3">
-          <div className="shrink-0">
+      <div className="mt-3 grid min-h-0 flex-1 grid-rows-[minmax(0,45fr)_minmax(0,55fr)] gap-3">
+        <div className="grid min-h-0 grid-cols-[minmax(0,60fr)_minmax(0,40fr)] grid-rows-[minmax(0,1fr)] gap-3">
+          <div className="min-h-0 min-w-0 overflow-hidden">
             <OnlineTable
               matchId={matchId}
               hostId={hostId}
@@ -161,63 +161,63 @@ export default function HostMatchLayout({
               hostMode
             />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <MotionConfig reducedMotion="user">
-              <LayoutGroup id={`host-standings-${matchId}`}>
-                <StandingsTable
-                  entries={entries}
-                  playersById={playersById}
-                  changes={changes}
-                  gameStreaks={gameStreaks}
-                  winChanceById={winChanceById}
-                  dense
-                />
-              </LayoutGroup>
-            </MotionConfig>
-          </div>
+          <aside className="flex min-h-0 min-w-0 flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+            <div
+              role="tablist"
+              aria-label="Match panels"
+              className="inline-flex shrink-0 self-start rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900/60"
+            >
+              {panelTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => setRequestedTab(tab.id)}
+                  className={`${PANEL_TAB_BUTTON} ${activeTab === tab.id ? PANEL_TAB_ACTIVE : PANEL_TAB_IDLE}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              {activeTab === 'standings' && (
+                <MotionConfig reducedMotion="user">
+                  <LayoutGroup id={`host-standings-${matchId}`}>
+                    <StandingsTable
+                      entries={entries}
+                      playersById={playersById}
+                      changes={changes}
+                      gameStreaks={gameStreaks}
+                      winChanceById={winChanceById}
+                      dense
+                    />
+                  </LayoutGroup>
+                </MotionConfig>
+              )}
+              {activeTab === 'showdown' && showdownPanel}
+              {activeTab === 'win-chances' && forecast && (
+                <WinChancePanel forecast={forecast} playersById={playersById} nameById={nameById} />
+              )}
+            </div>
+          </aside>
         </div>
 
-        <aside className="flex min-h-0 min-w-0 flex-col gap-2">
-          <div
-            role="tablist"
-            aria-label="Match panels"
-            className="inline-flex shrink-0 self-start rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900/60"
-          >
-            {panelTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setRequestedTab(tab.id)}
-                className={`${PANEL_TAB_BUTTON} ${activeTab === tab.id ? PANEL_TAB_ACTIVE : PANEL_TAB_IDLE}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            {activeTab === 'charts' && (
-              <LiveChartPanel
-                matchId={matchId}
-                showLaps
-                entries={entries}
-                rounds={rounds}
-                players={roster}
-                playersById={playersById}
-                rankPreference={rankPreference}
-                tiebreakers={tiebreakers}
-                ended={ended}
-                fullscreen={false}
-                fillHeight
-              />
-            )}
-            {activeTab === 'showdown' && showdownPanel}
-            {activeTab === 'win-chances' && forecast && (
-              <WinChancePanel forecast={forecast} playersById={playersById} nameById={nameById} />
-            )}
-          </div>
-        </aside>
+        <div className="flex min-h-0 flex-col">
+          <LiveChartPanel
+            matchId={matchId}
+            showLaps
+            entries={entries}
+            rounds={rounds}
+            players={roster}
+            playersById={playersById}
+            rankPreference={rankPreference}
+            tiebreakers={tiebreakers}
+            ended={ended}
+            fullscreen={false}
+            fillHeight
+          />
+        </div>
       </div>
 
       <AnimatePresence>

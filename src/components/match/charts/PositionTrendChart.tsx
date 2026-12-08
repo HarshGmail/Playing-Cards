@@ -11,6 +11,7 @@ import { buildPositionHistory, type PositionRosterEntry } from '@/lib/domain/pos
 import { buildPositionStory, describeRace, type PositionStory } from '@/lib/domain/positionStory';
 import { buildPositionChartOptions, buildRaceFrame, finalRaceProgress } from './positionChartOptions';
 import { useRaceAnimation } from './useRaceAnimation';
+import FittedChart from './FittedChart';
 import type { PlayersById } from '@/types';
 
 interface PositionTrendChartProps {
@@ -21,9 +22,12 @@ interface PositionTrendChartProps {
   playersById: PlayersById;
   ended: boolean;
   height?: number;
+  fillHeight?: boolean;
 }
 
 const MIN_ROLLERCOASTER_CHANGES = 3;
+const STACK_CLASS = 'space-y-3';
+const FILL_STACK_CLASS = 'flex min-h-0 flex-1 flex-col gap-3';
 
 function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
@@ -93,6 +97,7 @@ export default function PositionTrendChart({
   playersById,
   ended,
   height,
+  fillHeight = false,
 }: PositionTrendChartProps) {
   const reduceMotion = useReducedMotion();
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -141,19 +146,20 @@ export default function PositionTrendChart({
     lastRound: history[history.length - 1].round,
   });
   const cards = buildStoryCards(story, history.length, nameOf);
-  const options = buildPositionChartOptions({
-    history,
-    story,
-    roster,
-    playersById,
-    focusedId,
-    frame,
-    onToggleFocus: toggleFocus,
-    height,
-  });
+  const buildOptions = (chartHeight: number | undefined) =>
+    buildPositionChartOptions({
+      history,
+      story,
+      roster,
+      playersById,
+      focusedId,
+      frame,
+      onToggleFocus: toggleFocus,
+      height: chartHeight,
+    });
 
   return (
-    <div className="space-y-3">
+    <div className={fillHeight ? FILL_STACK_CLASS : STACK_CLASS}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           {headline && (
@@ -180,7 +186,11 @@ export default function PositionTrendChart({
         </div>
       </div>
 
-      <HighchartsReact ref={chartRef} highcharts={Highcharts} options={options} />
+      <FittedChart fillHeight={fillHeight} fallbackHeight={height}>
+        {(chartHeight) => (
+          <HighchartsReact ref={chartRef} highcharts={Highcharts} options={buildOptions(chartHeight)} />
+        )}
+      </FittedChart>
 
       <p className="text-xs text-center text-gray-500 dark:text-gray-400 lg:hidden">
         {focusedId

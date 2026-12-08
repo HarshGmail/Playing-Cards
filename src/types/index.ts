@@ -18,6 +18,7 @@ export interface OnlineRoundHistoryPlayer {
   initialHand: string;
   lapTotals: number[];
   calledShow: boolean;
+  score: number | null;
 }
 
 export interface OnlineRoundHistory {
@@ -28,7 +29,7 @@ export interface OnlineRoundHistory {
   jokerRank: string;
   firstOpenCard: string;
   players: OnlineRoundHistoryPlayer[];
-  show: { userId: string } | null;
+  show: { userId: string; correct: boolean } | null;
   moves?: string[];
 }
 

@@ -15,6 +15,7 @@ import {
   type RankPreference,
 } from './scoreRaceFrame';
 import { useRaceAnimation } from './useRaceAnimation';
+import FittedChart from './FittedChart';
 import type { PlayersById } from '@/types';
 
 interface ScoreTrendChartProps {
@@ -23,7 +24,11 @@ interface ScoreTrendChartProps {
   playersById: PlayersById;
   rankPreference?: RankPreference;
   height?: number;
+  fillHeight?: boolean;
 }
+
+const STACK_CLASS = 'space-y-3';
+const FILL_STACK_CLASS = 'flex min-h-0 flex-1 flex-col gap-3';
 
 export default function ScoreTrendChart({
   rounds,
@@ -31,6 +36,7 @@ export default function ScoreTrendChart({
   playersById,
   rankPreference = 'highest-first',
   height = DEFAULT_SCORE_CHART_HEIGHT,
+  fillHeight = false,
 }: ScoreTrendChartProps) {
   const reduceMotion = useReducedMotion();
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -64,23 +70,24 @@ export default function ScoreTrendChart({
     );
   }
 
-  const options = buildScoreChartOptions({
-    rows,
-    totals,
-    leaders,
-    roundNumbers,
-    rankPreference,
-    playersById,
-    focusedId,
-    frame,
-    onToggleFocus: toggleFocus,
-    height,
-  });
+  const buildOptions = (chartHeight: number | undefined) =>
+    buildScoreChartOptions({
+      rows,
+      totals,
+      leaders,
+      roundNumbers,
+      rankPreference,
+      playersById,
+      focusedId,
+      frame,
+      onToggleFocus: toggleFocus,
+      height: chartHeight,
+    });
 
   const nameOf = (playerId: string) => players.find((p) => p.userId === playerId)?.userName ?? 'Unknown';
 
   return (
-    <div className="space-y-3">
+    <div className={fillHeight ? FILL_STACK_CLASS : STACK_CLASS}>
       {!reduceMotion && (
         <div className="flex justify-end">
           <button
@@ -94,7 +101,11 @@ export default function ScoreTrendChart({
         </div>
       )}
 
-      <HighchartsReact ref={chartRef} highcharts={Highcharts} options={options} />
+      <FittedChart fillHeight={fillHeight} fallbackHeight={height}>
+        {(chartHeight) => (
+          <HighchartsReact ref={chartRef} highcharts={Highcharts} options={buildOptions(chartHeight)} />
+        )}
+      </FittedChart>
 
       <p className="text-xs text-center text-gray-500 dark:text-gray-400 lg:hidden">
         {focusedId
