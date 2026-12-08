@@ -60,6 +60,13 @@ describe('describeTableEvent', () => {
     expect(
       describeTableEvent(event({ matchedOpenCard: true, pick: null }), null, nameOf).message
     ).toBe('Harsh put down K♥ and matched the open card.');
+    expect(
+      describeTableEvent(
+        event({ matchedOpenCard: true, pick: 'open', pickedOpenCard: 'QS.0' }),
+        null,
+        nameOf
+      ).message
+    ).toBe('Harsh put down K♥ and matched the open card and took Q♠.');
     expect(describeTableEvent(event({ kind: 'show' }), null, nameOf)).toEqual({
       tone: 'show',
       message: 'Harsh called Show!',

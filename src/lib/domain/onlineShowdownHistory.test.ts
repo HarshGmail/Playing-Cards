@@ -382,6 +382,17 @@ const MOVE_EXAMPLES: Array<{
     parsed: { seat: 1, down: 'KS', pick: 'none', got: null, penalty: null },
   },
   {
+    move: '1KSo4S',
+    event: eventOf({
+      playerId: P2,
+      discard: ['KS.0'],
+      pick: 'open',
+      pickedOpenCard: '4S.0',
+      matchedOpenCard: true,
+    }),
+    parsed: { seat: 1, down: 'KS', pick: 'open', got: '4S', penalty: null },
+  },
+  {
     move: '2*',
     event: eventOf({ kind: 'show', playerId: P3, discard: [], discardKind: null }),
     parsed: { seat: 2, down: '', pick: 'show', got: null, penalty: null },

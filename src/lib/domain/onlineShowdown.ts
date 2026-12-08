@@ -373,17 +373,9 @@ function drawFromClosed(piles: Piles, count: number, randomBelow: RandomBelow): 
 }
 
 function validatePick(pick: PickSource | null, matched: boolean, options: PickOptions) {
-  if (matched) {
-    if (pick !== null)
-      throw illegal(
-        'MATCH_ENDS_TURN',
-        'You matched the open card, so your turn ends without a pick.'
-      );
-    return;
-  }
   const canPickAnything = options.open || options.closed;
   if (pick === null) {
-    if (canPickAnything)
+    if (!matched && canPickAnything)
       throw illegal('PICK_REQUIRED', 'Pick the open card or a card from the closed deck.');
     return;
   }

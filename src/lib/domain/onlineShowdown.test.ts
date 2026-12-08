@@ -268,13 +268,45 @@ describe('a turn', () => {
 
   it('ends the turn without a pick when the put-down matches the open card', () => {
     const table = tableWith({ hands: { [A]: ['9H.0', '2D.0'], [B]: [], [C]: [] } });
-    expect(errorCodeOf(() => put(table, A, { discard: ['9H.0'], pick: 'closed' }))).toBe(
-      'MATCH_ENDS_TURN'
-    );
     const next = put(table, A, { discard: ['9H.0'], pick: null });
     expect(next.hands[A]).toEqual(['2D.0']);
     expect(next.openPile).toEqual(['9S.0', '9H.0']);
+    expect(next.seats[next.turnSeat]).toBe(B);
     expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
+    expect(next.log.at(-1)?.pick).toBeNull();
+  });
+
+  it('lets a matching player take the previous open card instead of ending the turn', () => {
+    const table = tableWith({
+      openPile: ['9S.0', '4S.0'],
+      hands: { [A]: ['4H.0', '2D.0'], [B]: [], [C]: [] },
+    });
+    const next = put(table, A, { discard: ['4H.0'], pick: 'open' });
+    expect(next.hands[A]).toEqual(['2D.0', '4S.0']);
+    expect(next.openPile).toEqual(['9S.0', '4H.0']);
+    expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
+    expect(next.log.at(-1)?.pickedOpenCard).toBe('4S.0');
+    expect(next.seats[next.turnSeat]).toBe(B);
+  });
+
+  it('lets a matching player draw from the closed deck', () => {
+    const table = tableWith({ hands: { [A]: ['9H.0'], [B]: [], [C]: [] } });
+    const next = put(table, A, { discard: ['9H.0'], pick: 'closed' });
+    expect(next.hands[A]).toEqual(['2C.0']);
+    expect(next.closedDeck).toEqual(['3C.0', '4C.0']);
+    expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
+    expect(next.log.at(-1)?.drawnCard).toBe('2C.0');
+  });
+
+  it('refuses to take the 7♥ from the open pile after a matching put-down', () => {
+    const table = tableWith({
+      openPile: ['9S.0', '7H.0'],
+      hands: { [A]: ['7C.0', '2D.0'], [B]: [], [C]: [] },
+    });
+    expect(errorCodeOf(() => put(table, A, { discard: ['7C.0'], pick: 'open' }))).toBe(
+      'OPEN_NOT_PICKABLE'
+    );
+    expect(put(table, A, { discard: ['7C.0'], pick: null }).hands[A]).toEqual(['2D.0']);
   });
 
   it('treats a sequence containing the open rank as a match', () => {

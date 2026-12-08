@@ -116,8 +116,9 @@ sent until the pick is chosen, so a half-finished turn never exists on the serve
 - Legal put-downs (`classifyDiscard`): one card; three Js, Qs or Ks; three consecutive cards of
   one suit (ace low only, no wrap, no printed jokers); an identical pair (same rank and suit
   from two decks, not printed jokers).
-- If any put-down card has the open card's rank, the turn ends with no pick (and a pick is
-  rejected). Otherwise a pick is required, unless nothing at all can be picked.
+- If any put-down card has the open card's rank, the pick is optional: `pick: null` ends the
+  turn, and a pick of the open card or the closed deck is also accepted. Otherwise a pick is
+  required, unless nothing at all can be picked.
 - Only the top card of the open pile can be picked; 7♥ never can. Jokers can.
 - The put-down's top card drives specials: J skips the next player, 7♥ makes the next player
   take two from the closed deck and skips them. Three Js or a pair of 7♥ still act once.
@@ -270,7 +271,7 @@ friends may read it. No UI reads it yet.
 Every action loads the document, rejects a `version` that is not current (`409 STALE_TABLE`),
 applies the pure engine and writes with `findOneAndReplace({ _id, version })`. A double tap or
 two clients racing can't both land: the loser gets `STALE_TABLE` and refetches. Engine
-refusals come back as `409` with the engine's code (`NOT_YOUR_TURN`, `MATCH_ENDS_TURN`,
+refusals come back as `409` with the engine's code (`NOT_YOUR_TURN`,
 `OPEN_NOT_PICKABLE`, ...).
 
 Client (`useOnlineGameQuery`): holds one long poll at a time (`?v=N&wait=1`) and re-listens
@@ -306,6 +307,7 @@ existing Scoreboard, Rounds and Roster tabs.
   there still cannot be picked up.
 - "Matching the open card" means any card of the put-down has the open card's rank; a printed
   joker matches a printed joker.
+- After a matching put-down the player may end the turn with no pick, or pick the previous open card (not 7♥) or a closed card as usual.
 - Sequences are exactly three cards, ace low only (`A 2 3` yes, `Q K A` no), natural cards only.
   Jokers never stand in for missing cards in a set.
 - Three of a kind may use duplicate cards from several decks (`J♦ J♦ J♠`).

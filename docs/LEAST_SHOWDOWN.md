@@ -44,9 +44,11 @@ you still put the King down and take the top card of the closed deck instead.
 
 ### Matching the open card
 
-If what you put down is the **same rank as the open card**, your turn ends straight away —
-you don't pick anything. If Harsh puts a Queen down and Vinay, playing next, also has a
-Queen, Vinay puts it on top and his turn is over without picking.
+If what you put down is the **same rank as the open card**, you may end your turn straight
+away without picking. Or you can still pick as usual: the open card (the one that was on top
+before your put-down, unless it is the 7♥) or the top of the closed deck. If Harsh puts a Queen
+down and Vinay, playing next, also has a Queen, Vinay puts it on top. He can end his turn
+there, or take Harsh's Queen back, or draw from the closed deck.
 
 If you don't have a card matching the open card, you put down any card (or set) and pick
 as usual.
@@ -54,11 +56,11 @@ as usual.
 ## Putting down several cards at once
 
 - **Three of a kind:** three Js, three Qs or three Ks can go down together. Only J, Q and K
-  — three 10s cannot. If they match the open card's rank (three Qs on an open Q), you don't
-  pick.
+  — three 10s cannot. If they match the open card's rank (three Qs on an open Q), you may end
+  your turn without picking, or still pick as usual.
 - **Sequence:** three cards in a row of the **same suit**, such as `7♦ 8♦ 9♦`, can go
-  down together. If the open card matches the sequence — `7♦ 8♦ 9♦` onto an open 7 — you
-  don't pick.
+  down together. If the open card matches the sequence — `7♦ 8♦ 9♦` onto an open 7 — you may
+  end your turn without picking, or still pick as usual.
 - **Identical pair:** when more than one deck is in play, the same card can turn up
   twice — two `9♦`, for example. If you hold both, you can put them down together and
   shed both at once.
