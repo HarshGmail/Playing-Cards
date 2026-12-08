@@ -337,6 +337,9 @@ export default function OnlineTable({
   const liveSelected = myHand ? selected.filter((card) => myHand.includes(card)) : [];
   const discard = classifyDiscard(liveSelected);
   const matchesOpenCard = !!discard && !!table && discardMatchesOpenCard(discard, table.openCard);
+  const stagedDiscard = staged ? classifyDiscard(staged) : null;
+  const stagedMatchesOpenCard =
+    !!stagedDiscard && !!table && discardMatchesOpenCard(stagedDiscard, table.openCard);
   const canDrawClosed = !!table && closedDrawAvailable(table.closedCount, table.openPileCount);
   const canPickSomething = !!table && (table.canPickOpen || canDrawClosed);
   const handTotal = myHand && table ? showdownHandTotal(myHand, table.jokerRank) : 0;
@@ -357,7 +360,7 @@ export default function OnlineTable({
 
   const handlePutDown = () => {
     if (!discard) return;
-    if (matchesOpenCard || !canPickSomething) {
+    if (!canPickSomething) {
       submitPutDown(discard.cards, null);
       return;
     }
@@ -367,6 +370,10 @@ export default function OnlineTable({
 
   const handlePick = (pick: PickSource) => {
     if (staged) submitPutDown(staged, pick);
+  };
+
+  const handleEndTurn = () => {
+    if (staged) submitPutDown(staged, null);
   };
 
   const handleShow = () => {
@@ -518,6 +525,8 @@ export default function OnlineTable({
                 staged={staged}
                 discard={discard}
                 matchesOpenCard={matchesOpenCard}
+                stagedMatchesOpenCard={stagedMatchesOpenCard}
+                canPickSomething={canPickSomething}
                 jokerRank={table.jokerRank}
                 openCard={table.openCard}
                 myTurn={myTurn}
@@ -531,6 +540,7 @@ export default function OnlineTable({
                 }
                 onSort={() => applyHandOrder(sortShowdownHand(myHand ?? []))}
                 onPutDown={handlePutDown}
+                onEndTurn={handleEndTurn}
                 onPickOpen={() => handlePick('open')}
                 onPickClosed={() => handlePick('closed')}
                 onUndo={() => setStaged(null)}

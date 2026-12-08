@@ -24,13 +24,18 @@ function cardsLabel(cards: string[]): string {
   return cards.map(showdownCardLabel).join(' ');
 }
 
-function pickPhrase(event: PublicTableEvent): string {
-  if (event.matchedOpenCard) return 'matched the open card';
+function pickTakenPhrase(event: PublicTableEvent): string | null {
   if (event.pick === 'open' && event.pickedOpenCard)
     return `took ${showdownCardLabel(event.pickedOpenCard)}`;
   if (event.pick === 'closed')
     return event.reshuffled ? 'drew from a reshuffled deck' : 'drew from the deck';
-  return 'had nothing to pick';
+  return null;
+}
+
+function pickPhrase(event: PublicTableEvent): string {
+  const takenPhrase = pickTakenPhrase(event);
+  if (!event.matchedOpenCard) return takenPhrase ?? 'had nothing to pick';
+  return takenPhrase ? `matched the open card and ${takenPhrase}` : 'matched the open card';
 }
 
 export function describeTableEvent(

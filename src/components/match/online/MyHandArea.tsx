@@ -2,7 +2,7 @@
 
 import type { Ref } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownToLine, ArrowUpDown, Layers, Megaphone, Undo2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpDown, Check, Layers, Megaphone, Undo2 } from 'lucide-react';
 import {
   showdownCardLabel,
   type ShowdownCardCode,
@@ -21,6 +21,9 @@ const DISCARD_KIND_LABEL: Record<DiscardKind, string> = {
 
 const SET_HINT =
   'Tap a card. Sets: three Js, Qs or Ks, three in a row of one suit, or an identical pair.';
+const MATCHED_SELECTION_HINT_SUFFIX = 'matches the open card: end your turn, or still pick a card.';
+const MATCHED_STAGED_HINT = 'You matched the open card: end your turn, or still pick a card.';
+const NO_PICK_HINT_SUFFIX = 'matches the open card: your turn ends with no pick.';
 
 interface MyHandAreaProps {
   hand: ShowdownCardCode[];
@@ -30,6 +33,8 @@ interface MyHandAreaProps {
   staged: ShowdownCardCode[] | null;
   discard: Discard | null;
   matchesOpenCard: boolean;
+  stagedMatchesOpenCard: boolean;
+  canPickSomething: boolean;
   jokerRank: ShowdownRank;
   openCard: ShowdownCardCode | null;
   myTurn: boolean;
@@ -41,6 +46,7 @@ interface MyHandAreaProps {
   onReorder: (cards: ShowdownCardCode[]) => void;
   onSort: () => void;
   onPutDown: () => void;
+  onEndTurn: () => void;
   onPickOpen: () => void;
   onPickClosed: () => void;
   onUndo: () => void;
@@ -51,12 +57,14 @@ interface MyHandAreaProps {
 function selectionHint(
   selected: ShowdownCardCode[],
   discard: Discard | null,
-  matchesOpenCard: boolean
+  matchesOpenCard: boolean,
+  canPickSomething: boolean
 ): string {
   if (selected.length === 0) return SET_HINT;
   if (!discard) return 'Those cards cannot go down together.';
-  if (matchesOpenCard)
-    return `${DISCARD_KIND_LABEL[discard.kind]} matches the open card: your turn ends with no pick.`;
+  const kindLabel = DISCARD_KIND_LABEL[discard.kind];
+  if (matchesOpenCard && !canPickSomething) return `${kindLabel} ${NO_PICK_HINT_SUFFIX}`;
+  if (matchesOpenCard) return `${kindLabel} ${MATCHED_SELECTION_HINT_SUFFIX}`;
   return `${DISCARD_KIND_LABEL[discard.kind]}. Put it down, then pick.`;
 }
 
@@ -71,6 +79,8 @@ export default function MyHandArea({
   staged,
   discard,
   matchesOpenCard,
+  stagedMatchesOpenCard,
+  canPickSomething,
   jokerRank,
   openCard,
   myTurn,
@@ -82,6 +92,7 @@ export default function MyHandArea({
   onReorder,
   onSort,
   onPutDown,
+  onEndTurn,
   onPickOpen,
   onPickClosed,
   onUndo,
@@ -145,8 +156,19 @@ export default function MyHandArea({
       {staged ? (
         <div className="mt-2 space-y-2">
           <p className="text-center text-sm font-medium text-gray-700 dark:text-gray-300">
-            Now pick one card
+            {stagedMatchesOpenCard ? MATCHED_STAGED_HINT : 'Now pick one card'}
           </p>
+          {stagedMatchesOpenCard && (
+            <button
+              type="button"
+              onClick={onEndTurn}
+              disabled={busy}
+              className={`${PRIMARY_BUTTON} w-full bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100`}
+            >
+              <Check className="h-4 w-4" aria-hidden />
+              End turn
+            </button>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
@@ -181,7 +203,7 @@ export default function MyHandArea({
         <div className="mt-2 space-y-2">
           <p className="min-h-[2.5rem] text-center text-xs text-gray-600 dark:text-gray-400">
             {myTurn
-              ? selectionHint(selected, discard, matchesOpenCard)
+              ? selectionHint(selected, discard, matchesOpenCard, canPickSomething)
               : 'Plan your next move while you wait.'}
           </p>
           <div className="flex gap-2">
