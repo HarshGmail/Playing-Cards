@@ -233,6 +233,26 @@ notification TTL index is ensured:
 `dealNumber`. Access uses `loadViewableMatch`, the same check as the poll: participants and their
 friends may read it. No UI reads it yet.
 
+### Move quality
+
+`src/lib/domain/moveQuality.ts` analyses a finished round from `replayRound`. It is pure and runs on
+read, so nothing is stored. The Laps tab shows it for the selected round and, under "Whole match",
+summed over the match's shown rounds.
+
+- Ideal show: the first turn where a seat's hand total is strictly lower than every other seat's
+  total at the start of the turn. The ideal winner is the seat with the earliest such turn. Turns
+  where a seat could have won by showing and did not count as missed winning shows.
+- Expected total of an option: the hand after the put-down, plus the open card's points for a pick
+  from the open pile, plus the mean points of the unknown cards for a closed draw. Unknown cards are
+  the shoe minus the seat's own hand, the joker, and every card face up so far. Skip and 7 of hearts
+  side effects are ignored, and reshuffles are not modelled.
+- Regret: the played option's expected total minus the lowest expected total among every legal
+  option. A move is a best move when regret is at most 0.5.
+- Luck: over closed draws, the actual total after the move minus its expected total. Negative means
+  the draw was better than expected. Hindsight best totals use the real card drawn on that turn, and
+  are unknown for turns where the seat did not draw from the deck.
+- Rounds without `moves` (recorded before the move log existed) are skipped.
+
 ## API and polling contract
 
 `GET /api/matches/[id]/online?v=<version>`

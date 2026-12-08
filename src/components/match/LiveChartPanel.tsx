@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useChartHeight } from './useChartHeight';
+import { useElementHeight } from './useElementHeight';
 import dynamic from 'next/dynamic';
 import LapTotalsTab from '@/components/match/online/LapTotalsTab';
 import { useOnlineRoundHistoryQuery } from '@/lib/queries/onlineShowdown';
@@ -39,6 +40,7 @@ interface LiveChartPanelProps {
   tiebreakers: string[];
   ended: boolean;
   fullscreen: boolean;
+  fillHeight?: boolean;
 }
 
 export default function LiveChartPanel({
@@ -52,9 +54,13 @@ export default function LiveChartPanel({
   tiebreakers,
   ended,
   fullscreen,
+  fillHeight = false,
 }: LiveChartPanelProps) {
   const [mode, setMode] = useState<ChartMode>('positions');
-  const height = useChartHeight(fullscreen);
+  const chartAreaRef = useRef<HTMLDivElement>(null);
+  const laptopHeight = useChartHeight(fullscreen);
+  const fittedHeight = useElementHeight(chartAreaRef, fillHeight);
+  const height = fillHeight ? fittedHeight : laptopHeight;
   const activeMode = CHART_MODES.find((option) => option.value === mode)!;
   const visibleModes = CHART_MODES.filter((option) => option.value !== 'laps' || showLaps);
   const roundHistoryQuery = useOnlineRoundHistoryQuery(
@@ -65,7 +71,9 @@ export default function LiveChartPanel({
   return (
     <section
       aria-label={activeMode.title}
-      className="p-3 sm:p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg"
+      className={`p-3 sm:p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg ${
+        fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''
+      }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h3 className="font-semibold text-gray-900 dark:text-white">{activeMode.title}</h3>
@@ -92,39 +100,41 @@ export default function LiveChartPanel({
         </div>
       </div>
 
-      {mode === 'positions' && (
-        <PositionTrendChart
-          rounds={rounds}
-          roster={players}
-          rankPreference={rankPreference}
-          tiebreakers={tiebreakers}
-          playersById={playersById}
-          ended={ended}
-          height={height}
-        />
-      )}
-      {mode === 'scores' && (
-        <ScoreTrendChart
-          rounds={rounds}
-          players={players}
-          playersById={playersById}
-          rankPreference={rankPreference}
-          height={height}
-        />
-      )}
-      {mode === 'totals' && (
-        <TotalsChart entries={entries} playersById={playersById} height={height} />
-      )}
-      {mode === 'rounds-won' && (
-        <RoundsWonChart entries={entries} playersById={playersById} height={height} />
-      )}
-      {mode === 'laps' && (
-        <LapTotalsTab
-          rounds={roundHistoryQuery.data}
-          playersById={playersById}
-          height={height}
-        />
-      )}
+      <div ref={chartAreaRef} className={fillHeight ? 'min-h-0 flex-1' : undefined}>
+        {mode === 'positions' && (
+          <PositionTrendChart
+            rounds={rounds}
+            roster={players}
+            rankPreference={rankPreference}
+            tiebreakers={tiebreakers}
+            playersById={playersById}
+            ended={ended}
+            height={height}
+          />
+        )}
+        {mode === 'scores' && (
+          <ScoreTrendChart
+            rounds={rounds}
+            players={players}
+            playersById={playersById}
+            rankPreference={rankPreference}
+            height={height}
+          />
+        )}
+        {mode === 'totals' && (
+          <TotalsChart entries={entries} playersById={playersById} height={height} />
+        )}
+        {mode === 'rounds-won' && (
+          <RoundsWonChart entries={entries} playersById={playersById} height={height} />
+        )}
+        {mode === 'laps' && (
+          <LapTotalsTab
+            rounds={roundHistoryQuery.data}
+            playersById={playersById}
+            height={height}
+          />
+        )}
+      </div>
     </section>
   );
 }

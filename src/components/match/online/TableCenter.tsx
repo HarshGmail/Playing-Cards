@@ -28,6 +28,7 @@ interface TableCenterProps {
   onPickOpen: () => void;
   onPickClosed: () => void;
   deckRef: Ref<HTMLDivElement>;
+  compact?: boolean;
 }
 
 const OFFER_RING =
@@ -54,12 +55,22 @@ export default function TableCenter({
   onPickOpen,
   onPickClosed,
   deckRef,
+  compact = false,
 }: TableCenterProps) {
   const openCard = topSet[topSet.length - 1] ?? null;
   const stackDepth = Math.min(CLOSED_STACK_DEPTH, Math.max(1, closedCount));
+  const deckSize = compact ? 'sm' : 'md';
+  const pileSizeClass = compact ? 'h-14' : 'h-[4.5rem]';
+  const pileBaseWidth = compact ? '2.5rem' : '3.25rem';
+  const pileCardSize = compact ? 'sm' : 'md';
+  const feltPadding = compact
+    ? 'px-3 py-2 sm:px-4 sm:py-2'
+    : 'px-3 py-4 sm:px-6 sm:py-6';
 
   return (
-    <div className="grid grid-cols-3 items-end gap-2 rounded-[2rem] bg-gradient-to-b from-emerald-600 to-emerald-800 px-3 py-4 shadow-inner dark:from-emerald-800 dark:to-emerald-950 sm:px-6 sm:py-6">
+    <div
+      className={`grid grid-cols-3 items-end gap-2 rounded-[2rem] bg-gradient-to-b from-emerald-600 to-emerald-800 shadow-inner dark:from-emerald-800 dark:to-emerald-950 ${feltPadding}`}
+    >
       <div className="flex flex-col items-center">
         <button
           type="button"
@@ -72,7 +83,7 @@ export default function TableCenter({
             {Array.from({ length: stackDepth }, (_, layer) => (
               <CardBack
                 key={layer}
-                size="md"
+                size={deckSize}
                 className={layer === 0 ? 'relative' : 'absolute left-0 top-0'}
                 style={{ transform: `translate(${layer * 2}px, ${-layer * 2}px)` }}
               />
@@ -95,10 +106,10 @@ export default function TableCenter({
               ? `Open card ${showdownCardLabel(openCard)}${offerOpen ? '. Take it' : ''}`
               : 'Open pile'
           }
-          className={`relative flex h-[4.5rem] items-end justify-center rounded-lg transition ${
+          className={`relative flex ${pileSizeClass} items-end justify-center rounded-lg transition ${
             offerOpen ? `${OFFER_RING} hover:-translate-y-1` : ''
           }`}
-          style={{ width: `calc(3.25rem + ${(topSet.length - 1) * SET_FAN_OFFSET_PX}px)` }}
+          style={{ width: `calc(${pileBaseWidth} + ${(topSet.length - 1) * SET_FAN_OFFSET_PX}px)` }}
         >
           <AnimatePresence initial={false}>
             {topSet.map((card, index) => (
@@ -111,7 +122,7 @@ export default function TableCenter({
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={CARD_DROP}
               >
-                <PlayingCard code={card} size="md" jokerRank={jokerRank} />
+                <PlayingCard code={card} size={pileCardSize} jokerRank={jokerRank} />
               </motion.div>
             ))}
           </AnimatePresence>

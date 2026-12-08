@@ -11,6 +11,7 @@ interface RecordsOnTheLineProps {
   roundsPlayed: number;
   active: boolean;
   playersById: PlayersById;
+  variant?: 'card' | 'chips';
 }
 
 function chanceCopy(chance: RecordChanceView) {
@@ -18,10 +19,48 @@ function chanceCopy(chance: RecordChanceView) {
   return { headline: describeChance(input), recordLine: describeRecordToBeat(input) };
 }
 
-export default function RecordsOnTheLine({ matchId, roundsPlayed, active, playersById }: RecordsOnTheLineProps) {
+const CHIP_AVATAR_SIZE = 20;
+
+export default function RecordsOnTheLine({
+  matchId,
+  roundsPlayed,
+  active,
+  playersById,
+  variant = 'card',
+}: RecordsOnTheLineProps) {
   const { data } = useMatchRecordsQuery(matchId, roundsPlayed, active ? 'active' : 'ended');
   const chances = data?.chances ?? [];
   if (!active || chances.length === 0) return null;
+
+  if (variant === 'chips') {
+    return (
+      <div
+        aria-label="Records on the line"
+        className="flex min-w-0 items-center gap-2 overflow-hidden"
+      >
+        <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-violet-800 dark:text-violet-200">
+          <Flag className="h-3.5 w-3.5" aria-hidden />
+          Records on the line
+        </span>
+        {chances.map((chance) => {
+          const { headline, recordLine } = chanceCopy(chance);
+          const identity = playersById[chance.playerId];
+          return (
+            <div
+              key={`${chance.playerId}-${chance.kind}-${chance.threshold}`}
+              title={recordLine}
+              className="flex min-w-0 shrink items-center gap-1.5 rounded-full border border-violet-200 bg-white/70 py-0.5 pl-0.5 pr-2.5 text-xs text-gray-900 dark:border-violet-800/60 dark:bg-gray-900/40 dark:text-white"
+            >
+              <Avatar name={chance.playerName} profilePicUrl={identity?.profilePicUrl} size={CHIP_AVATAR_SIZE} />
+              <span className="truncate">
+                <span className="font-semibold">{chance.playerName}</span>: {headline}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <section

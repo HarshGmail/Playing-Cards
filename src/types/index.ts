@@ -14,6 +14,8 @@ export type {
 
 export interface OnlineRoundHistoryPlayer {
   userId: string;
+  seat: number;
+  initialHand: string;
   lapTotals: number[];
   calledShow: boolean;
 }
@@ -22,8 +24,12 @@ export interface OnlineRoundHistory {
   dealNumber: number;
   round: number;
   outcome: 'show' | 'cancelled';
+  deckOrder: string;
+  jokerRank: string;
+  firstOpenCard: string;
   players: OnlineRoundHistoryPlayer[];
   show: { userId: string } | null;
+  moves?: string[];
 }
 
 export interface User {
