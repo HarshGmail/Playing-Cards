@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useChartHeight } from './useChartHeight';
-import { useElementHeight } from './useElementHeight';
 import dynamic from 'next/dynamic';
+import FittedChart from '@/components/match/charts/FittedChart';
 import LapTotalsTab from '@/components/match/online/LapTotalsTab';
 import { useOnlineRoundHistoryQuery } from '@/lib/queries/onlineShowdown';
 import type { LeaderboardEntry, PlayersById, RosterEntry } from '@/types';
@@ -57,10 +57,7 @@ export default function LiveChartPanel({
   fillHeight = false,
 }: LiveChartPanelProps) {
   const [mode, setMode] = useState<ChartMode>('positions');
-  const chartAreaRef = useRef<HTMLDivElement>(null);
   const laptopHeight = useChartHeight(fullscreen);
-  const fittedHeight = useElementHeight(chartAreaRef, fillHeight);
-  const height = fillHeight ? fittedHeight : laptopHeight;
   const activeMode = CHART_MODES.find((option) => option.value === mode)!;
   const visibleModes = CHART_MODES.filter((option) => option.value !== 'laps' || showLaps);
   const roundHistoryQuery = useOnlineRoundHistoryQuery(
@@ -72,7 +69,7 @@ export default function LiveChartPanel({
     <section
       aria-label={activeMode.title}
       className={`p-3 sm:p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg ${
-        fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''
+        fillHeight ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : ''
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -100,7 +97,7 @@ export default function LiveChartPanel({
         </div>
       </div>
 
-      <div ref={chartAreaRef} className={fillHeight ? 'min-h-0 flex-1' : undefined}>
+      <div className={fillHeight ? 'flex min-h-0 flex-1 flex-col' : undefined}>
         {mode === 'positions' && (
           <PositionTrendChart
             rounds={rounds}
@@ -109,7 +106,8 @@ export default function LiveChartPanel({
             tiebreakers={tiebreakers}
             playersById={playersById}
             ended={ended}
-            height={height}
+            height={laptopHeight}
+            fillHeight={fillHeight}
           />
         )}
         {mode === 'scores' && (
@@ -118,20 +116,30 @@ export default function LiveChartPanel({
             players={players}
             playersById={playersById}
             rankPreference={rankPreference}
-            height={height}
+            height={laptopHeight}
+            fillHeight={fillHeight}
           />
         )}
         {mode === 'totals' && (
-          <TotalsChart entries={entries} playersById={playersById} height={height} />
+          <FittedChart fillHeight={fillHeight} fallbackHeight={laptopHeight}>
+            {(chartHeight) => (
+              <TotalsChart entries={entries} playersById={playersById} height={chartHeight} />
+            )}
+          </FittedChart>
         )}
         {mode === 'rounds-won' && (
-          <RoundsWonChart entries={entries} playersById={playersById} height={height} />
+          <FittedChart fillHeight={fillHeight} fallbackHeight={laptopHeight}>
+            {(chartHeight) => (
+              <RoundsWonChart entries={entries} playersById={playersById} height={chartHeight} />
+            )}
+          </FittedChart>
         )}
         {mode === 'laps' && (
           <LapTotalsTab
             rounds={roundHistoryQuery.data}
             playersById={playersById}
-            height={height}
+            height={laptopHeight}
+            fillHeight={fillHeight}
           />
         )}
       </div>

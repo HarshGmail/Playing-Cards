@@ -14,7 +14,9 @@ import {
   idealShows,
   matchMoveQuality,
   moveQualityForRound,
+  type MatchMoveQualityRound,
   type MoveQualityRound,
+  type PlayerMoveQuality,
   type TurnMoveQuality,
 } from './moveQuality';
 
@@ -127,6 +129,32 @@ function turnAt(turns: TurnMoveQuality[], turnIndex: number): TurnMoveQuality {
   return turn;
 }
 
+function withScores(
+  round: OnlineShowdownRound,
+  scores: Record<string, number | null>
+): OnlineShowdownRound {
+  return {
+    ...round,
+    players: round.players.map((player) => ({ ...player, score: scores[player.userId] ?? null })),
+  };
+}
+
+function withShowCorrectness(round: OnlineShowdownRound, correct: boolean): OnlineShowdownRound {
+  return { ...round, show: round.show && { ...round.show, correct } };
+}
+
+function asCancelled(round: OnlineShowdownRound): OnlineShowdownRound {
+  return { ...round, outcome: 'cancelled' };
+}
+
+function entryFor(entries: PlayerMoveQuality[], userId: string): PlayerMoveQuality | undefined {
+  return entries.find((entry) => entry.userId === userId);
+}
+
+function withoutRoundResults(entry: PlayerMoveQuality): PlayerMoveQuality {
+  return { ...entry, roundsWon: 0, wrongShows: 0 };
+}
+
 describe('idealShows', () => {
   it('finds the earliest turn where a seat could show and win, and counts the missed chances', () => {
     const analysis = idealShows(mainRoundDoc());
@@ -212,14 +240,14 @@ describe('moveQualityForRound', () => {
 
 describe('matchMoveQuality', () => {
   it('sums each player across rounds and skips rounds without moves', () => {
-    const legacyRound: MoveQualityRound = { ...mainRoundDoc(), moves: undefined };
+    const legacyRound: MatchMoveQualityRound = { ...mainRoundDoc(), moves: undefined };
     const singleRound = singleShowRoundDoc();
 
     const withLegacy = matchMoveQuality([mainRoundDoc(), singleRound, legacyRound]);
     const withoutLegacy = matchMoveQuality([mainRoundDoc(), singleRound]);
     const playerOne = withoutLegacy.find((entry) => entry.userId === PLAYER_ONE);
 
-    expect(withLegacy).toEqual(withoutLegacy);
+    expect(withLegacy.map(withoutRoundResults)).toEqual(withoutLegacy.map(withoutRoundResults));
     expect(playerOne).toBeDefined();
     expect(playerOne?.rounds).toBe(2);
     expect(playerOne?.idealShowWins).toBe(2);
@@ -228,5 +256,40 @@ describe('matchMoveQuality', () => {
     expect(playerOne?.avgRegret).toBeCloseTo((KS_TO_2C_POINT_GAP + KS_TO_6D_POINT_GAP) / 3, 6);
     expect(playerOne?.missedWinningShows).toBe(MAIN_ROUND_MISSED_WINS + SINGLE_ROUND_MISSED_WINS);
     expect(playerOne?.luck).toBeCloseTo(PLAYER_ONE_LUCK_IN_MAIN, 6);
+  });
+
+  it('counts a round won for the lowest score and shares it when tied', () => {
+    const tiedRound = withScores(singleShowRoundDoc(), { [PLAYER_ONE]: 0, [PLAYER_TWO]: 0 });
+    const lowerForPlayerTwo = withScores(singleShowRoundDoc(), {
+      [PLAYER_ONE]: 5,
+      [PLAYER_TWO]: 0,
+    });
+    const unscoredForPlayerOne = withScores(singleShowRoundDoc(), {
+      [PLAYER_ONE]: null,
+      [PLAYER_TWO]: 4,
+    });
+
+    const totals = matchMoveQuality([tiedRound, lowerForPlayerTwo, unscoredForPlayerOne]);
+
+    expect(entryFor(totals, PLAYER_ONE)?.roundsWon).toBe(1);
+    expect(entryFor(totals, PLAYER_TWO)?.roundsWon).toBe(3);
+  });
+
+  it('does not count rounds won in cancelled rounds', () => {
+    const cancelledRound = asCancelled(
+      withScores(singleShowRoundDoc(), { [PLAYER_ONE]: 0, [PLAYER_TWO]: 9 })
+    );
+
+    expect(entryFor(matchMoveQuality([cancelledRound]), PLAYER_ONE)?.roundsWon).toBe(0);
+  });
+
+  it('counts wrong shows against the player who showed', () => {
+    const wrongShow = withShowCorrectness(singleShowRoundDoc(), false);
+    const correctShow = withShowCorrectness(mainRoundDoc(), true);
+
+    const totals = matchMoveQuality([wrongShow, correctShow]);
+
+    expect(entryFor(totals, PLAYER_ONE)?.wrongShows).toBe(1);
+    expect(entryFor(totals, PLAYER_TWO)?.wrongShows).toBe(0);
   });
 });
