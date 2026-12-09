@@ -173,7 +173,7 @@ describe('light side actions', () => {
 
   it('a Wild Draw Two makes the next player draw 2 and miss a turn', () => {
     const table = makeTable({
-      [ALICE]: [card('W2', 'WC'), card('G7', 'O7')],
+      [ALICE]: [card('W2', 'WD'), card('G7', 'O7')],
       [BOB]: FILLER_HAND,
     });
     const played = act(table, ALICE, { type: 'play', card: 'W2', colour: 'green' });
@@ -191,7 +191,7 @@ describe('light side actions', () => {
 
   it('a guilty challenge of a Wild Draw Two makes the player who played it draw 2', () => {
     const table = makeTable({
-      [ALICE]: [card('W2', 'WC'), card('R7', 'P7')],
+      [ALICE]: [card('W2', 'WD'), card('R7', 'P7')],
       [BOB]: FILLER_HAND,
     });
     const played = act(table, ALICE, { type: 'play', card: 'W2', colour: 'green' });
@@ -205,7 +205,7 @@ describe('light side actions', () => {
 
   it('an innocent challenge of a Wild Draw Two makes the challenger draw 4 and miss a turn', () => {
     const table = makeTable({
-      [ALICE]: [card('W2', 'WC'), card('G7', 'O7')],
+      [ALICE]: [card('W2', 'WD'), card('G7', 'O7')],
       [BOB]: FILLER_HAND,
     });
     const played = act(table, ALICE, { type: 'play', card: 'W2', colour: 'green' });
@@ -268,10 +268,10 @@ describe('dark side actions', () => {
 
   it('Wild Draw Color makes the next player draw until the chosen colour, then miss a turn', () => {
     const table = makeTable(
-      { [ALICE]: [card('W2', 'WC'), FILLER_HAND[0]], [BOB]: FILLER_HAND },
+      { [ALICE]: [card('W2', 'WD'), FILLER_HAND[0]], [BOB]: FILLER_HAND },
       { ...DARK_PINK_TABLE, drawPile: [card('R1', 'P1'), card('Y9', 'T9'), card('G1', 'O1')] }
     );
-    const played = act(table, ALICE, { type: 'play', card: 'WC', colour: 'teal' });
+    const played = act(table, ALICE, { type: 'play', card: 'WD', colour: 'teal' });
     expect(played.penalty).toMatchObject({
       targetId: BOB,
       amount: 0,
@@ -288,10 +288,10 @@ describe('dark side actions', () => {
 
   it('a guilty challenge of Wild Draw Color makes the player who played it draw until the colour', () => {
     const table = makeTable(
-      { [ALICE]: [card('W2', 'WC'), card('R2', 'P2')], [BOB]: FILLER_HAND },
+      { [ALICE]: [card('W2', 'WD'), card('R2', 'P2')], [BOB]: FILLER_HAND },
       { ...DARK_PINK_TABLE, drawPile: [card('R1', 'P1'), card('Y9', 'T9'), card('G1', 'O1')] }
     );
-    const played = act(table, ALICE, { type: 'play', card: 'WC', colour: 'teal' });
+    const played = act(table, ALICE, { type: 'play', card: 'WD', colour: 'teal' });
     const challenged = act(played, BOB, { type: 'challenge' });
     expect(challenged.hands[ALICE]).toEqual([card('R2', 'P2'), card('R1', 'P1'), card('Y9', 'T9')]);
     expect(challenged.penalty).toBeNull();
@@ -300,7 +300,7 @@ describe('dark side actions', () => {
 
   it('an innocent challenge of Wild Draw Color makes the challenger draw until the colour plus 2', () => {
     const table = makeTable(
-      { [ALICE]: [card('W2', 'WC'), card('G2', 'O2')], [BOB]: FILLER_HAND },
+      { [ALICE]: [card('W2', 'WD'), card('G2', 'O2')], [BOB]: FILLER_HAND },
       {
         ...DARK_PINK_TABLE,
         drawPile: [
@@ -312,7 +312,7 @@ describe('dark side actions', () => {
         ],
       }
     );
-    const played = act(table, ALICE, { type: 'play', card: 'WC', colour: 'teal' });
+    const played = act(table, ALICE, { type: 'play', card: 'WD', colour: 'teal' });
     const challenged = act(played, BOB, { type: 'challenge' });
     expect(challenged.hands[BOB]).toHaveLength(FILLER_HAND.length + 4);
     expect(challenged.drawPile).toEqual([card('G3', 'O3')]);
@@ -322,22 +322,22 @@ describe('dark side actions', () => {
 
   it('a Flip on the Dark Side flips back to the Light Side', () => {
     const table = makeTable(
-      { [ALICE]: [card('YF', 'TF'), FILLER_HAND[0]], [BOB]: FILLER_HAND },
+      { [ALICE]: [card('YK', 'TK'), FILLER_HAND[0]], [BOB]: FILLER_HAND },
       {
         side: 'dark',
         activeColour: 'teal',
         discardPile: [card('R9', 'P9'), card('Y3', 'T3')],
       }
     );
-    const flipped = act(table, ALICE, { type: 'play', card: 'TF' });
+    const flipped = act(table, ALICE, { type: 'play', card: 'TK' });
     expect(flipped.side).toBe('light');
     expect(flipped.activeColour).toBe('red');
-    expect(flipped.discardPile).toEqual([card('YF', 'TF'), card('Y3', 'T3'), card('R9', 'P9')]);
+    expect(flipped.discardPile).toEqual([card('YK', 'TK'), card('Y3', 'T3'), card('R9', 'P9')]);
   });
 });
 
 describe('flip mechanics', () => {
-  const FLIP_LIGHT = card('RF', 'PF');
+  const FLIP_LIGHT = card('RK', 'PK');
 
   function flipTable(overrides: Partial<UnoTable> = {}): UnoTable {
     return makeTable(
@@ -352,7 +352,7 @@ describe('flip mechanics', () => {
 
   it('turns the discard pile over with the Flip at the bottom and the old bottom card open', () => {
     const before = flipTable();
-    const flipped = act(before, ALICE, { type: 'play', card: 'RF' });
+    const flipped = act(before, ALICE, { type: 'play', card: 'RK' });
     expect(flipped.discardPile).toEqual([FLIP_LIGHT, card('R9', 'P9'), card('G3', 'O3')]);
     expect(flipped.side).toBe('dark');
     expect(flipped.activeColour).toBe('orange');
@@ -360,20 +360,20 @@ describe('flip mechanics', () => {
   });
 
   it('turns the draw pile over, reversing its order', () => {
-    const flipped = act(flipTable(), ALICE, { type: 'play', card: 'RF' });
+    const flipped = act(flipTable(), ALICE, { type: 'play', card: 'RK' });
     expect(flipped.drawPile).toEqual([...DRAW_PILE].reverse());
   });
 
   it('keeps every hand as it was, with only the side changing', () => {
     const before = flipTable();
-    const flipped = act(before, ALICE, { type: 'play', card: 'RF' });
+    const flipped = act(before, ALICE, { type: 'play', card: 'RK' });
     expect(flipped.hands[BOB]).toEqual(before.hands[BOB]);
     expect(flipped.hands[ALICE]).toEqual([FILLER_HAND[0]]);
   });
 
   it('asks the next player to choose a colour when the open card after a flip is a Wild', () => {
     const table = flipTable({ discardPile: [card('W', 'W'), card('R9', 'P9')] });
-    const flipped = act(table, ALICE, { type: 'play', card: 'RF' });
+    const flipped = act(table, ALICE, { type: 'play', card: 'RK' });
     expect(flipped.activeColour).toBeNull();
     expect(flipped.colourChoice).toBe(BOB);
     expect(errorCodeOf(() => act(flipped, BOB, { type: 'play', card: 'B7' }))).toBe('COLOUR_CHOICE_PENDING');
@@ -389,22 +389,22 @@ describe('flip mechanics', () => {
   });
 
   it('refuses a Flip that matches neither colour nor symbol', () => {
-    const table = flipTable({ hands: { [ALICE]: [card('BF', 'UF')], [BOB]: FILLER_HAND } });
-    expect(errorCodeOf(() => act(table, ALICE, { type: 'play', card: 'BF' }))).toBe('CARD_DOES_NOT_MATCH');
+    const table = flipTable({ hands: { [ALICE]: [card('BK', 'UK')], [BOB]: FILLER_HAND } });
+    expect(errorCodeOf(() => act(table, ALICE, { type: 'play', card: 'BK' }))).toBe('CARD_DOES_NOT_MATCH');
   });
 
   it('accepts a Flip on another Flip by symbol', () => {
     const table = flipTable({
-      hands: { [ALICE]: [card('BF', 'UF')], [BOB]: FILLER_HAND },
-      discardPile: [card('RF', 'PF')],
+      hands: { [ALICE]: [card('BK', 'UK')], [BOB]: FILLER_HAND },
+      discardPile: [card('RK', 'PK')],
       activeColour: 'red',
     });
-    expect(act(table, ALICE, { type: 'play', card: 'BF', colour: undefined }).side).toBe('dark');
+    expect(act(table, ALICE, { type: 'play', card: 'BK', colour: undefined }).side).toBe('dark');
   });
 
   it('a Flip that goes out still flips the table, and the round is scored on that side', () => {
     const table = flipTable({ hands: { [ALICE]: [FLIP_LIGHT], [BOB]: [card('R9', 'P9'), card('W', 'W'), card('B2', 'U2')] } });
-    const finished = act(table, ALICE, { type: 'play', card: 'RF' });
+    const finished = act(table, ALICE, { type: 'play', card: 'RK' });
     expect(finished.winnerId).toBe(ALICE);
     expect(finished.side).toBe('dark');
     expect(unoFlipEngine.roundScores(finished)?.entries).toEqual([
@@ -439,17 +439,17 @@ describe('starting card cases', () => {
   });
 
   it('an opening Wild Draw Two goes back into the deck and another card is turned up', () => {
-    const table = startWith(card('W2', 'WC'), TWO_PLAYERS, lastIndexRandom);
+    const table = startWith(card('W2', 'WD'), TWO_PLAYERS, lastIndexRandom);
     expect(table.discardPile).toHaveLength(1);
-    expect(table.discardPile[0]).not.toBe(card('W2', 'WC'));
-    expect(table.drawPile[table.drawPile.length - 1]).toBe(card('W2', 'WC'));
+    expect(table.discardPile[0]).not.toBe(card('W2', 'WD'));
+    expect(table.drawPile[table.drawPile.length - 1]).toBe(card('W2', 'WD'));
   });
 
   it('an opening Flip also goes back into the deck, so play starts on the Light Side', () => {
-    const table = startWith(card('RF', 'PF'), TWO_PLAYERS, lastIndexRandom);
-    expect(table.discardPile[0]).not.toBe(card('RF', 'PF'));
+    const table = startWith(card('RK', 'PK'), TWO_PLAYERS, lastIndexRandom);
+    expect(table.discardPile[0]).not.toBe(card('RK', 'PK'));
     expect(table.side).toBe('light');
-    expect(table.drawPile[table.drawPile.length - 1]).toBe(card('RF', 'PF'));
+    expect(table.drawPile[table.drawPile.length - 1]).toBe(card('RK', 'PK'));
   });
 });
 

@@ -262,13 +262,10 @@ describe('draw two', () => {
     expect(drawn.turnSeat).toBe(2);
   });
 
-  it('lets the next player stack another draw two, which adds to the penalty', () => {
+  it('does not let the next player stack another draw two on it', () => {
     const table = makeTable({ [ALICE]: ['RD', 'G7'], [BOB]: ['BD', 'G1'], [CAROL]: ['G2'] });
-    const stacked = act(act(table, ALICE, { type: 'play', card: 'RD' }), BOB, {
-      type: 'play',
-      card: 'BD',
-    });
-    expect(stacked.penalty).toMatchObject({ targetId: CAROL, amount: 4 });
+    const pending = act(table, ALICE, { type: 'play', card: 'RD' });
+    expect(errorCodeOf(() => act(pending, BOB, { type: 'play', card: 'BD' }))).toBe('MUST_TAKE_PENALTY');
   });
 });
 

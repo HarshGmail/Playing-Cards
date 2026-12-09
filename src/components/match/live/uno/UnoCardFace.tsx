@@ -1,8 +1,14 @@
 'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowLeftRight, Ban, Palette, RefreshCw, Users } from 'lucide-react';
-import { parseUnoCard, UNO_PALETTES, type UnoCard, type UnoCardKind, type UnoColour } from '@/lib/live/uno/core/cards';
+import { ArrowLeftRight, Ban, Dices, Layers, Palette, RefreshCw, Users } from 'lucide-react';
+import {
+  parseUnoCard,
+  UNO_PALETTES,
+  type UnoCard,
+  type UnoCardKind,
+  type UnoColour,
+} from '@/lib/live/uno/core/cards';
 import type { UnoSide } from '@/lib/live/uno/core/faces';
 import { COLOUR_FILL_CLASSES } from './unoColourClasses';
 import type { UnoCardFrame } from './unoCardFrame';
@@ -48,8 +54,16 @@ const CORNER_TEXT_CLASSES: Record<UnoCardSize, string> = {
 
 const SYMBOL_ICON_CLASS = 'h-[55%] w-[55%]';
 const CORNER_ICON_CLASS = 'h-[70%] w-[70%]';
+const LIAR_MARK_CLASS = 'absolute h-[18%] w-[18%] rounded-full bg-white shadow-sm';
 
-interface UnoCardFaceProps {
+export interface UnoFace {
+  code: string;
+  liar?: boolean;
+  centre?: string;
+  label?: string;
+}
+
+interface UnoCardFaceProps extends Omit<UnoFace, 'code'> {
   code: string;
   size?: UnoCardSize;
   selected?: boolean;
@@ -61,43 +75,34 @@ interface UnoCardFaceProps {
   style?: CSSProperties;
 }
 
-function iconFor(kind: UnoCardKind, className: string): ReactNode {
-  switch (kind) {
-    case 'reverse':
-      return <ArrowLeftRight className={className} aria-hidden />;
-    case 'skip':
-      return <Ban className={className} aria-hidden />;
-    case 'skip-everyone':
-      return <Users className={className} aria-hidden />;
-    case 'flip':
-      return <RefreshCw className={className} aria-hidden />;
-    case 'wild-draw-color':
-      return <Palette className={className} aria-hidden />;
-    default:
-      return null;
-  }
-}
+const DRAW_SYMBOLS: Partial<Record<UnoCardKind, string>> = {
+  'draw-one': '+1',
+  'draw-two': '+2',
+  'wild-draw-two': '+2',
+  'draw-four': '+4',
+  'wild-draw-four': '+4',
+  'wild-reverse-draw-four': '+4',
+  'draw-five': '+5',
+  'wild-draw-six': '+6',
+  'wild-draw-ten': '+10',
+};
 
-function textFor(card: UnoCard): string | null {
-  switch (card.kind) {
-    case 'number':
-      return String(card.value);
-    case 'draw-one':
-      return '+1';
-    case 'draw-two':
-    case 'wild-draw-two':
-      return '+2';
-    case 'draw-five':
-      return '+5';
-    case 'wild-draw-four':
-      return '+4';
-    default:
-      return null;
-  }
-}
+const ICON_SYMBOLS: Partial<Record<UnoCardKind, typeof Ban>> = {
+  reverse: ArrowLeftRight,
+  skip: Ban,
+  'discard-all': Layers,
+  'skip-everyone': Users,
+  flip: RefreshCw,
+  'wild-draw-color': Palette,
+  'wild-color-roulette': Dices,
+};
 
-function symbolFor(card: UnoCard, className: string): ReactNode {
-  return iconFor(card.kind, className) ?? textFor(card);
+function symbolFor(card: UnoCard, iconClass: string): ReactNode {
+  if (card.kind === 'number') return String(card.value);
+  const drawSymbol = DRAW_SYMBOLS[card.kind];
+  if (drawSymbol) return drawSymbol;
+  const Icon = ICON_SYMBOLS[card.kind];
+  return Icon ? <Icon className={iconClass} aria-hidden /> : null;
 }
 
 function WildQuadrants({ side, fillClass }: { side: UnoSide; fillClass: string }) {
@@ -120,6 +125,9 @@ export default function UnoCardFace({
   side = 'light',
   className = '',
   style,
+  liar = false,
+  centre,
+  label,
 }: UnoCardFaceProps) {
   const card = parseUnoCard(code);
   if (!card) return null;
@@ -133,7 +141,7 @@ export default function UnoCardFace({
   return (
     <div
       role="img"
-      aria-label={unoCardLabel(code)}
+      aria-label={label ?? unoCardLabel(code)}
       style={style}
       className={`${UNO_CARD_SIZE_CLASSES[size]} relative select-none overflow-hidden shadow-md ring-1 transition-opacity ${FRAME_CLASSES[frame]} ${ring} ${dimmed ? 'opacity-50' : ''} ${className}`}
     >
@@ -146,8 +154,14 @@ export default function UnoCardFace({
       <span
         className={`absolute inset-0 flex items-center justify-center font-black ${CENTRE_TEXT_CLASSES[size]} ${ink}`}
       >
-        {symbolFor(card, SYMBOL_ICON_CLASS)}
+        {centre ?? symbolFor(card, SYMBOL_ICON_CLASS)}
       </span>
+      {liar && (
+        <>
+          <span className={`${LIAR_MARK_CLASS} left-[8%] top-[24%]`} aria-hidden />
+          <span className={`${LIAR_MARK_CLASS} bottom-[24%] right-[8%]`} aria-hidden />
+        </>
+      )}
       {card.kind !== 'wild' && (
         <>
           <span

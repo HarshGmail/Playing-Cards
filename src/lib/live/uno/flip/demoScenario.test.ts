@@ -19,15 +19,15 @@ const SCRIPT: Array<{ player: string; action: UnoAction }> = [
   { player: ALICE, action: { type: 'play', card: 'RI' } },
   { player: BOB, action: { type: 'draw' } },
   { player: ALICE, action: { type: 'play', card: 'RR' } },
-  { player: ALICE, action: { type: 'play', card: 'RF' } },
+  { player: ALICE, action: { type: 'play', card: 'RK' } },
   { player: BOB, action: { type: 'draw' } },
   { player: ALICE, action: { type: 'play', card: 'PV' } },
   { player: BOB, action: { type: 'draw' } },
   { player: ALICE, action: { type: 'play', card: 'PE' } },
   { player: ALICE, action: { type: 'play', card: 'P4', uno: true } },
-  { player: BOB, action: { type: 'play', card: 'WC', colour: 'teal' } },
+  { player: BOB, action: { type: 'play', card: 'WD', colour: 'teal' } },
   { player: ALICE, action: { type: 'challenge' } },
-  { player: ALICE, action: { type: 'play', card: 'TF' } },
+  { player: ALICE, action: { type: 'play', card: 'TK' } },
 ];
 const EXPECTED_STEP_ORDER = [
   'two-sides',
@@ -147,10 +147,10 @@ describe('UNO Flip demo scenario', () => {
     expect(table.hands[ALICE]).toEqual([
       'RI/PV',
       'RR/PR',
-      'RF/PF',
+      'RK/PK',
       'RI/PV',
       'RS/PE',
-      'YF/TF',
+      'YK/TK',
       'R4/P4',
     ]);
     expect(table.discardPile).toEqual(['R5/P5']);

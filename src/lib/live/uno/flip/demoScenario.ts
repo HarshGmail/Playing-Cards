@@ -14,13 +14,13 @@ function card(light: string, dark: string): string {
 const ALICE_HAND = [
   card('RI', 'PV'),
   card('RR', 'PR'),
-  card('RF', 'PF'),
+  card('RK', 'PK'),
   card('RI', 'PV'),
   card('RS', 'PE'),
-  card('YF', 'TF'),
+  card('YK', 'TK'),
   card('R4', 'P4'),
 ];
-const BOB_SCRIPTED_HAND = [card('RR', 'PR'), card('W2', 'WC')];
+const BOB_SCRIPTED_HAND = [card('RR', 'PR'), card('W2', 'WD')];
 const OPENING_CARD = card('R5', 'P5');
 const FIRST_DRAW = card('B8', 'U8');
 const POST_FLIP_DRAWS = [

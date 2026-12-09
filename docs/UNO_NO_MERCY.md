@@ -96,3 +96,46 @@ before the next player starts their turn, you draw **2**.
 
 Scoring is up to your table. Agree how you score each round, then pick **Highest score
 wins** or **Lowest score wins** when you create the match.
+
+## How the app plays it
+
+The live game (`src/lib/live/uno/noMercy/`) follows the rules above. Where the sheet is silent or
+leaves a choice open, it works like this.
+
+- **Deck (168).** The sheet gives no count per card type, so the app uses: number cards 0–9 with
+  two of each per colour (80); Draw Two, Draw Four, Skip, Skip Everyone, Reverse and Discard All,
+  two of each per colour (48); Wild Reverse Draw Four, Wild Draw Six, Wild Draw Ten and Wild Color
+  Roulette, ten of each (40). There is no plain Wild, since the sheet does not list one.
+- **Opening card.** The first number card is turned up. Action cards turned up before it go to
+  the bottom of the draw pile.
+- **Drawing.** You may draw only when no card in your hand matches. Cards are drawn one at a time
+  until one matches, and that card must be played (there is no pass). If the draw pile runs out,
+  your turn passes.
+- **Stacking.** Draw Two counts 2, Draw Four and Wild Reverse Draw Four count 4, Wild Draw Six 6,
+  Wild Draw Ten 10. A stack needs a Draw card of equal or higher value, in any colour. The running
+  total is shown on the table.
+- **Wild Reverse Draw Four.** It reverses the direction. The next player in the new direction draws
+  4. With two players the player who played it draws 4 and may stack to send it back.
+- **Going out.** Playing your last card ends the round at once. Its effect does not happen, so a
+  last Draw card does not penalise anyone and a last 7 or 0 does nothing. A Discard All that
+  empties your hand counts as going out.
+- **Discard All.** Every card of its colour in your hand is tucked under it on the discard pile.
+  They come back only at the next reshuffle.
+- **7 and 0.** A 7 swaps hands with a player still in the round that you choose. A 0 passes every
+  hand one place along the direction of play, among players still in the round.
+- **Two players.** Reverse works like a Skip, so you go again. Skip Everyone also gives you another
+  turn.
+- **Wild Color Roulette.** The next player names a colour. The named colour becomes the active
+  colour. They turn cards over from the draw pile until one has that colour (wilds do not count),
+  keep everything turned over, and lose their turn. If the pile runs out, they keep what they have.
+- **Mercy rule.** At 25 or more cards a player is out. Their hand is set aside and counts toward
+  nothing in play. Set-aside cards go back into the draw pile at the next reshuffle. The player
+  stays out for the rest of the round. Out players score the points of the hand they held when
+  they were set aside.
+- **Winning.** The last player not out wins the round, as does playing your last card.
+- **UNO and Caught.** As in classic UNO: call UNO when you play down to one card. If you do not,
+  the next player may press Caught before they act, and you draw 2. A 7 or 0 that leaves you on
+  one card opens the Caught window the same way.
+- **Round score.** The winner scores 0. Everyone else scores the points left in their hand: number
+  cards at face value, action cards 20, wilds 50. A player who is out scores the hand they held
+  when they were set aside.

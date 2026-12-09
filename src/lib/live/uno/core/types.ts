@@ -6,12 +6,13 @@ import type { UnoSide } from './faces';
 export type UnoDirection = 1 | -1;
 
 export type UnoAction =
-  | { type: 'play'; card: string; colour?: UnoColour; uno?: boolean }
+  | { type: 'play'; card: string; colour?: UnoColour; uno?: boolean; target?: string }
   | { type: 'draw' }
   | { type: 'pass' }
   | { type: 'challenge' }
   | { type: 'catch' }
-  | { type: 'choose-colour'; colour: UnoColour };
+  | { type: 'choose-colour'; colour: UnoColour }
+  | { type: 'name-colour'; colour: UnoColour };
 
 export type UnoActionType = UnoAction['type'];
 
@@ -24,11 +25,16 @@ export type UnoEffect =
   | 'reverse'
   | 'draw-one'
   | 'draw-two'
+  | 'draw-four'
   | 'draw-five'
   | 'wild'
   | 'wild-draw-two'
   | 'wild-draw-four'
   | 'wild-draw-color'
+  | 'wild-reverse-draw-four'
+  | 'wild-draw-six'
+  | 'wild-draw-ten'
+  | 'wild-color-roulette'
   | 'flip'
   | 'uno'
   | 'uno-missed'
@@ -41,11 +47,29 @@ export type UnoEffect =
   | 'passed'
   | 'colour-chosen'
   | 'reshuffle'
-  | 'went-out';
+  | 'went-out'
+  | 'discard-all'
+  | 'seven-swap'
+  | 'zero-pass'
+  | 'stacked'
+  | 'roulette-named'
+  | 'roulette-hit'
+  | 'eliminated'
+  | 'face-down'
+  | 'claim-stood'
+  | 'challenge-truth'
+  | 'challenge-lie'
+  | 'challenge-regular'
+  | 'hands-passed'
+  | 'hands-swapped'
+  | 'wild-challenge'
+  | 'wild-challenge-answered'
+  | 'wild-challenge-caught'
+  | 'wild-challenge-truth';
 
 export interface UnoEvent {
   seq: number;
-  kind: UnoActionType;
+  kind: string;
   playerId: string;
   otherPlayerId: string | null;
   effects: UnoEffect[];
@@ -96,13 +120,14 @@ export interface UnoSeatView {
   playerId: string;
   cardCount: number;
   saidUno: boolean;
+  eliminated?: boolean;
 }
 
 export interface UnoPenaltyView {
   targetId: string;
   amount: number;
   source: UnoCardKind;
-  untilColour: UnoColour | null;
+  untilColour?: UnoColour | null;
 }
 
 export interface UnoOptionsView {
@@ -118,7 +143,7 @@ export interface UnoTableView {
   round: number;
   dealNumber: number;
   moveCount: number;
-  side: UnoSide;
+  side?: UnoSide;
   seats: UnoSeatView[];
   turnPlayerId: string | null;
   direction: UnoDirection;
@@ -158,7 +183,7 @@ export interface UnoVariantRules {
   isLegalPlay(card: UnoCard, context: UnoPlayContext): boolean;
   penaltyFor(card: UnoCard): UnoDrawPenalty | null;
   isOut(hand: readonly string[]): boolean;
-  canOpenWith(card: UnoCard): boolean;
-  scoreHand(cards: readonly UnoCard[], side: UnoSide): number;
+  canOpenWith?(card: UnoCard): boolean;
+  scoreHand?(cards: readonly UnoCard[], side: UnoSide): number;
   demoScenario(playerIds: string[]): LiveDemoScenario | null;
 }

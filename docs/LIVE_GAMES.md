@@ -267,11 +267,17 @@ change only their rules.
 | Engine factory `createUnoEngine(rules)` | `src/lib/live/uno/core/engine.ts` |
 | Classic rules, deck, demo, engine | `src/lib/live/uno/classic/` |
 | Table UI and card art | `src/components/match/live/uno/` |
+| Liar's UNO: face-down claims, challenge window, Wild Liar's Challenge | `src/lib/live/uno/liars/` and `src/components/match/live/uno/liars/` |
+
+Liar's UNO (`docs/LIARS_UNO.md`) does not use `createUnoEngine`. Its face-down claims and challenge
+window do not fit the core's single-penalty model, so it has its own action resolver and view. It
+reuses the core's cards, matching, piles, table helpers, dealing shape, view types and table UI, and
+it keeps every face-down identity out of the view.
 
 Card codes are two characters: a colour letter (`R`, `Y`, `G`, `B`; Dark Side `P` pink, `T` teal,
 `O` orange, `U` purple) then a digit or a symbol (`D` Draw Two, `R` Reverse, `S` Skip, and for
 UNO Flip `I` Draw One, `V` Draw Five, `E` Skip Everyone, `F` Flip), so `R7`, `BD`, `GS`. Wilds have no
-colour: `W`, `W4`, and for UNO Flip `W2` (Wild Draw Two) and `WC` (Wild Draw Color).
+colour: `W`, `W4`, and for UNO Flip `W2` (Wild Draw Two) and `WD` (Wild Draw Color).
 
 Two-sided games (UNO Flip) store each physical card as `<light>/<dark>` in hands and piles. The
 table's `side` (`light` or `dark`, absent means light) picks the face in play (`faces.ts`). Views
@@ -308,7 +314,10 @@ interface UnoDrawPenalty {
   into the deck at a random place. `scoreHand` gives a hand's round points for the side in play.
 - `drawsUntilColour` penalties (Wild Draw Color) draw until the chosen colour, then the target loses
   the turn. A challenge that goes innocent draws the penalty plus 2 more.
-
+- A variant whose turn flow differs (UNO No Mercy: draw until playable, swap targets, roulette,
+  elimination) builds its engine in `uno/<variant>/engine.ts` with its own action runner. It reuses
+  the core cards, matching, seat helpers, `coachTriggersOf` and the view types, and does not call
+  `applyUnoAction`.
 - Deck composition: `buildDeck` returns the codes. Classic builds 108 in `classic/deck.ts`.
 - Legality shown to the player: `isLegalPlay` decides which cards are highlighted and which
   draws are playable. Classic forbids a Wild Draw Four while the player holds the open colour.
@@ -332,8 +341,9 @@ and `engine.ts` (`createUnoEngine(rules)`). Then add its key to `LIVE_GAME_KEYS`
 
 - A Wild Draw Four is accepted even when the player holds the open colour. The challenge decides:
   the view and the highlight follow `isLegalPlay`, so a bluff needs a deliberate tap.
-- Draw Two stacks on a pending Draw Two and the penalty accumulates. Penalties never stack on a
-  Wild Draw Four.
+- Stacking is opt-in. Classic Draw Two is not stackable (`stackable: false` in `classic/rules.ts`).
+  A variant that sets `stackable: true` on a penalty lets the same kind of card pile on it, and the
+  penalty accumulates. Penalties never stack on a Wild Draw Four.
 - A challenge is made by the player facing the penalty. Guilty (the player held the open colour
   when they played the card) makes the player who played it draw the penalty, and the challenger
   plays on. Innocent makes the challenger draw the penalty plus two and lose the turn.

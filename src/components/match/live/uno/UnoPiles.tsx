@@ -6,7 +6,7 @@ import { otherSide, type UnoSide } from '@/lib/live/uno/core/faces';
 import type { UnoDirection } from '@/lib/live/uno/core/types';
 import SideTurn from './SideTurn';
 import UnoCardBack from './UnoCardBack';
-import UnoCardFace from './UnoCardFace';
+import UnoCardFace, { type UnoFace } from './UnoCardFace';
 import { frameForSide } from './unoCardFrame';
 import { COLOUR_FILL_CLASSES } from './unoColourClasses';
 import { COLOUR_NAME } from './unoCopy';
@@ -16,6 +16,8 @@ const PILE_LABEL_CLASSES =
 
 interface UnoPilesProps {
   openCard: string;
+  openFace?: UnoFace;
+  hiddenClaim?: string | null;
   activeColour: UnoColour | null;
   direction: UnoDirection;
   drawPileCount: number;
@@ -29,6 +31,8 @@ interface UnoPilesProps {
 
 export default function UnoPiles({
   openCard,
+  openFace,
+  hiddenClaim = null,
   activeColour,
   direction,
   drawPileCount,
@@ -76,7 +80,16 @@ export default function UnoPiles({
 
       <div className="flex flex-col items-center gap-1.5">
         <SideTurn key={`open-${side ?? 'classic'}`} side={side}>
-          <UnoCardFace code={openCard} size="md" frame={openFrame} side={side} />
+          {hiddenClaim === null ? (
+            <UnoCardFace size="md" frame={openFrame} side={side} {...(openFace ?? { code: openCard })} />
+          ) : (
+            <div className="relative">
+              <UnoCardBack size="md" />
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-1.5 text-[10px] font-semibold text-gray-900 shadow">
+                Claimed: {hiddenClaim}
+              </span>
+            </div>
+          )}
         </SideTurn>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-gray-900">
           <span

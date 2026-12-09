@@ -2,9 +2,10 @@
 
 import { Trophy } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
+import { handPoints } from '@/lib/live/uno/core/cards';
 import type { UnoSide } from '@/lib/live/uno/core/faces';
 import type { PlayersById } from '@/types';
-import UnoCardFace from './UnoCardFace';
+import UnoCardFace, { type UnoFace } from './UnoCardFace';
 import { frameForSide } from './unoCardFrame';
 import type { UnoTableSurface } from './unoTableVariant';
 
@@ -14,14 +15,30 @@ interface UnoRoundSummaryProps {
   table: UnoTableSurface;
   playersById: PlayersById;
   demoRound: boolean;
-  pointsOf: (hand: readonly string[]) => number;
+  faceOf?: (code: string) => UnoFace;
+  scoreOf?: (playerId: string, hand: string[]) => number;
+  pointsOf?: (hand: readonly string[]) => number;
   side?: UnoSide;
 }
 
-export default function UnoRoundSummary({ table, playersById, demoRound, pointsOf, side }: UnoRoundSummaryProps) {
+const plainFace = (code: string): UnoFace => ({ code });
+
+export default function UnoRoundSummary({
+  table,
+  playersById,
+  demoRound,
+  faceOf = plainFace,
+  scoreOf,
+  pointsOf = handPoints,
+  side,
+}: UnoRoundSummaryProps) {
   const revealed = table.revealedHands ?? {};
   const winnerName = table.winnerId ? (playersById[table.winnerId]?.name ?? 'Player') : null;
   const frame = side === undefined ? 'black' : frameForSide(side);
+  const scoreFor = (playerId: string, hand: string[]): number => {
+    if (scoreOf) return scoreOf(playerId, hand);
+    return playerId === table.winnerId ? 0 : pointsOf(hand);
+  };
   return (
     <section
       aria-label="Round result"
@@ -42,13 +59,17 @@ export default function UnoRoundSummary({ table, playersById, demoRound, pointsO
               <div className="min-w-0 flex-1">
                 <p className="flex items-center justify-between gap-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
                   <span className="truncate">{identity?.name ?? 'Player'}</span>
-                  <span className="tabular-nums">
-                    {seat.playerId === table.winnerId ? 0 : pointsOf(hand)} pts
-                  </span>
+                  <span className="tabular-nums">{scoreFor(seat.playerId, hand)} pts</span>
                 </p>
                 <div className="mt-1 flex flex-wrap gap-0.5">
                   {hand.map((code, index) => (
-                    <UnoCardFace key={`${code}-${index}`} code={code} size="xs" frame={frame} side={side} />
+                    <UnoCardFace
+                      key={`${code}-${index}`}
+                      {...faceOf(code)}
+                      size="xs"
+                      frame={frame}
+                      side={side}
+                    />
                   ))}
                 </div>
               </div>

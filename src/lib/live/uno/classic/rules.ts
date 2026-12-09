@@ -5,7 +5,7 @@ import { buildClassicDeck, CLASSIC_HAND_SIZE } from './deck';
 import { classicDemoScenario } from './demoScenario';
 import { UNO_CLASSIC_LIVE_OPTIONS } from './options';
 
-const DRAW_TWO_PENALTY: UnoDrawPenalty = { amount: 2, challengeable: false, stackable: true };
+const DRAW_TWO_PENALTY: UnoDrawPenalty = { amount: 2, challengeable: false, stackable: false };
 const WILD_DRAW_FOUR_PENALTY: UnoDrawPenalty = { amount: 4, challengeable: true, stackable: false };
 
 function holdsColour(hand: readonly string[], colour: UnoPlayContext['activeColour']): boolean {

@@ -9,7 +9,6 @@ describe('supportsOnlinePlay', () => {
   });
 
   it('does not offer online play for games without an engine yet', () => {
-    expect(supportsOnlinePlay('other', "Liar's UNO")).toBe(false);
     expect(supportsOnlinePlay('other', 'Exploding Kittens')).toBe(false);
   });
 
@@ -34,7 +33,7 @@ describe('isOnlinePlay', () => {
     expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'online' })).toBe(
       true
     );
-    expect(isOnlinePlay({ gameType: 'other', gameLabel: "Liar's UNO", playMode: 'online' })).toBe(false);
+    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Exploding Kittens', playMode: 'online' })).toBe(false);
     expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Uno', playMode: 'online' })).toBe(true);
     expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'track' })).toBe(
       false

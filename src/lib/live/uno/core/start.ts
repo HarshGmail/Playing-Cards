@@ -27,13 +27,17 @@ function openingCardOf(storedCode: string): UnoCard {
   return card;
 }
 
+function canTurnUp(rules: UnoVariantRules, card: UnoCard): boolean {
+  return rules.canOpenWith ? rules.canOpenWith(card) : true;
+}
+
 function turnUpOpeningCard(
   rules: UnoVariantRules,
   remaining: string[],
   randomBelow: LiveRoundStart['randomBelow']
 ): { open: string; rest: string[] } {
   const [top, ...others] = remaining;
-  if (rules.canOpenWith(openingCardOf(top))) return { open: top, rest: others };
+  if (canTurnUp(rules, openingCardOf(top))) return { open: top, rest: others };
   const putBackAt = randomBelow(others.length + 1);
   return turnUpOpeningCard(rules, insertAt(others, putBackAt, top), randomBelow);
 }

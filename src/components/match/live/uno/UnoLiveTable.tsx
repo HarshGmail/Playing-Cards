@@ -9,7 +9,6 @@ import { DealButton } from '@/components/match/online/RevealPanel';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { parseUnoCard, isWildKind, UNO_PALETTES, type UnoColour } from '@/lib/live/uno/core/cards';
 import { otherSide } from '@/lib/live/uno/core/faces';
-import { CLASSIC_HAND_SIZE } from '@/lib/live/uno/classic/deck';
 import type { UnoAction, UnoOptionsView, UnoPenaltyView } from '@/lib/live/uno/core/types';
 import type { LiveTableProps } from '@/lib/live/tableProps';
 import { useLiveActionMutation, useLiveGameQuery } from '@/lib/queries/liveGame';
@@ -22,8 +21,9 @@ import UnoHand from './UnoHand';
 import UnoOpponentSeat from './UnoOpponentSeat';
 import UnoPiles from './UnoPiles';
 import UnoRoundSummary from './UnoRoundSummary';
+import UnoSwapPicker from './UnoSwapPicker';
 import { COLOUR_NAME, describeUnoEvent, unoCardLabel, type UnoToastCopy, type UnoToastTone } from './unoCopy';
-import { CLASSIC_UNO_VARIANT, type UnoTableSurface, type UnoTableVariant } from './unoTableVariant';
+import { CLASSIC_UNO_TABLE_VARIANT, type UnoTableSurface, type UnoTableVariant } from './unoTableVariant';
 
 const TOAST_VISIBLE_MS = 3600;
 const DEAL_FLOURISH_MS = 900;
@@ -31,8 +31,10 @@ const DEAL_CARD_STAGGER_SECONDS = 0.07;
 const DEAL_CARD_SECONDS = 0.25;
 const UNO_CALL_HAND_SIZE = 2;
 const MIN_PLAYERS = 2;
+const SEVEN_VALUE = 7;
+const COLOUR_LATER_KIND = 'wild-color-roulette';
 
-const TOAST_TONE_CLASSES: Record<UnoToastTone, string> = {
+export const TOAST_TONE_CLASSES: Record<UnoToastTone, string> = {
   info: 'bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900',
   skip: 'bg-sky-600 text-white',
   draw: 'bg-red-600 text-white',
@@ -49,6 +51,11 @@ const NO_OPTIONS: UnoOptionsView = {
   canCatch: false,
 };
 
+interface ShownToast {
+  key: number;
+  copy: UnoToastCopy;
+}
+
 function takeLabelFor(penalty: UnoPenaltyView): string {
   if (penalty.untilColour) return `Draw until ${COLOUR_NAME[penalty.untilColour]}`;
   return `Take ${penalty.amount}`;
@@ -61,11 +68,6 @@ function penaltyCopyFor(penalty: UnoPenaltyView, targetName: string): string {
 
 function challengeSuffixFor(penalty: UnoPenaltyView): string {
   return penalty.source === 'wild-draw-four' ? ', or challenge the Wild Draw Four' : ', or challenge it';
-}
-
-interface ShownToast {
-  key: number;
-  copy: UnoToastCopy;
 }
 
 interface DealControlProps {
@@ -83,7 +85,7 @@ interface DealControlProps {
   onSkipDemo: () => void;
 }
 
-function DealControl({
+export function DealControl({
   matchActive,
   enoughPlayers,
   isHost,
@@ -126,7 +128,7 @@ export default function UnoLiveTable({
   onRoundScored,
   gameName,
   hostMode = false,
-  variant = CLASSIC_UNO_VARIANT,
+  variant = CLASSIC_UNO_TABLE_VARIANT,
 }: LiveTableProps & { variant?: UnoTableVariant }) {
   const { data: game } = useLiveGameQuery<UnoTableSurface>(matchId, matchActive);
   const tableAction = useLiveActionMutation<UnoTableSurface, LiveActionInput>(matchId);
@@ -172,7 +174,10 @@ export default function UnoLiveTable({
     (playable.includes(selected) || (selectedIsWild && table?.penalty === null));
   const playEnabled =
     canAct && selectionPlayable && (drawnCard === null || selected === drawnCard);
-  const pickingWild = playEnabled && selectedIsWild;
+  const selectedNeedsColour = selectedIsWild && selectedCard?.kind !== COLOUR_LATER_KIND;
+  const selectedIsSwap = selectedCard?.kind === 'number' && selectedCard.value === SEVEN_VALUE;
+  const pickingWild = playEnabled && selectedNeedsColour;
+  const pickingSwap = playEnabled && variant.swapsHands && selectedIsSwap;
 
   const lastEvent = table?.lastEvent ?? null;
   const eventSeq = lastEvent?.seq ?? null;
@@ -232,10 +237,10 @@ export default function UnoLiveTable({
     });
   };
 
-  const playSelected = (colour?: UnoColour) => {
+  const playSelected = (colour?: UnoColour, target?: string) => {
     if (!selected) return;
     const uno = unoArmed && hand.length === UNO_CALL_HAND_SIZE ? true : undefined;
-    sendMove({ type: 'play', card: selected, colour, uno }, () => {
+    sendMove({ type: 'play', card: selected, colour, uno, target }, () => {
       setSelected(null);
       setUnoArmed(false);
     });
@@ -255,6 +260,10 @@ export default function UnoLiveTable({
   const showCancelButton = phase === 'playing' && isHost;
   const drawLabel = table?.penalty ? takeLabelFor(table.penalty) : 'Draw';
   const opponents = table ? table.seats.filter((seat) => seat.playerId !== viewerId) : [];
+  const swapTargets = opponents
+    .filter((seat) => !seat.eliminated)
+    .map((seat) => ({ playerId: seat.playerId, name: nameOf(seat.playerId) }));
+  const viewerOut = table?.seats.some((seat) => seat.playerId === viewerId && seat.eliminated === true) ?? false;
   const penaltyTargetName = table?.penalty ? nameOf(table.penalty.targetId) : null;
 
   const dealControl = (
@@ -335,6 +344,7 @@ export default function UnoLiveTable({
                   isTurn={table.turnPlayerId === seat.playerId}
                   saidUno={seat.saidUno}
                   compact={hostMode}
+                  eliminated={seat.eliminated === true}
                   visibleFaces={seat.visibleFaces ?? null}
                   visibleSide={visibleSide}
                 />
@@ -384,13 +394,17 @@ export default function UnoLiveTable({
               </p>
             )}
 
+            {table.penalty && variant.stackHint && table.penalty.targetId === viewerId && (
+              <p className="mt-1 text-center text-xs text-red-700 dark:text-red-300">{variant.stackHint}</p>
+            )}
+
             {options.canChooseColour && (
               <div className="mt-3 flex justify-center">
                 <UnoColourPicker
-                  title="Choose the colour to start with"
+                  title={variant.colourChoiceTitle}
                   busy={locked}
                   colours={palette}
-                  onPick={(colour) => sendMove({ type: 'choose-colour', colour })}
+                  onPick={(colour) => sendMove(variant.colourChoiceAction(colour))}
                 />
               </div>
             )}
@@ -403,9 +417,14 @@ export default function UnoLiveTable({
                     {hand.length} {hand.length === 1 ? 'card' : 'cards'}
                   </span>
                 </div>
+                {viewerOut && (
+                  <p className="pt-2 text-center text-xs font-semibold text-red-700 dark:text-red-300">
+                    You are out. Watch the rest of the round.
+                  </p>
+                )}
                 {dealingNumber !== null ? (
                   <div aria-hidden className="pointer-events-none flex justify-center py-6">
-                    {Array.from({ length: CLASSIC_HAND_SIZE }, (_, index) => (
+                    {Array.from({ length: variant.handSize }, (_, index) => (
                       <motion.div
                         key={index}
                         initial={{ opacity: 0, y: -28 }}
@@ -434,7 +453,7 @@ export default function UnoLiveTable({
                 )}
                 {drawnCard && myTurn && (
                   <p className="text-center text-xs font-medium text-gray-700 dark:text-gray-300">
-                    You drew {unoCardLabel(drawnCard)}. Play it or pass.
+                    You drew {unoCardLabel(drawnCard)}. {variant.drawnHint}
                   </p>
                 )}
                 {pickingWild && (
@@ -447,6 +466,16 @@ export default function UnoLiveTable({
                     />
                   </div>
                 )}
+                {pickingSwap && (
+                  <div className="mt-3 flex justify-center">
+                    <UnoSwapPicker
+                      title="Swap hands with"
+                      options={swapTargets}
+                      busy={locked}
+                      onPick={(playerId) => playSelected(undefined, playerId)}
+                    />
+                  </div>
+                )}
                 <UnoActionBar
                   busy={locked}
                   canDraw={options.canDraw && !locked}
@@ -456,7 +485,7 @@ export default function UnoLiveTable({
                   canCatch={options.canCatch && !locked}
                   showUno={hand.length === UNO_CALL_HAND_SIZE && matchActive}
                   unoArmed={unoArmed}
-                  playEnabled={playEnabled && !selectedIsWild}
+                  playEnabled={playEnabled && !selectedNeedsColour && !pickingSwap}
                   onPlay={() => playSelected()}
                   onDraw={() => sendMove({ type: 'draw' })}
                   onPass={() => sendMove({ type: 'pass' })}
