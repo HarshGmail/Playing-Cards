@@ -104,3 +104,44 @@ was true, they win.
 
 Scoring is up to your table. Agree how you score each round, then pick **Highest score
 wins** or **Lowest score wins** when you create the match.
+
+## Live play decisions
+
+How the app plays the rules above. Code: `src/lib/live/uno/liars/`.
+
+- **Card codes.** Liar's copies carry an `L` prefix (`LR5`, `LRD`, `LW4`). Regular number cards
+  use the classic codes (`R5`). The Wild Liar's Challenge is `WL`. The view never sends the
+  real code of a face-down card; it sends only the claim.
+- **Claims.** A claim must be a card that would be a legal play on the open card, by colour,
+  number or symbol, or a Wild Draw Four. A Wild Draw Four claim takes the colour chosen with it.
+  A claimed colour becomes the colour in play, even if it differs from the real card.
+- **Regular cards face down.** The engine accepts a Regular card played face down, because the
+  rule punishes it on a challenge rather than forbidding it. The app never offers it.
+- **Effects follow the claim.** A face-down claim applies its effect at once: the next player
+  takes the penalty, is skipped, or play reverses. A caught bluff undoes it and the turn moves on
+  from the bluffer. A claimed 0 or 7 changes hands when the claim closes (the next player acts, or
+  a challenge proves it true). A caught bluff leaves the hands alone.
+- **Challengers.** Any other seated player may challenge; the first challenge decides. A true
+  claim draws the challenger 1. A lie or a caught Regular card draws nothing for the challenger.
+- **Window.** The window closes when the turn holder acts: a play, a draw, or any other action
+  that applies the claim.
+- **Going out on a bluff.** The win waits for the window. The next player takes **Accept the
+  win**, or someone challenges. A lie cancels the win and play goes on. A true card ends the
+  round and any penalty it carried is drawn first. A 0 or 7 going out does nothing, because there
+  is no hand left to pass or swap.
+- **Wild Liar's Challenge.** Played face up and always playable, like a Wild. Every other player
+  must put down a card of the chosen colour if they hold one; otherwise any card, which is a lie.
+  The reveals follow the rules: the first truthful card stops them. A Regular card of the chosen
+  colour counts as truthful here; the Regular face-down penalty applies to ordinary turns only.
+- **Shared wins.** Everyone with an empty hand once the challenge is settled wins. The chooser
+  counts if the Wild Liar's Challenge was their last card.
+- **UNO.** Checked on plays, as in classic. Answering a challenge does not check UNO, so a player
+  who drops to one card that way is not caught.
+- **Opening card.** The first number card is turned up (Liar's number cards count as normal).
+  Action cards are put back into the deck at random. Nothing takes effect on the first turn.
+- **Drawing.** A drawn Liar's Card is always playable, so it can be played face down. A drawn Wild
+  Liar's Challenge is playable too.
+- **Scoring.** The winners score 0. Others score the face value of their number cards, 20 for
+  each Liar's action card and 50 for each wild.
+- **Demo.** Two scripted players, with a fixed deck. Every coach step is shown in the order the
+  round plays out.

@@ -76,11 +76,11 @@ function opposite(direction: UnoDirection): UnoDirection {
   return direction === 1 ? -1 : 1;
 }
 
-function assertSeated(table: UnoTable, playerId: string) {
+export function assertSeated(table: UnoTable, playerId: string) {
   if (!table.seats.includes(playerId)) throw illegal('NOT_SEATED', 'Only seated players can act.');
 }
 
-function assertTurn(table: UnoTable, playerId: string) {
+export function assertTurn(table: UnoTable, playerId: string) {
   if (table.colourChoice !== null) {
     throw illegal('COLOUR_CHOICE_PENDING', 'The first player must choose a colour.');
   }

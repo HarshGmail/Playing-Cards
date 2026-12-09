@@ -46,7 +46,14 @@ const CORNER_TEXT_CLASSES: Record<UnoCardSize, string> = {
 
 const SYMBOL_ICON_CLASS = 'h-[55%] w-[55%]';
 
-interface UnoCardFaceProps {
+export interface UnoFace {
+  code: string;
+  liar?: boolean;
+  centre?: string;
+  label?: string;
+}
+
+interface UnoCardFaceProps extends Omit<UnoFace, 'code'> {
   code: string;
   size?: UnoCardSize;
   selected?: boolean;
@@ -71,6 +78,7 @@ const ICON_SYMBOLS: Partial<Record<UnoCardKind, typeof Ban>> = {
   'skip-everyone': Users,
   'wild-color-roulette': Dices,
 };
+const LIAR_MARK_CLASS = 'absolute h-[18%] w-[18%] rounded-full bg-white shadow-sm';
 
 function symbolFor(card: UnoCard) {
   if (card.kind === 'number') return String(card.value);
@@ -103,6 +111,9 @@ export default function UnoCardFace({
   playable = false,
   dimmed = false,
   className = '',
+  liar = false,
+  centre,
+  label,
 }: UnoCardFaceProps) {
   const card = parseUnoCard(code);
   if (!card) return null;
@@ -116,7 +127,7 @@ export default function UnoCardFace({
   return (
     <div
       role="img"
-      aria-label={unoCardLabel(code)}
+      aria-label={label ?? unoCardLabel(code)}
       className={`${UNO_CARD_SIZE_CLASSES[size]} relative select-none overflow-hidden bg-black shadow-md ring-1 ring-black/20 transition-opacity ${ring} ${dimmed ? 'opacity-50' : ''} ${className}`}
     >
       {card.colour ? (
@@ -128,8 +139,14 @@ export default function UnoCardFace({
       <span
         className={`absolute inset-0 flex items-center justify-center font-black ${CENTRE_TEXT_CLASSES[size]} ${ink}`}
       >
-        {symbolFor(card)}
+        {centre ?? symbolFor(card)}
       </span>
+      {liar && (
+        <>
+          <span className={`${LIAR_MARK_CLASS} left-[8%] top-[24%]`} aria-hidden />
+          <span className={`${LIAR_MARK_CLASS} bottom-[24%] right-[8%]`} aria-hidden />
+        </>
+      )}
       {card.kind !== 'wild' && (
         <>
           <span

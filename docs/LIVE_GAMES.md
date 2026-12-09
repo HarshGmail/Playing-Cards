@@ -267,6 +267,12 @@ change only their rules.
 | Engine factory `createUnoEngine(rules)` | `src/lib/live/uno/core/engine.ts` |
 | Classic rules, deck, demo, engine | `src/lib/live/uno/classic/` |
 | Table UI and card art | `src/components/match/live/uno/` |
+| Liar's UNO: face-down claims, challenge window, Wild Liar's Challenge | `src/lib/live/uno/liars/` and `src/components/match/live/uno/liars/` |
+
+Liar's UNO (`docs/LIARS_UNO.md`) does not use `createUnoEngine`. Its face-down claims and challenge
+window do not fit the core's single-penalty model, so it has its own action resolver and view. It
+reuses the core's cards, matching, piles, table helpers, dealing shape, view types and table UI, and
+it keeps every face-down identity out of the view.
 
 Card codes are two characters: a colour letter (`R`, `Y`, `G`, `B`) then a digit or a symbol
 (`D` Draw Two, `R` Reverse, `S` Skip), so `R7`, `BD`, `GS`. Wilds have no colour: `W` and `W4`.
@@ -319,8 +325,9 @@ and `engine.ts` (`createUnoEngine(rules)`). Then add its key to `LIVE_GAME_KEYS`
 
 - A Wild Draw Four is accepted even when the player holds the open colour. The challenge decides:
   the view and the highlight follow `isLegalPlay`, so a bluff needs a deliberate tap.
-- Draw Two stacks on a pending Draw Two and the penalty accumulates. Penalties never stack on a
-  Wild Draw Four.
+- Stacking is opt-in. Classic Draw Two is not stackable (`stackable: false` in `classic/rules.ts`).
+  A variant that sets `stackable: true` on a penalty lets the same kind of card pile on it, and the
+  penalty accumulates. Penalties never stack on a Wild Draw Four.
 - A challenge is made by the player facing the penalty. Guilty (the player held the open colour
   when they played the card) makes the player who played it draw the penalty, and the challenger
   plays on. Innocent makes the challenger draw the penalty plus two and lose the turn.

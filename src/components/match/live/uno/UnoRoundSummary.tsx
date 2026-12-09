@@ -5,7 +5,7 @@ import Avatar from '@/components/common/Avatar';
 import { handPoints } from '@/lib/live/uno/core/cards';
 import type { UnoTableView } from '@/lib/live/uno/core/types';
 import type { PlayersById } from '@/types';
-import UnoCardFace from './UnoCardFace';
+import UnoCardFace, { type UnoFace } from './UnoCardFace';
 
 const AVATAR_SIZE = 32;
 
@@ -13,9 +13,22 @@ interface UnoRoundSummaryProps {
   table: UnoTableView;
   playersById: PlayersById;
   demoRound: boolean;
+  faceOf?: (code: string) => UnoFace;
+  scoreOf?: (playerId: string, hand: string[]) => number;
 }
 
-export default function UnoRoundSummary({ table, playersById, demoRound }: UnoRoundSummaryProps) {
+const plainFace = (code: string): UnoFace => ({ code });
+
+const classicScoreOf = (playerId: string, hand: string[], winnerId: string | null) =>
+  playerId === winnerId ? 0 : handPoints(hand);
+
+export default function UnoRoundSummary({
+  table,
+  playersById,
+  demoRound,
+  faceOf = plainFace,
+  scoreOf,
+}: UnoRoundSummaryProps) {
   const revealed = table.revealedHands ?? {};
   const winnerName = table.winnerId ? (playersById[table.winnerId]?.name ?? 'Player') : null;
   return (
@@ -39,12 +52,12 @@ export default function UnoRoundSummary({ table, playersById, demoRound }: UnoRo
                 <p className="flex items-center justify-between gap-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
                   <span className="truncate">{identity?.name ?? 'Player'}</span>
                   <span className="tabular-nums">
-                    {seat.playerId === table.winnerId ? 0 : handPoints(hand)} pts
+                    {scoreOf ? scoreOf(seat.playerId, hand) : classicScoreOf(seat.playerId, hand, table.winnerId)} pts
                   </span>
                 </p>
                 <div className="mt-1 flex flex-wrap gap-0.5">
                   {hand.map((code, index) => (
-                    <UnoCardFace key={`${code}-${index}`} code={code} size="xs" />
+                    <UnoCardFace key={`${code}-${index}`} {...faceOf(code)} size="xs" />
                   ))}
                 </div>
               </div>

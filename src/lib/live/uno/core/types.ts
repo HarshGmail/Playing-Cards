@@ -48,11 +48,22 @@ export type UnoEffect =
   | 'stacked'
   | 'roulette-named'
   | 'roulette-hit'
-  | 'eliminated';
+  | 'eliminated'
+  | 'face-down'
+  | 'claim-stood'
+  | 'challenge-truth'
+  | 'challenge-lie'
+  | 'challenge-regular'
+  | 'hands-passed'
+  | 'hands-swapped'
+  | 'wild-challenge'
+  | 'wild-challenge-answered'
+  | 'wild-challenge-caught'
+  | 'wild-challenge-truth';
 
 export interface UnoEvent {
   seq: number;
-  kind: UnoActionType;
+  kind: string;
   playerId: string;
   otherPlayerId: string | null;
   effects: UnoEffect[];

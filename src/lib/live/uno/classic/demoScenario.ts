@@ -76,7 +76,7 @@ function coachStepsFor(firstPlayerId: string, secondPlayerId: string): LiveCoach
       id: 'draw-two',
       trigger: 'event:draw-two',
       title: 'Draw Two',
-      body: 'The next player draws 2 and loses their turn. They may stack another Draw Two on it instead.',
+      body: 'The next player draws 2 and loses their turn. A Draw Two cannot be stacked: they must draw the 2.',
     },
     {
       id: 'drew-playable',
