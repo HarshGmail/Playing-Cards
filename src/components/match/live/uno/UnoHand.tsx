@@ -1,6 +1,6 @@
 'use client';
 
-import UnoCardFace from './UnoCardFace';
+import UnoCardFace, { type UnoFace } from './UnoCardFace';
 import { unoCardLabel } from './unoCopy';
 
 const SELECTED_LIFT_CLASS = '-translate-y-4';
@@ -19,9 +19,19 @@ interface UnoHandProps {
   selected: string | null;
   interactive: boolean;
   onSelect: (code: string) => void;
+  faceOf?: (code: string) => UnoFace;
 }
 
-export default function UnoHand({ hand, playable, selected, interactive, onSelect }: UnoHandProps) {
+const plainFace = (code: string): UnoFace => ({ code });
+
+export default function UnoHand({
+  hand,
+  playable,
+  selected,
+  interactive,
+  onSelect,
+  faceOf = plainFace,
+}: UnoHandProps) {
   const overlap = overlapFor(hand.length);
   return (
     <div className="flex min-h-[6.5rem] items-end justify-center px-2 pt-4 sm:min-h-[7.5rem]">
@@ -29,6 +39,7 @@ export default function UnoHand({ hand, playable, selected, interactive, onSelec
         {hand.map((code, index) => {
           const isSelected = selected === code;
           const isPlayable = interactive && playable.includes(code);
+          const face = faceOf(code);
           return (
             <button
               key={`${code}-${index}`}
@@ -36,13 +47,13 @@ export default function UnoHand({ hand, playable, selected, interactive, onSelec
               onClick={() => onSelect(code)}
               disabled={!interactive}
               aria-pressed={isSelected}
-              aria-label={`${unoCardLabel(code)}${isPlayable ? ', playable' : ''}${isSelected ? ', selected' : ''}`}
+              aria-label={`${face.label ?? unoCardLabel(code)}${isPlayable ? ', playable' : ''}${isSelected ? ', selected' : ''}`}
               className={`${index === 0 ? '' : overlap} rounded-lg transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 disabled:cursor-default ${
                 isSelected ? SELECTED_LIFT_CLASS : interactive ? HOVER_LIFT_CLASS : ''
               }`}
             >
               <UnoCardFace
-                code={code}
+                {...face}
                 size="hand"
                 selected={isSelected}
                 playable={isPlayable}

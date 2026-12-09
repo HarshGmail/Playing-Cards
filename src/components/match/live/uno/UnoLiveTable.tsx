@@ -33,7 +33,7 @@ const MIN_PLAYERS = 2;
 const SEVEN_VALUE = 7;
 const COLOUR_LATER_KIND = 'wild-color-roulette';
 
-const TOAST_TONE_CLASSES: Record<UnoToastTone, string> = {
+export const TOAST_TONE_CLASSES: Record<UnoToastTone, string> = {
   info: 'bg-gray-900/90 text-white dark:bg-white/95 dark:text-gray-900',
   skip: 'bg-sky-600 text-white',
   draw: 'bg-red-600 text-white',
@@ -70,7 +70,7 @@ interface DealControlProps {
   onSkipDemo: () => void;
 }
 
-function DealControl({
+export function DealControl({
   matchActive,
   enoughPlayers,
   isHost,

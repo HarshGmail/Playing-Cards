@@ -4,7 +4,7 @@ import { RotateCcw, RotateCw } from 'lucide-react';
 import type { UnoColour } from '@/lib/live/uno/core/cards';
 import type { UnoDirection } from '@/lib/live/uno/core/types';
 import UnoCardBack from './UnoCardBack';
-import UnoCardFace from './UnoCardFace';
+import UnoCardFace, { type UnoFace } from './UnoCardFace';
 import { COLOUR_NAME } from './unoCopy';
 
 const COLOUR_DOT_CLASSES: Record<UnoColour, string> = {
@@ -19,6 +19,8 @@ const PILE_LABEL_CLASSES =
 
 interface UnoPilesProps {
   openCard: string;
+  openFace?: UnoFace;
+  hiddenClaim?: string | null;
   activeColour: UnoColour | null;
   direction: UnoDirection;
   drawPileCount: number;
@@ -30,6 +32,8 @@ interface UnoPilesProps {
 
 export default function UnoPiles({
   openCard,
+  openFace,
+  hiddenClaim = null,
   activeColour,
   direction,
   drawPileCount,
@@ -61,7 +65,16 @@ export default function UnoPiles({
       </div>
 
       <div className="flex flex-col items-center gap-1.5">
-        <UnoCardFace code={openCard} size="md" />
+        {hiddenClaim === null ? (
+          <UnoCardFace size="md" {...(openFace ?? { code: openCard })} />
+        ) : (
+          <div className="relative">
+            <UnoCardBack size="md" />
+            <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-1.5 text-[10px] font-semibold text-gray-900 shadow">
+              Claimed: {hiddenClaim}
+            </span>
+          </div>
+        )}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-gray-900">
           <span
             className={`h-2.5 w-2.5 rounded-full ${activeColour ? COLOUR_DOT_CLASSES[activeColour] : 'bg-gray-400'}`}
