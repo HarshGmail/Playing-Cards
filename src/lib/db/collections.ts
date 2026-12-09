@@ -1,5 +1,5 @@
 import { Collection } from 'mongodb';
-import type { ShowdownTable } from '@/lib/domain/onlineShowdown';
+import type { LiveDemoState } from '@/lib/live/demo';
 import type { PlayMode } from '@/lib/games/playMode';
 import { getDb } from './client';
 
@@ -85,15 +85,19 @@ export interface Score {
   editHistory: Array<{ from: number; to: number; at: Date; by: string }>;
 }
 
-export interface OnlineShowdownGame {
+export interface LiveGameDoc {
   _id: string;
   matchId: string;
+  gameKey?: string;
   version: number;
   dealCount: number;
-  table: ShowdownTable | null;
+  table: unknown;
   roundRecorded: boolean;
+  demo?: LiveDemoState;
   updatedAt: Date;
 }
+
+export type OnlineShowdownGame = LiveGameDoc;
 
 export interface OnlineShowdownRoundPlayer {
   userId: string;
@@ -372,9 +376,14 @@ export async function getNotifications(): Promise<Collection<Notification>> {
   return db.collection<Notification>('notifications');
 }
 
-export async function getOnlineShowdownGames(): Promise<Collection<OnlineShowdownGame>> {
+export async function getOnlineShowdownGames(): Promise<Collection<LiveGameDoc>> {
   const db = await getDb();
-  return db.collection<OnlineShowdownGame>('onlineShowdownGames');
+  return db.collection<LiveGameDoc>('onlineShowdownGames');
+}
+
+export async function getLiveGames(): Promise<Collection<LiveGameDoc>> {
+  const db = await getDb();
+  return db.collection<LiveGameDoc>('liveGames');
 }
 
 export async function getOnlineShowdownRounds(): Promise<Collection<OnlineShowdownRound>> {

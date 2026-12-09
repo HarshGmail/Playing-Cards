@@ -7,7 +7,13 @@ import GamePicker, { type GameSelection } from '@/components/match/GamePicker';
 import TargetRoundsField from '@/components/match/TargetRoundsField';
 import PlayModeField from '@/components/match/online/PlayModeField';
 import DeckCountField from '@/components/match/online/DeckCountField';
-import { DEFAULT_DECK_COUNT, DEFAULT_PLAY_MODE, supportsOnlinePlay, type PlayMode } from '@/lib/games/playMode';
+import {
+  DEFAULT_DECK_COUNT,
+  DEFAULT_PLAY_MODE,
+  liveOptionsForGame,
+  supportsOnlinePlay,
+  type PlayMode,
+} from '@/lib/games/playMode';
 
 interface Step1Props {
   onNext: (data: {
@@ -38,6 +44,7 @@ export default function CreateMatchStep1({ onNext }: Step1Props) {
   const rulesPath = rulesPathFor(gameType, gameLabel);
   const canPlayOnline = supportsOnlinePlay(gameType, gameLabel);
   const playsOnline = canPlayOnline && playMode === 'online';
+  const showsDeckCount = playsOnline && liveOptionsForGame(gameType, gameLabel).includes('deckCount');
 
   // Picking a game prefills the ranking direction it is normally played with —
   // Least Count is always lowest-wins — but leaves the field editable.
@@ -120,7 +127,7 @@ export default function CreateMatchStep1({ onNext }: Step1Props) {
         />
       )}
 
-      {playsOnline && (
+      {showsDeckCount && (
         <DeckCountField
           id="create-match-decks"
           value={deckCount}
