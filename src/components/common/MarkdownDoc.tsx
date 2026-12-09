@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { renderFencedBlock, renderInlineCode } from './DocCards';
 
 interface MarkdownDocProps {
   /** Raw markdown source, typically a `.md` import from docs/. */
@@ -25,6 +26,8 @@ export default function MarkdownDoc({ source }: MarkdownDocProps) {
               <table>{children}</table>
             </div>
           ),
+          pre: ({ children }) => renderFencedBlock(children) ?? <pre>{children}</pre>,
+          code: ({ className, children }) => renderInlineCode(className, children),
         }}
       >
         {source}

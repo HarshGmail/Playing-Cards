@@ -17,6 +17,11 @@ Cards are written as rank followed by suit symbol: `♠` spades, `♥` hearts, `
 - **Decks:** the rest of the cards form the closed deck, face down. Discarded cards go on
   the open pile, face up; the top card of the open pile is the **open card**.
 
+```cards
+8♦ 8♥ 8♣ 8♠
+Open joker 8♦: every 8 is a joker for the round
+```
+
 ## Card values
 
 | Card | Points |
@@ -28,6 +33,11 @@ Cards are written as rank followed by suit symbol: `♠` spades, `♥` hearts, `
 
 Example with `8♦` as the open joker: three 8s left in hand total **0**. Two 8s and two 4s
 total **8**.
+
+```cards
+A♠ 7♥ 10♦ Q♣ Joker
+Worth 1, 7, 10, 10 and 0 (a joker is always 0)
+```
 
 ## A turn
 
@@ -50,10 +60,20 @@ before your put-down, unless it is the 7♥) or the top of the closed deck. If H
 down and Vinay, playing next, also has a Queen, Vinay puts it on top. He can end his turn
 there, or take Harsh's Queen back, or draw from the closed deck.
 
+```cards
+Q♦ Q♣
+Put down the Q♦ onto an open Q♣: you may end your turn without picking
+```
+
 If you don't have a card matching the open card, you put down any card (or set) and pick
 as usual.
 
 ## Putting down several cards at once
+
+```cards
+J♠ J♥ J♦
+Three of a kind: three Js go down together
+```
 
 - **Three of a kind:** three Js, three Qs or three Ks can go down together. Only J, Q and K
   — three 10s cannot. If they match the open card's rank (three Qs on an open Q), you may end
@@ -68,7 +88,27 @@ as usual.
   puts down `A 2 3`, the next player may take the `3` (putting a card of their own down
   first), but not the `2` or the `A`.
 
+```cards
+7♦ 8♦ 9♦
+A sequence of the same suit
+```
+
+```cards
+9♦ 9♦
+An identical pair: two 9♦ from two decks, shed together
+```
+
 ## Special cards
+
+```cards
+J♦
+J: putting it down skips the next player
+```
+
+```cards
+7♥
+7♥: the next player takes two cards and is skipped
+```
 
 - **J — skip.** Putting down a J skips the next player's turn. Three Js at once, or an
   identical pair like two `J♦`, still skip only one player for that turn — you just shed
@@ -94,6 +134,11 @@ as usual.
 **Correct show:** your total is **strictly lower** than every other player's. You score
 **0** for the round; everyone else scores their own card total.
 
+```cards
+A♠ 2♥ 3♣
+Correct show with 6: every other hand must total more than 6
+```
+
 **Wrong show:** anyone has the **same or a lower** total than you. The round stops there:
 
 - You score your card total **plus 50**.
@@ -102,6 +147,11 @@ as usual.
   wrong show and you take +50.
 
 Example: Harsh shows with 8 and Vinay also has 8. Harsh scores 58, Vinay scores 8.
+
+```cards
+4♠ 2♥ 2♣
+Harsh's wrong show: 8, and Vinay also has 8
+```
 
 ## Scoring in the app
 

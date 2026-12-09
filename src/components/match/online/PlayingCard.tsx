@@ -12,13 +12,16 @@ import {
   type ShowdownRank,
 } from '@/lib/cards/showdownCards';
 
-export type CardSize = 'xs' | 'sm' | 'md' | 'hand';
+export type CardSize = 'xs' | 'sm' | 'md' | 'hand' | 'inline';
+
+const COMPACT_SIZES: readonly CardSize[] = ['xs', 'inline'];
 
 const SIZE_CLASSES: Record<CardSize, string> = {
   xs: 'h-8 w-[1.35rem] rounded-[3px]',
   sm: 'h-14 w-10 rounded-md',
   md: 'h-[4.5rem] w-[3.25rem] rounded-lg',
   hand: 'h-[4.75rem] w-[3.4rem] rounded-lg sm:h-24 sm:w-[4.25rem]',
+  inline: 'mx-[0.15em] inline-block h-[1.6em] w-[1.1em] rounded-[3px] align-baseline',
 };
 
 const CORNER_TEXT: Record<CardSize, string> = {
@@ -26,6 +29,7 @@ const CORNER_TEXT: Record<CardSize, string> = {
   sm: 'text-[11px]',
   md: 'text-xs',
   hand: 'text-xs sm:text-sm',
+  inline: 'text-[0.5em]',
 };
 
 const CENTER_TEXT: Record<CardSize, string> = {
@@ -33,6 +37,7 @@ const CENTER_TEXT: Record<CardSize, string> = {
   sm: 'text-lg',
   md: 'text-2xl',
   hand: 'text-2xl sm:text-3xl',
+  inline: 'text-[0.9em]',
 };
 
 const CARD_BACK_PATTERN = {
@@ -70,13 +75,20 @@ interface PlayingCardProps {
   selected?: boolean;
   highlighted?: boolean;
   className?: string;
+  as?: 'div' | 'span';
+}
+
+function isCompact(size: CardSize): boolean {
+  return COMPACT_SIZES.includes(size);
 }
 
 function PrintedJokerFace({ size }: { size: CardSize }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center text-fuchsia-600 dark:text-fuchsia-500">
       <span className={`${CENTER_TEXT[size]} leading-none`}>★</span>
-      {size !== 'xs' && <span className="mt-0.5 text-[8px] font-black tracking-widest">JOKER</span>}
+      {!isCompact(size) && (
+        <span className="mt-0.5 text-[8px] font-black tracking-widest">JOKER</span>
+      )}
     </div>
   );
 }
@@ -88,10 +100,11 @@ export default function PlayingCard({
   selected = false,
   highlighted = false,
   className = '',
+  as: Root = 'div',
 }: PlayingCardProps) {
   const card = parseShowdownCard(code);
   const colour = isRedCard(code) ? 'text-red-600' : 'text-gray-900';
-  const showJokerBadge = card.suit !== null && isJoker(code, jokerRank) && size !== 'xs';
+  const showJokerBadge = card.suit !== null && isJoker(code, jokerRank) && !isCompact(size);
   const ring = selected
     ? 'ring-4 ring-amber-400 dark:ring-amber-300'
     : highlighted
@@ -99,7 +112,7 @@ export default function PlayingCard({
       : '';
 
   return (
-    <div
+    <Root
       role="img"
       aria-label={showdownCardLabel(code)}
       className={`${SIZE_CLASSES[size]} relative select-none border border-gray-300 bg-white shadow-md ${ring} ${className}`}
@@ -127,6 +140,6 @@ export default function PlayingCard({
           ★0
         </span>
       )}
-    </div>
+    </Root>
   );
 }
