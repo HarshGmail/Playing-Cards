@@ -349,6 +349,8 @@ function runAction(
       return catchAction(table, playerId, randomBelow);
     case 'choose-colour':
       return chooseColourAction(table, playerId, action.colour);
+    case 'name-colour':
+      throw illegal('UNSUPPORTED_ACTION', 'This action belongs to another UNO variant.');
   }
 }
 

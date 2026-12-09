@@ -5,12 +5,13 @@ import type { UnoCard, UnoColour, UnoCardKind } from './cards';
 export type UnoDirection = 1 | -1;
 
 export type UnoAction =
-  | { type: 'play'; card: string; colour?: UnoColour; uno?: boolean }
+  | { type: 'play'; card: string; colour?: UnoColour; uno?: boolean; target?: string }
   | { type: 'draw' }
   | { type: 'pass' }
   | { type: 'challenge' }
   | { type: 'catch' }
-  | { type: 'choose-colour'; colour: UnoColour };
+  | { type: 'choose-colour'; colour: UnoColour }
+  | { type: 'name-colour'; colour: UnoColour };
 
 export type UnoActionType = UnoAction['type'];
 
@@ -34,7 +35,20 @@ export type UnoEffect =
   | 'passed'
   | 'colour-chosen'
   | 'reshuffle'
-  | 'went-out';
+  | 'went-out'
+  | 'draw-four'
+  | 'wild-reverse-draw-four'
+  | 'wild-draw-six'
+  | 'wild-draw-ten'
+  | 'wild-color-roulette'
+  | 'discard-all'
+  | 'skip-everyone'
+  | 'seven-swap'
+  | 'zero-pass'
+  | 'stacked'
+  | 'roulette-named'
+  | 'roulette-hit'
+  | 'eliminated';
 
 export interface UnoEvent {
   seq: number;
@@ -87,6 +101,7 @@ export interface UnoSeatView {
   playerId: string;
   cardCount: number;
   saidUno: boolean;
+  eliminated?: boolean;
 }
 
 export interface UnoPenaltyView {

@@ -22,6 +22,13 @@ const KIND_NAME: Record<UnoCard['kind'], string> = {
   skip: 'Skip',
   wild: 'Wild',
   'wild-draw-four': 'Wild Draw Four',
+  'draw-four': 'Draw Four',
+  'discard-all': 'Discard All',
+  'skip-everyone': 'Skip Everyone',
+  'wild-reverse-draw-four': 'Wild Reverse Draw Four',
+  'wild-draw-six': 'Wild Draw Six',
+  'wild-draw-ten': 'Wild Draw Ten',
+  'wild-color-roulette': 'Wild Color Roulette',
 };
 
 export function unoCardLabel(code: string): string {
@@ -39,7 +46,21 @@ export function describeUnoEvent(
   const actor = nameOf(event.playerId);
   const other = event.otherPlayerId ? nameOf(event.otherPlayerId) : 'The next player';
   const effects = new Set(event.effects);
+  if (effects.has('eliminated')) {
+    return { message: 'Mercy rule: a player holds 25 cards and is out', tone: 'draw' };
+  }
   if (effects.has('went-out')) return { message: `${actor} is out!`, tone: 'info' };
+  if (effects.has('seven-swap')) return { message: `${actor} swapped hands with ${other}`, tone: 'info' };
+  if (effects.has('zero-pass')) return { message: 'Every hand passed on', tone: 'info' };
+  if (effects.has('skip-everyone')) return { message: `${actor} takes another turn`, tone: 'skip' };
+  if (effects.has('discard-all')) return { message: `${actor} tucked away a colour`, tone: 'info' };
+  if (effects.has('wild-color-roulette')) {
+    return { message: `${other} names a colour for the roulette`, tone: 'draw' };
+  }
+  if (effects.has('roulette-hit')) return { message: `${actor} keeps every card turned over`, tone: 'draw' };
+  if (effects.has('stacked')) {
+    return { message: `${actor} stacks a Draw card: ${other} faces the penalty`, tone: 'draw' };
+  }
   if (effects.has('caught')) {
     return { message: `${actor} caught ${other}: 2 cards`, tone: 'caught' };
   }

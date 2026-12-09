@@ -1,7 +1,7 @@
 'use client';
 
-import { ArrowLeftRight, Ban } from 'lucide-react';
-import { parseUnoCard, type UnoCard, type UnoColour } from '@/lib/live/uno/core/cards';
+import { ArrowLeftRight, Ban, Dices, Layers, Users } from 'lucide-react';
+import { parseUnoCard, type UnoCard, type UnoCardKind, type UnoColour } from '@/lib/live/uno/core/cards';
 import { unoCardLabel } from './unoCopy';
 import { UNO_CARD_SIZE_CLASSES, type UnoCardSize } from './unoCardSize';
 
@@ -55,13 +55,29 @@ interface UnoCardFaceProps {
   className?: string;
 }
 
+const DRAW_SYMBOLS: Partial<Record<UnoCardKind, string>> = {
+  'draw-two': '+2',
+  'draw-four': '+4',
+  'wild-draw-four': '+4',
+  'wild-reverse-draw-four': '+4',
+  'wild-draw-six': '+6',
+  'wild-draw-ten': '+10',
+};
+
+const ICON_SYMBOLS: Partial<Record<UnoCardKind, typeof Ban>> = {
+  reverse: ArrowLeftRight,
+  skip: Ban,
+  'discard-all': Layers,
+  'skip-everyone': Users,
+  'wild-color-roulette': Dices,
+};
+
 function symbolFor(card: UnoCard) {
   if (card.kind === 'number') return String(card.value);
-  if (card.kind === 'draw-two') return '+2';
-  if (card.kind === 'wild-draw-four') return '+4';
-  if (card.kind === 'reverse') return <ArrowLeftRight className={SYMBOL_ICON_CLASS} aria-hidden />;
-  if (card.kind === 'skip') return <Ban className={SYMBOL_ICON_CLASS} aria-hidden />;
-  return null;
+  const drawSymbol = DRAW_SYMBOLS[card.kind];
+  if (drawSymbol) return drawSymbol;
+  const Icon = ICON_SYMBOLS[card.kind];
+  return Icon ? <Icon className={SYMBOL_ICON_CLASS} aria-hidden /> : null;
 }
 
 function cornerSymbolFor(card: UnoCard) {

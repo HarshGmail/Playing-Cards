@@ -292,6 +292,10 @@ interface UnoDrawPenalty {
 }
 ```
 
+- A variant whose turn flow differs (UNO No Mercy: draw until playable, swap targets, roulette,
+  elimination) builds its engine in `uno/<variant>/engine.ts` with its own action runner. It reuses
+  the core cards, matching, seat helpers, `coachTriggersOf` and the view types, and does not call
+  `applyUnoAction`.
 - Deck composition: `buildDeck` returns the codes. Classic builds 108 in `classic/deck.ts`.
 - Legality shown to the player: `isLegalPlay` decides which cards are highlighted and which
   draws are playable. Classic forbids a Wild Draw Four while the player holds the open colour.
