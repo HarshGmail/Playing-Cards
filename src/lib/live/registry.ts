@@ -8,6 +8,7 @@ import { isLiveGameKey, type LiveGameKey } from './gameKeys';
 import { leastCountEngine } from './leastCount/engine';
 import { leastShowdownEngine } from './leastShowdown/engine';
 import { unoClassicEngine } from './uno/classic/engine';
+import { unoNoMercyEngine } from './uno/noMercy/engine';
 import type { LiveGameStore, LiveRoundEnded } from './service';
 
 const leastShowdownStore: LiveGameStore = {
@@ -35,10 +36,16 @@ const unoStore: LiveGameStore = {
   collection: getLiveGames,
 };
 
+const unoNoMercyStore: LiveGameStore = {
+  engine: unoNoMercyEngine,
+  collection: getLiveGames,
+};
+
 const SERVER_LIVE_GAMES: Record<LiveGameKey, LiveGameStore> = {
   'least-showdown': leastShowdownStore,
   'least-count': leastCountStore,
   uno: unoStore,
+  'uno-no-mercy': unoNoMercyStore,
 };
 
 export function liveStoreFor(key: string | null | undefined): LiveGameStore | null {

@@ -2,11 +2,36 @@ export const UNO_COLOURS = ['red', 'yellow', 'green', 'blue'] as const;
 
 export type UnoColour = (typeof UNO_COLOURS)[number];
 
-export type UnoCardKind = 'number' | 'draw-two' | 'reverse' | 'skip' | 'wild' | 'wild-draw-four';
+export type UnoCardKind =
+  | 'number'
+  | 'draw-two'
+  | 'reverse'
+  | 'skip'
+  | 'wild'
+  | 'wild-draw-four'
+  | 'draw-four'
+  | 'discard-all'
+  | 'skip-everyone'
+  | 'wild-reverse-draw-four'
+  | 'wild-draw-six'
+  | 'wild-draw-ten'
+  | 'wild-color-roulette';
 
-export type UnoActionKind = 'draw-two' | 'reverse' | 'skip';
+export type UnoActionKind =
+  | 'draw-two'
+  | 'reverse'
+  | 'skip'
+  | 'draw-four'
+  | 'discard-all'
+  | 'skip-everyone';
 
-export type UnoWildKind = 'wild' | 'wild-draw-four';
+export type UnoWildKind =
+  | 'wild'
+  | 'wild-draw-four'
+  | 'wild-reverse-draw-four'
+  | 'wild-draw-six'
+  | 'wild-draw-ten'
+  | 'wild-color-roulette';
 
 export interface UnoCard {
   kind: UnoCardKind;
@@ -19,13 +44,27 @@ export const WILD_CARD_POINTS = 50;
 
 const COLOUR_LETTER: Record<UnoColour, string> = { red: 'R', yellow: 'Y', green: 'G', blue: 'B' };
 
-const ACTION_LETTER: Record<UnoActionKind, string> = { 'draw-two': 'D', reverse: 'R', skip: 'S' };
+const ACTION_LETTER: Record<UnoActionKind, string> = {
+  'draw-two': 'D',
+  reverse: 'R',
+  skip: 'S',
+  'draw-four': 'F',
+  'discard-all': 'A',
+  'skip-everyone': 'E',
+};
 
-const WILD_CODE: Record<UnoWildKind, string> = { wild: 'W', 'wild-draw-four': 'W4' };
+const WILD_CODE: Record<UnoWildKind, string> = {
+  wild: 'W',
+  'wild-draw-four': 'W4',
+  'wild-reverse-draw-four': 'WR4',
+  'wild-draw-six': 'W6',
+  'wild-draw-ten': 'W10',
+  'wild-color-roulette': 'WC',
+};
 
 const NUMBER_CODE_PATTERN = /^([RYGB])([0-9])$/;
 
-const ACTION_CODE_PATTERN = /^([RYGB])([DRS])$/;
+const ACTION_CODE_PATTERN = /^([RYGB])([DRSFAE])$/;
 
 const COLOUR_BY_LETTER = new Map<string, UnoColour>(
   UNO_COLOURS.map((colour) => [COLOUR_LETTER[colour], colour])
@@ -82,12 +121,16 @@ export function isUnoCardCode(code: string): boolean {
   return parseUnoCard(code) !== null;
 }
 
+const WILD_KINDS = Object.keys(WILD_CODE) as UnoWildKind[];
+
+const ACTION_KINDS = Object.keys(ACTION_LETTER) as UnoActionKind[];
+
 export function isWildKind(kind: UnoCardKind): kind is UnoWildKind {
-  return kind === 'wild' || kind === 'wild-draw-four';
+  return (WILD_KINDS as UnoCardKind[]).includes(kind);
 }
 
 export function isActionKind(kind: UnoCardKind): kind is UnoActionKind {
-  return kind === 'draw-two' || kind === 'reverse' || kind === 'skip';
+  return (ACTION_KINDS as UnoCardKind[]).includes(kind);
 }
 
 export function colourOfCode(code: string): UnoColour | null {
