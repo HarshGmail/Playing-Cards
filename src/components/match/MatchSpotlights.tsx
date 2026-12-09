@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Avatar from '@/components/common/Avatar';
 import { useConfettiBurst } from '@/components/effects/useConfettiBurst';
@@ -14,6 +14,8 @@ import type { MatchCelebration, PlayersById } from '@/types';
 
 const SEEN_KEY_PREFIX = 'match-celebrations-seen:';
 const SHOW_FOR_MS = 5500;
+const ENDED_SHOW_FOR_MS = 10_000;
+const PODIUM_SETTLE_MS = 2_000;
 const CARD_SPRING = { type: 'spring', stiffness: 300, damping: 24 } as const;
 
 type RecordSpotlight = Extract<MatchCelebration, { type: 'record' }>;
@@ -104,6 +106,34 @@ function canShow(celebration: MatchCelebration): boolean {
   return celebration.type === 'record' || findMilestone(celebration.milestoneId) !== undefined;
 }
 
+function usePodiumSettled(active: boolean): boolean {
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    if (!active) {
+      setSettled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSettled(true), PODIUM_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+
+  return settled;
+}
+
+function CardProgressBar({ durationMs }: { durationMs: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 overflow-hidden rounded-b-3xl bg-white/30">
+      <motion.div
+        className="h-full origin-left bg-white/90"
+        initial={{ scaleX: 1 }}
+        animate={{ scaleX: 0 }}
+        transition={{ duration: durationMs / 1000, ease: 'linear' }}
+      />
+    </div>
+  );
+}
+
 interface MatchSpotlightsProps {
   matchId: string;
   currentUserId?: string;
@@ -112,6 +142,7 @@ interface MatchSpotlightsProps {
   roster: Parameters<typeof roundContextFor>[2];
   rankPreference: 'highest-first' | 'lowest-first';
   tiebreakers: string[];
+  matchEnded: boolean;
 }
 
 export default function MatchSpotlights({
@@ -122,11 +153,14 @@ export default function MatchSpotlights({
   roster,
   rankPreference,
   tiebreakers,
+  matchEnded,
 }: MatchSpotlightsProps) {
   const reduceMotion = useReducedMotion();
   const roundMomentActive = useSpotlightStore((state) => state.roundMomentActive);
+  const celebrationsHeld = useSpotlightStore((state) => state.celebrationsHeld);
   const { data: celebrations = [] } = useMatchCelebrationsQuery(matchId);
   const [seen, setSeen] = useState<Set<string> | null>(null);
+  const podiumSettled = usePodiumSettled(matchEnded && !celebrationsHeld);
 
   useEffect(() => {
     setSeen(readSeen(matchId));
@@ -137,7 +171,9 @@ export default function MatchSpotlights({
     return celebrations.filter((celebration) => canShow(celebration) && !seen.has(celebration.id));
   }, [seen, celebrations]);
 
-  const current = roundMomentActive ? null : queue[0] ?? null;
+  const waiting = roundMomentActive || celebrationsHeld || (matchEnded && !podiumSettled);
+  const current = waiting ? null : queue[0] ?? null;
+  const displayMs = matchEnded ? ENDED_SHOW_FOR_MS : SHOW_FOR_MS;
   useConfettiBurst(current?.id);
 
   const dismiss = useCallback(() => {
@@ -150,11 +186,30 @@ export default function MatchSpotlights({
     });
   }, [current, matchId]);
 
+  const dismissAll = useCallback(() => {
+    setSeen((previous) => {
+      const next = new Set(previous ?? []);
+      queue.forEach((celebration) => next.add(celebration.id));
+      writeSeen(matchId, next);
+      return next;
+    });
+  }, [queue, matchId]);
+
+  const skipCard = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    dismiss();
+  };
+
+  const skipAll = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    dismissAll();
+  };
+
   useEffect(() => {
     if (!current) return;
-    const timer = window.setTimeout(dismiss, SHOW_FOR_MS);
+    const timer = window.setTimeout(dismiss, displayMs);
     return () => window.clearTimeout(timer);
-  }, [current, dismiss]);
+  }, [current, dismiss, displayMs]);
 
   return (
     <AnimatePresence>
@@ -169,16 +224,14 @@ export default function MatchSpotlights({
             className="absolute inset-0 bg-gray-950/45 backdrop-blur-[2px]"
           />
           <AnimatePresence mode="wait">
-            <motion.button
+            <motion.div
               key={current.id}
-              type="button"
               onClick={dismiss}
-              aria-label="Dismiss"
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7, rotate: -4 }}
               animate={{ opacity: 1, scale: 1, rotate: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: -20 }}
               transition={CARD_SPRING}
-              className={`relative w-full max-w-md rounded-3xl p-8 shadow-2xl ring-4 ring-white/50 ${cardSurface(current)}`}
+              className={`relative w-full max-w-md overflow-hidden rounded-3xl p-8 pb-10 shadow-2xl ring-4 ring-white/50 ${cardSurface(current)}`}
             >
               {current.type === 'record' ? (
                 <RecordFace celebration={current} viewerId={currentUserId} playersById={playersById} />
@@ -194,7 +247,26 @@ export default function MatchSpotlights({
               <p className="mt-6 text-center text-[11px] font-semibold opacity-70">
                 {queue.length > 1 ? `${queue.length - 1} more · ` : ''}Tap to continue
               </p>
-            </motion.button>
+              <div className="mt-3 flex items-center justify-center gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={skipCard}
+                  className="rounded-full bg-white/40 px-4 py-1.5 transition hover:bg-white/60"
+                >
+                  Skip
+                </button>
+                {queue.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={skipAll}
+                    className="rounded-full bg-white/25 px-4 py-1.5 transition hover:bg-white/45"
+                  >
+                    Skip all
+                  </button>
+                )}
+              </div>
+              <CardProgressBar durationMs={displayMs} />
+            </motion.div>
           </AnimatePresence>
         </div>
       )}
