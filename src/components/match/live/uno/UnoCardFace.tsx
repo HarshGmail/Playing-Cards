@@ -1,0 +1,133 @@
+'use client';
+
+import { ArrowLeftRight, Ban } from 'lucide-react';
+import { parseUnoCard, type UnoCard, type UnoColour } from '@/lib/live/uno/core/cards';
+import { unoCardLabel } from './unoCopy';
+import { UNO_CARD_SIZE_CLASSES, type UnoCardSize } from './unoCardSize';
+
+const FACE_CLASSES: Record<UnoColour, string> = {
+  red: 'bg-red-600',
+  yellow: 'bg-yellow-400',
+  green: 'bg-green-600',
+  blue: 'bg-blue-600',
+};
+
+const INK_CLASSES: Record<UnoColour, string> = {
+  red: 'text-red-600',
+  yellow: 'text-yellow-600',
+  green: 'text-green-700',
+  blue: 'text-blue-700',
+};
+
+const CORNER_INK_CLASSES: Record<UnoColour, string> = {
+  red: 'text-white',
+  yellow: 'text-gray-900',
+  green: 'text-white',
+  blue: 'text-white',
+};
+
+const WILD_INK_CLASS = 'text-gray-900';
+
+const WILD_QUADRANT_ORDER: UnoColour[] = ['red', 'yellow', 'green', 'blue'];
+
+const CENTRE_TEXT_CLASSES: Record<UnoCardSize, string> = {
+  xs: 'text-[10px]',
+  sm: 'text-lg',
+  md: 'text-2xl',
+  hand: 'text-2xl sm:text-3xl',
+};
+
+const CORNER_TEXT_CLASSES: Record<UnoCardSize, string> = {
+  xs: 'text-[7px]',
+  sm: 'text-[10px]',
+  md: 'text-xs',
+  hand: 'text-xs sm:text-sm',
+};
+
+const SYMBOL_ICON_CLASS = 'h-[55%] w-[55%]';
+
+interface UnoCardFaceProps {
+  code: string;
+  size?: UnoCardSize;
+  selected?: boolean;
+  playable?: boolean;
+  dimmed?: boolean;
+  className?: string;
+}
+
+function symbolFor(card: UnoCard) {
+  if (card.kind === 'number') return String(card.value);
+  if (card.kind === 'draw-two') return '+2';
+  if (card.kind === 'wild-draw-four') return '+4';
+  if (card.kind === 'reverse') return <ArrowLeftRight className={SYMBOL_ICON_CLASS} aria-hidden />;
+  if (card.kind === 'skip') return <Ban className={SYMBOL_ICON_CLASS} aria-hidden />;
+  return null;
+}
+
+function cornerSymbolFor(card: UnoCard) {
+  if (card.kind === 'reverse') return <ArrowLeftRight className="h-[70%] w-[70%]" aria-hidden />;
+  if (card.kind === 'skip') return <Ban className="h-[70%] w-[70%]" aria-hidden />;
+  return symbolFor(card);
+}
+
+function WildQuadrants() {
+  return (
+    <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+      {WILD_QUADRANT_ORDER.map((colour) => (
+        <div key={colour} className={FACE_CLASSES[colour]} />
+      ))}
+    </div>
+  );
+}
+
+export default function UnoCardFace({
+  code,
+  size = 'md',
+  selected = false,
+  playable = false,
+  dimmed = false,
+  className = '',
+}: UnoCardFaceProps) {
+  const card = parseUnoCard(code);
+  if (!card) return null;
+  const ink = card.colour ? INK_CLASSES[card.colour] : WILD_INK_CLASS;
+  const cornerInk = card.colour ? CORNER_INK_CLASSES[card.colour] : 'text-white';
+  const ring = selected
+    ? 'ring-4 ring-amber-400 dark:ring-amber-300'
+    : playable
+      ? 'ring-2 ring-sky-400 dark:ring-sky-300'
+      : '';
+  return (
+    <div
+      role="img"
+      aria-label={unoCardLabel(code)}
+      className={`${UNO_CARD_SIZE_CLASSES[size]} relative select-none overflow-hidden bg-black shadow-md ring-1 ring-black/20 transition-opacity ${ring} ${dimmed ? 'opacity-50' : ''} ${className}`}
+    >
+      {card.colour ? (
+        <div className={`absolute inset-0 ${FACE_CLASSES[card.colour]}`} />
+      ) : (
+        <WildQuadrants />
+      )}
+      <div className="absolute inset-x-[10%] inset-y-[16%] -rotate-[24deg] rounded-[50%] bg-white/95" />
+      <span
+        className={`absolute inset-0 flex items-center justify-center font-black ${CENTRE_TEXT_CLASSES[size]} ${ink}`}
+      >
+        {symbolFor(card)}
+      </span>
+      {card.kind !== 'wild' && (
+        <>
+          <span
+            className={`absolute left-[7%] top-[5%] font-black leading-none ${CORNER_TEXT_CLASSES[size]} ${cornerInk}`}
+          >
+            {cornerSymbolFor(card)}
+          </span>
+          <span
+            className={`absolute bottom-[5%] right-[7%] rotate-180 font-black leading-none ${CORNER_TEXT_CLASSES[size]} ${cornerInk}`}
+          >
+            {cornerSymbolFor(card)}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}

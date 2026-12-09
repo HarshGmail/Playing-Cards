@@ -25,6 +25,7 @@ const closeChangeStream = vi.fn(async () => {});
 
 vi.mock('@/lib/db/collections', () => ({
   getMatches: async () => ({ findOne: findOneMatch }),
+  getLiveGames: async () => ({}),
   getOnlineShowdownGames: async () => ({
     findOne: findOneGame,
     findOneAndReplace,
@@ -34,7 +35,6 @@ vi.mock('@/lib/db/collections', () => ({
     replaceOne: replaceRoundHistory,
     createIndexes: createRoundHistoryIndexes,
   }),
-  getLiveGames: async () => ({}),
 }));
 vi.mock('./service', () => ({
   MatchServiceError: FakeMatchServiceError,

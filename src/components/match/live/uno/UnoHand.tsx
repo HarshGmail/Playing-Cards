@@ -1,0 +1,57 @@
+'use client';
+
+import UnoCardFace from './UnoCardFace';
+import { unoCardLabel } from './unoCopy';
+
+const SELECTED_LIFT_CLASS = '-translate-y-4';
+const HOVER_LIFT_CLASS = 'hover:-translate-y-1';
+
+function overlapFor(count: number): string {
+  if (count <= 7) return '-ml-4 sm:-ml-2';
+  if (count <= 9) return '-ml-6 sm:-ml-4';
+  if (count <= 12) return '-ml-8 sm:-ml-6';
+  return '-ml-9 sm:-ml-8';
+}
+
+interface UnoHandProps {
+  hand: string[];
+  playable: string[];
+  selected: string | null;
+  interactive: boolean;
+  onSelect: (code: string) => void;
+}
+
+export default function UnoHand({ hand, playable, selected, interactive, onSelect }: UnoHandProps) {
+  const overlap = overlapFor(hand.length);
+  return (
+    <div className="flex min-h-[6.5rem] items-end justify-center px-2 pt-4 sm:min-h-[7.5rem]">
+      <div className="flex items-end justify-center">
+        {hand.map((code, index) => {
+          const isSelected = selected === code;
+          const isPlayable = interactive && playable.includes(code);
+          return (
+            <button
+              key={`${code}-${index}`}
+              type="button"
+              onClick={() => onSelect(code)}
+              disabled={!interactive}
+              aria-pressed={isSelected}
+              aria-label={`${unoCardLabel(code)}${isPlayable ? ', playable' : ''}${isSelected ? ', selected' : ''}`}
+              className={`${index === 0 ? '' : overlap} rounded-lg transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 disabled:cursor-default ${
+                isSelected ? SELECTED_LIFT_CLASS : interactive ? HOVER_LIFT_CLASS : ''
+              }`}
+            >
+              <UnoCardFace
+                code={code}
+                size="hand"
+                selected={isSelected}
+                playable={isPlayable}
+                dimmed={interactive && !isPlayable}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

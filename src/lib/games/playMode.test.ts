@@ -9,25 +9,31 @@ describe('supportsOnlinePlay', () => {
   });
 
   it('does not offer online play for games without an engine yet', () => {
-    expect(supportsOnlinePlay('other', 'Uno')).toBe(false);
+    expect(supportsOnlinePlay('other', "Liar's UNO")).toBe(false);
     expect(supportsOnlinePlay('other', 'Exploding Kittens')).toBe(false);
+  });
+
+  it('offers online play for classic UNO', () => {
+    expect(supportsOnlinePlay('other', 'Uno')).toBe(true);
   });
 
   it('lists every registered key', () => {
     expect(registeredLiveGameKeys()).toContain('least-showdown');
     expect(registeredLiveGameKeys()).toContain('least-count');
+    expect(registeredLiveGameKeys()).toContain('uno');
   });
 });
 
 describe('isOnlinePlay', () => {
   it('requires both the online mode and a game that supports it', () => {
-    expect(
-      isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'online' })
-    ).toBe(true);
-    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Uno', playMode: 'online' })).toBe(false);
-    expect(
-      isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'track' })
-    ).toBe(false);
+    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'online' })).toBe(
+      true
+    );
+    expect(isOnlinePlay({ gameType: 'other', gameLabel: "Liar's UNO", playMode: 'online' })).toBe(false);
+    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Uno', playMode: 'online' })).toBe(true);
+    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'track' })).toBe(
+      false
+    );
   });
 });
 

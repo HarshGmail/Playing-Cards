@@ -1,0 +1,107 @@
+export const UNO_COLOURS = ['red', 'yellow', 'green', 'blue'] as const;
+
+export type UnoColour = (typeof UNO_COLOURS)[number];
+
+export type UnoCardKind = 'number' | 'draw-two' | 'reverse' | 'skip' | 'wild' | 'wild-draw-four';
+
+export type UnoActionKind = 'draw-two' | 'reverse' | 'skip';
+
+export type UnoWildKind = 'wild' | 'wild-draw-four';
+
+export interface UnoCard {
+  kind: UnoCardKind;
+  colour: UnoColour | null;
+  value: number | null;
+}
+
+export const ACTION_CARD_POINTS = 20;
+export const WILD_CARD_POINTS = 50;
+
+const COLOUR_LETTER: Record<UnoColour, string> = { red: 'R', yellow: 'Y', green: 'G', blue: 'B' };
+
+const ACTION_LETTER: Record<UnoActionKind, string> = { 'draw-two': 'D', reverse: 'R', skip: 'S' };
+
+const WILD_CODE: Record<UnoWildKind, string> = { wild: 'W', 'wild-draw-four': 'W4' };
+
+const NUMBER_CODE_PATTERN = /^([RYGB])([0-9])$/;
+
+const ACTION_CODE_PATTERN = /^([RYGB])([DRS])$/;
+
+const COLOUR_BY_LETTER = new Map<string, UnoColour>(
+  UNO_COLOURS.map((colour) => [COLOUR_LETTER[colour], colour])
+);
+
+const ACTION_KIND_BY_LETTER = new Map<string, UnoActionKind>(
+  (Object.keys(ACTION_LETTER) as UnoActionKind[]).map((kind) => [ACTION_LETTER[kind], kind])
+);
+
+const WILD_KIND_BY_CODE = new Map<string, UnoWildKind>(
+  (Object.keys(WILD_CODE) as UnoWildKind[]).map((kind) => [WILD_CODE[kind], kind])
+);
+
+export function numberCode(colour: UnoColour, value: number): string {
+  return `${COLOUR_LETTER[colour]}${value}`;
+}
+
+export function actionCode(colour: UnoColour, kind: UnoActionKind): string {
+  return `${COLOUR_LETTER[colour]}${ACTION_LETTER[kind]}`;
+}
+
+export function wildCode(kind: UnoWildKind): string {
+  return WILD_CODE[kind];
+}
+
+export function unoCardCode(card: UnoCard): string {
+  if (card.colour === null) return WILD_CODE[card.kind as UnoWildKind];
+  if (card.kind === 'number') return numberCode(card.colour, card.value ?? 0);
+  return actionCode(card.colour, card.kind as UnoActionKind);
+}
+
+export function parseUnoCard(code: string): UnoCard | null {
+  const numberMatch = NUMBER_CODE_PATTERN.exec(code);
+  if (numberMatch) {
+    return {
+      kind: 'number',
+      colour: COLOUR_BY_LETTER.get(numberMatch[1]) ?? null,
+      value: Number(numberMatch[2]),
+    };
+  }
+  const actionMatch = ACTION_CODE_PATTERN.exec(code);
+  if (actionMatch) {
+    return {
+      kind: ACTION_KIND_BY_LETTER.get(actionMatch[2]) ?? 'skip',
+      colour: COLOUR_BY_LETTER.get(actionMatch[1]) ?? null,
+      value: null,
+    };
+  }
+  const wildKind = WILD_KIND_BY_CODE.get(code);
+  return wildKind ? { kind: wildKind, colour: null, value: null } : null;
+}
+
+export function isUnoCardCode(code: string): boolean {
+  return parseUnoCard(code) !== null;
+}
+
+export function isWildKind(kind: UnoCardKind): kind is UnoWildKind {
+  return kind === 'wild' || kind === 'wild-draw-four';
+}
+
+export function isActionKind(kind: UnoCardKind): kind is UnoActionKind {
+  return kind === 'draw-two' || kind === 'reverse' || kind === 'skip';
+}
+
+export function colourOfCode(code: string): UnoColour | null {
+  return parseUnoCard(code)?.colour ?? null;
+}
+
+export function cardPoints(card: UnoCard): number {
+  if (card.kind === 'number') return card.value ?? 0;
+  return isWildKind(card.kind) ? WILD_CARD_POINTS : ACTION_CARD_POINTS;
+}
+
+export function handPoints(codes: readonly string[]): number {
+  return codes.reduce((total, code) => {
+    const card = parseUnoCard(code);
+    return card ? total + cardPoints(card) : total;
+  }, 0);
+}

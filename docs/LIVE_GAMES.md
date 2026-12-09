@@ -246,3 +246,96 @@ clients from before a deploy keep working).
   engine; take randomness through `randomBelow`.
 - Keep the offline score tracker and Least Showdown behaviour unchanged. Run
   `npx tsc --noEmit -p .` and `npx vitest run --dir src` before a PR.
+
+## UNO core
+
+Classic UNO (`docs/UNO.md`) is the first UNO game. Its rules live in a reusable core so later
+variants (UNO No Mercy, Liar's UNO, UNO Flip) reuse the turn, pile, penalty and view code and
+change only their rules.
+
+| Piece | File |
+| --- | --- |
+| Cards, two-character codes, points | `src/lib/live/uno/core/cards.ts` |
+| Table, action, event, view and `UnoVariantRules` types | `src/lib/live/uno/core/types.ts` |
+| Matching by colour, number or symbol | `src/lib/live/uno/core/matching.ts` |
+| Draw pile, reshuffle (keeps the open card) | `src/lib/live/uno/core/piles.ts` |
+| Seat order, direction, table helpers | `src/lib/live/uno/core/table.ts` |
+| Opening card and deal | `src/lib/live/uno/core/start.ts` |
+| Play, draw, pass, challenge, Caught, colour choice | `src/lib/live/uno/core/actions.ts` |
+| Per-viewer view (hands stay private) | `src/lib/live/uno/core/view.ts` |
+| Zod action schema | `src/lib/live/uno/core/schema.ts` |
+| Engine factory `createUnoEngine(rules)` | `src/lib/live/uno/core/engine.ts` |
+| Classic rules, deck, demo, engine | `src/lib/live/uno/classic/` |
+| Table UI and card art | `src/components/match/live/uno/` |
+
+Card codes are two characters: a colour letter (`R`, `Y`, `G`, `B`) then a digit or a symbol
+(`D` Draw Two, `R` Reverse, `S` Skip), so `R7`, `BD`, `GS`. Wilds have no colour: `W` and `W4`.
+
+### How a variant plugs in
+
+```ts
+interface UnoVariantRules {
+  readonly key: LiveGameKey;
+  readonly options: readonly LiveGameOptionKey[];
+  readonly handSize: number;
+  buildDeck(): string[];
+  isLegalPlay(card: UnoCard, context: UnoPlayContext): boolean;
+  penaltyFor(card: UnoCard): UnoDrawPenalty | null;
+  isOut(hand: readonly string[]): boolean;
+  demoScenario(playerIds: string[]): LiveDemoScenario | null;
+}
+
+interface UnoDrawPenalty {
+  amount: number;
+  challengeable: boolean;
+  stackable: boolean;
+}
+```
+
+- Deck composition: `buildDeck` returns the codes. Classic builds 108 in `classic/deck.ts`.
+- Legality shown to the player: `isLegalPlay` decides which cards are highlighted and which
+  draws are playable. Classic forbids a Wild Draw Four while the player holds the open colour.
+- Draw rules: `penaltyFor` says how many cards a card forces on the next player, whether it can be
+  challenged and whether another card of the same kind can stack on it. A variant such as No
+  Mercy adds Draw Six or Draw Ten here, with no engine change.
+- Win condition: `isOut` decides when a round ends.
+- Demo: `demoScenario` returns a fixed deck and coach steps (see Demo rounds above). The classic
+  script is in `classic/demoScenario.ts` and its test replays it move by move.
+- Extra actions or effects: add a member to the `UnoAction` union and a case to `runAction` in
+  `core/actions.ts`, and add the matching zod branch in `core/schema.ts`. Effects (`UnoEffect`)
+  are what coach triggers and toasts read, so add one per moment a coach step should explain.
+
+To add a variant: create `src/lib/live/uno/<variant>/` with `rules.ts`, `options.ts`, `demoScenario.ts`
+and `engine.ts` (`createUnoEngine(rules)`). Then add its key to `LIVE_GAME_KEYS`, its options to
+`LIVE_GAME_OPTIONS`, a store in `SERVER_LIVE_GAMES` (`collection: getLiveGames`) and a table in
+`CLIENT_LIVE_TABLES`. The table reuses `UnoCardFace`, `UnoCardBack`, `UnoHand`, `UnoPiles` and
+`UnoActionBar`.
+
+### Rule decisions in the core
+
+- A Wild Draw Four is accepted even when the player holds the open colour. The challenge decides:
+  the view and the highlight follow `isLegalPlay`, so a bluff needs a deliberate tap.
+- Draw Two stacks on a pending Draw Two and the penalty accumulates. Penalties never stack on a
+  Wild Draw Four.
+- A challenge is made by the player facing the penalty. Guilty (the player held the open colour
+  when they played the card) makes the player who played it draw the penalty, and the challenger
+  plays on. Innocent makes the challenger draw the penalty plus two and lose the turn.
+- Going out with a penalty card makes the next player draw straight away. There is no challenge,
+  because the empty hand leaves nothing to check.
+- Reverse with two players works like a Skip.
+- Opening card: a Draw Two makes the first player draw two and miss a turn; a Reverse starts with the
+  dealer (last seat) and reverses direction; a Skip passes the first turn to the second seat; a Wild
+  makes the first player choose a colour (`choose-colour`); a Wild Draw Four goes back into the deck
+  at a random place and the next card is turned up.
+- Drawing: a playable drawn card may be played or passed, and no other card may be played. An
+  unplayable drawn card ends the turn at once. One draw per turn.
+- UNO: the `uno` flag on a play is accepted only when the play leaves one card. Playing down to one
+  card without the flag opens a Caught window for the other players. The window closes at the next
+  action of any kind. A successful Caught makes the offender draw 2 and the turn carries on.
+- Scoring: the round records 0 for the player who went out and the points left in each other hand
+  (number face value, action cards 20, wilds 50).
+- Reshuffle: when the draw pile is empty, the discard pile except its top card is shuffled with the
+  injected `randomBelow` and becomes the draw pile.
+- Views: a player sees their own hand, the drawn card only to the player who drew it, and card counts
+  for everyone else. Hands are revealed only once the round is over. The draw pile is never sent,
+  only its size.
