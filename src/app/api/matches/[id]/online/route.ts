@@ -6,16 +6,20 @@ import { MatchServiceError } from '@/lib/matches/service';
 import {
   cancelOnlineRound,
   dealOnlineRound,
+  dismissOnlineCoach,
+  endOnlineDemo,
   playOnlineTurn,
   pollOnlineGame,
   showOnline,
+  skipOnlineDemo,
+  startOnlineDemo,
+  type OnlineShowdownGameView,
 } from '@/lib/matches/onlineShowdown';
 import {
   onlineActionSchema,
   onlinePollQuerySchema,
   type OnlineActionInput,
 } from '@/lib/schemas/onlineShowdown';
-import type { OnlineShowdownView } from '@/lib/domain/onlineShowdown';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15;
@@ -79,7 +83,7 @@ function runAction(
   matchId: string,
   userId: string,
   input: OnlineActionInput
-): Promise<OnlineShowdownView> {
+): Promise<OnlineShowdownGameView> {
   const action = { matchId, userId, expectedVersion: input.version };
   switch (input.action) {
     case 'deal':
@@ -90,6 +94,14 @@ function runAction(
       return showOnline(action);
     case 'put-down':
       return playOnlineTurn({ ...action, move: { discard: input.discard, pick: input.pick } });
+    case 'start-demo':
+      return startOnlineDemo(action);
+    case 'skip-demo':
+      return skipOnlineDemo(action);
+    case 'end-demo':
+      return endOnlineDemo(action);
+    case 'dismiss-coach':
+      return dismissOnlineCoach({ ...action, stepId: input.stepId });
   }
 }
 

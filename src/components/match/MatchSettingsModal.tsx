@@ -8,7 +8,7 @@ import { toGameType, type GameType } from '@/lib/games/catalog';
 import GamePicker, { type GameSelection } from '@/components/match/GamePicker';
 import TargetRoundsField from '@/components/match/TargetRoundsField';
 import DeckCountField from '@/components/match/online/DeckCountField';
-import { deckCountOf, isOnlinePlay, type PlayMode } from '@/lib/games/playMode';
+import { deckCountOf, isOnlinePlay, liveOptionsForGame, type PlayMode } from '@/lib/games/playMode';
 import { useDeleteMatchMutation, useUpdateMatchSettingsMutation } from '@/lib/queries/matchDetail';
 
 type RankPreference = 'highest-first' | 'lowest-first';
@@ -52,6 +52,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
   const busy = updateSettings.isPending || deleteMatch.isPending;
   const scoringChanged = rankPreference !== match.rankPreference;
   const playsOnline = isOnlinePlay({ gameType, gameLabel, playMode: match.playMode });
+  const showsDeckCount = playsOnline && liveOptionsForGame(gameType, gameLabel).includes('deckCount');
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -85,7 +86,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
         gameType,
         gameLabel: gameType === 'other' ? gameLabel.trim() : undefined,
         targetRounds,
-        ...(playsOnline ? { deckCount } : {}),
+        ...(showsDeckCount ? { deckCount } : {}),
       });
       onClose();
     } catch (err) {
@@ -162,7 +163,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
             labelClassName={LABEL_CLASSES}
           />
 
-          {playsOnline && (
+          {showsDeckCount && (
             <DeckCountField
               id="match-settings-decks"
               value={deckCount}

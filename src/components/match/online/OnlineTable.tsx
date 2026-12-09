@@ -26,13 +26,16 @@ import {
   type TableEventTone,
 } from '@/lib/domain/onlineShowdownCopy';
 import { WRONG_SHOW_PENALTY } from '@/lib/domain/showdownStats';
+import type { LiveTableProps } from '@/lib/live/tableProps';
 import {
   useOnlineActionMutation,
   useOnlineGameQuery,
   type OnlineShowdownAction,
 } from '@/lib/queries/onlineShowdown';
 import { useUIStore } from '@/lib/store/uiStore';
-import type { PlayersById, RosterEntry } from '@/types';
+import type { RosterEntry } from '@/types';
+import DemoCoach from '@/components/match/live/DemoCoach';
+import DemoOffer from '@/components/match/live/DemoOffer';
 import { CardBack } from './PlayingCard';
 import DrawnCardReveal from './DrawnCardReveal';
 import MyHandArea from './MyHandArea';
@@ -56,20 +59,6 @@ const TOAST_TONE_CLASSES: Record<TableEventTone, string> = {
   'pick-two': 'bg-red-600 text-white',
   show: 'bg-amber-500 text-amber-950',
 };
-
-interface OnlineTableProps {
-  matchId: string;
-  hostId: string;
-  viewerId: string | null;
-  roster: RosterEntry[];
-  playersById: PlayersById;
-  roundsPlayed: number;
-  deckCount: number;
-  matchActive: boolean;
-  pendingInviteCount: number;
-  onRoundScored: () => void;
-  hostMode?: boolean;
-}
 
 interface ShownToast extends TableEventCopy {
   key: number;
@@ -114,6 +103,10 @@ interface DealControlProps {
   hostName: string;
   busy: boolean;
   onDeal: () => void;
+  offerDemo: boolean;
+  gameName: string;
+  onStartDemo: () => void;
+  onSkipDemo: () => void;
 }
 
 function DealControl({
@@ -127,6 +120,10 @@ function DealControl({
   hostName,
   busy,
   onDeal,
+  offerDemo,
+  gameName,
+  onStartDemo,
+  onSkipDemo,
 }: DealControlProps) {
   if (!matchActive) {
     return (
@@ -139,6 +136,11 @@ function DealControl({
       <p className="text-center text-sm text-gray-600 dark:text-gray-400">
         Waiting for {hostName} to deal round {nextRound}.
       </p>
+    );
+  }
+  if (offerDemo) {
+    return (
+      <DemoOffer gameName={gameName} busy={busy} onStart={onStartDemo} onSkip={onSkipDemo} />
     );
   }
   return (
@@ -162,11 +164,13 @@ export default function OnlineTable({
   matchActive,
   pendingInviteCount,
   onRoundScored,
+  gameName,
   hostMode = false,
-}: OnlineTableProps) {
+}: LiveTableProps) {
   const { data: game } = useOnlineGameQuery(matchId, matchActive);
   const tableAction = useOnlineActionMutation(matchId);
   const { addToast } = useUIStore();
+  const [leftDemo, setLeftDemo] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const handRef = useRef<HTMLDivElement>(null);
@@ -204,6 +208,10 @@ export default function OnlineTable({
   const actsAsSpectator = hostMode || !isSeated;
   const seatedViewerId = actsAsSpectator ? null : viewerId;
   const myTurn = !actsAsSpectator && phase === 'playing' && !!viewerId && table?.turnPlayerId === viewerId;
+  const isParticipant = isHost || roster.some((entry) => entry.userId === viewerId);
+  const demoRound = game?.demo.round ?? false;
+  const coachCard = leftDemo ? null : (game?.demo.coach ?? null);
+  const offerDemo = !!game?.demo.offered && roundsPlayed === 0 && isHost && matchActive;
   const nameOf = useCallback(
     (playerId: string) => playersById[playerId]?.name ?? 'Player',
     [playersById]
@@ -234,6 +242,7 @@ export default function OnlineTable({
     setStaged(null);
     setDrawnReveal(null);
     setHighlightedCards([]);
+    setLeftDemo(false);
     pendingPick.current = null;
   }, [dealNumber, moveCount, phase]);
 
@@ -384,9 +393,16 @@ export default function OnlineTable({
 
   const handleDeal = () => runAction({ action: 'deal', version });
 
+  const handleStartDemo = () => runAction({ action: 'start-demo', version });
+
+  const handleSkipDemo = () => runAction({ action: 'skip-demo', version });
+
+  const handleAdvanceCoach = (stepId: string) =>
+    runAction({ action: 'dismiss-coach', version, stepId });
+
   const handleCancel = () => {
     setConfirmingCancel(false);
-    runAction({ action: 'cancel', version });
+    runAction({ action: demoRound ? 'end-demo' : 'cancel', version });
   };
 
   const activeSeats = activeSeatsOf(roster);
@@ -408,6 +424,10 @@ export default function OnlineTable({
       hostName={nameOf(hostId)}
       busy={busy}
       onDeal={handleDeal}
+      offerDemo={offerDemo}
+      gameName={gameName}
+      onStartDemo={handleStartDemo}
+      onSkipDemo={handleSkipDemo}
     />
   );
 
@@ -430,7 +450,7 @@ export default function OnlineTable({
             {!hostMode && (
               <div className={ROUND_LABEL_CLASSES}>
                 {table
-                  ? `Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
+                  ? `${demoRound ? 'Demo · ' : ''}Round ${table.round} · Lap ${table.lap} · ${decksLabel(table.decks)}`
                   : 'Online table'}
               </div>
             )}
@@ -466,7 +486,7 @@ export default function OnlineTable({
                   disabled={busy}
                   className="text-xs font-semibold text-gray-500 hover:text-red-600 dark:text-gray-400"
                 >
-                  Cancel round
+                  {demoRound ? 'End demo' : 'Cancel round'}
                 </button>
               )}
             </div>
@@ -475,6 +495,16 @@ export default function OnlineTable({
 
         {table ? (
           <>
+            {coachCard && (
+              <DemoCoach
+                card={coachCard}
+                busy={busy}
+                canAdvance={isParticipant}
+                canLeave={!isHost}
+                onAdvance={handleAdvanceCoach}
+                onLeave={() => setLeftDemo(true)}
+              />
+            )}
             <div className={hostMode ? HOST_SEAT_ROW_CLASSES : TABLE_SEAT_ROW_CLASSES}>
               {opponentsAround(
                 table.seats.map((seat) => seat.playerId),
@@ -630,9 +660,13 @@ export default function OnlineTable({
         />
         <ConfirmDialog
           open={confirmingCancel}
-          title="Cancel this round?"
-          message="Everyone's cards go back and nothing is scored. You can deal again straight away."
-          confirmLabel="Cancel round"
+          title={demoRound ? 'End the demo for everyone?' : 'Cancel this round?'}
+          message={
+            demoRound
+              ? 'The demo round ends and nothing from it is recorded. You can start the first real deal straight away.'
+              : "Everyone's cards go back and nothing is scored. You can deal again straight away."
+          }
+          confirmLabel={demoRound ? 'End demo' : 'Cancel round'}
           cancelLabel="Keep playing"
           destructive
           busy={busy}

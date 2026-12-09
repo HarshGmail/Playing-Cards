@@ -9,7 +9,8 @@ import StandingsTable from '@/components/match/StandingsTable';
 import WinChancePanel from '@/components/match/WinChancePanel';
 import { useRankTransition } from '@/components/match/useRankTransition';
 import { useRoundMoment } from '@/components/match/useRoundMoment';
-import OnlineTable, { decksLabel } from '@/components/match/online/OnlineTable';
+import { decksLabel } from '@/components/match/online/OnlineTable';
+import LiveGameTable from '@/components/match/live/LiveGameTable';
 import RecordsOnTheLine from '@/components/records/RecordsOnTheLine';
 import { gameRunsByPlayer } from '@/lib/domain/streaks';
 import { useOnlineGameQuery } from '@/lib/queries/onlineShowdown';
@@ -26,6 +27,8 @@ interface HostMatchLayoutProps {
   playersById: PlayersById;
   roundsPlayed: number;
   deckCount: number;
+  gameKey: string;
+  gameName: string;
   matchActive: boolean;
   pendingInviteCount: number;
   onRoundScored: () => void;
@@ -53,6 +56,8 @@ export default function HostMatchLayout({
   playersById,
   roundsPlayed,
   deckCount,
+  gameKey,
+  gameName,
   matchActive,
   pendingInviteCount,
   onRoundScored,
@@ -147,7 +152,8 @@ export default function HostMatchLayout({
       <div className="mt-3 grid min-h-0 flex-1 grid-rows-[minmax(0,45fr)_minmax(0,55fr)] gap-3">
         <div className="grid min-h-0 grid-cols-[minmax(0,60fr)_minmax(0,40fr)] grid-rows-[minmax(0,1fr)] gap-3">
           <div className="min-h-0 min-w-0 overflow-hidden">
-            <OnlineTable
+            <LiveGameTable
+              gameKey={gameKey}
               matchId={matchId}
               hostId={hostId}
               viewerId={viewerId}
@@ -158,6 +164,7 @@ export default function HostMatchLayout({
               matchActive={matchActive}
               pendingInviteCount={pendingInviteCount}
               onRoundScored={onRoundScored}
+              gameName={gameName}
               hostMode
             />
           </div>

@@ -40,9 +40,9 @@ import Confetti from '@/components/effects/Confetti';
 import { useHoldCelebrations, useMatchCelebration } from '@/components/effects/useMatchCelebration';
 import MatchSpotlights from '@/components/match/MatchSpotlights';
 import WaitingForPlayers from '@/components/match/WaitingForPlayers';
-import OnlineTable from '@/components/match/online/OnlineTable';
+import LiveGameTable from '@/components/match/live/LiveGameTable';
 import HostMatchLayout from '@/components/match/HostMatchLayout';
-import { deckCountOf, isOnlinePlay } from '@/lib/games/playMode';
+import { deckCountOf, isOnlinePlay, liveGameKeyFor } from '@/lib/games/playMode';
 import { gameDisplayName, rulesPathFor, toGameType } from '@/lib/games/catalog';
 import { useFullscreen } from '@/lib/hooks/useFullscreen';
 import { clearRoundDraft } from '@/lib/hooks/useLocalStorageRoundScores';
@@ -217,6 +217,7 @@ export default function MatchPage() {
   const isLeastCount = toGameType(match.gameType) === 'least-count';
   const isShowdown = isLeastShowdown(match.gameType, match.gameLabel);
   const isOnline = isOnlinePlay(match);
+  const liveGameKey = liveGameKeyFor(match.gameType, match.gameLabel);
   const hostMode = hostRequested && isOnline;
   const expandedLayout = fullscreen.active;
   // The scorer alone is not a match. Rounds are rejected below two active
@@ -286,6 +287,8 @@ export default function MatchPage() {
           playersById={playersById}
           roundsPlayed={match.roundsPlayed}
           deckCount={deckCountOf(match)}
+          gameKey={liveGameKey}
+          gameName={gameName}
           matchActive={match.status === 'active'}
           pendingInviteCount={pendingInvites.length}
           onRoundScored={handleOnlineRoundScored}
@@ -436,7 +439,8 @@ export default function MatchPage() {
         <div className="space-y-6">
           {tab === LIVE_TAB && state && isOnline && (
             <div className="space-y-6">
-              <OnlineTable
+              <LiveGameTable
+                gameKey={liveGameKey}
                 matchId={matchId}
                 hostId={match.creatorId}
                 viewerId={user?.id ?? null}
@@ -447,6 +451,7 @@ export default function MatchPage() {
                 matchActive={match.status === 'active'}
                 pendingInviteCount={pendingInvites.length}
                 onRoundScored={handleOnlineRoundScored}
+                gameName={gameName}
               />
               <LeaderboardSection
                 key={matchId}

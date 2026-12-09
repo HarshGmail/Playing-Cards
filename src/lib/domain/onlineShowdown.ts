@@ -605,39 +605,47 @@ export function publicEvent(event: TableEvent): PublicTableEvent {
   return { ...shared, penaltyCardCount: penaltyCards.length };
 }
 
+export function tableViewForPlayer(
+  table: ShowdownTable,
+  viewerId: string | null
+): OnlineTableView {
+  const lastEvent = topOf(table.log);
+  const viewerHand = viewerId === null ? undefined : table.hands[viewerId];
+  return {
+    round: table.round,
+    dealNumber: table.dealNumber,
+    decks: table.decks,
+    seats: table.seats.map((playerId) => ({
+      playerId,
+      cardCount: table.hands[playerId]?.length ?? 0,
+    })),
+    firstPlayerId: table.seats[table.firstSeat],
+    turnPlayerId: table.reveal ? null : turnPlayerOf(table),
+    lap: table.lap,
+    moveCount: table.moveCount,
+    jokerCard: table.jokerCard,
+    jokerRank: table.jokerRank,
+    openCard: topOf(table.openPile),
+    topSet: [...table.topSet],
+    openPileCount: table.openPile.length,
+    closedCount: table.closedDeck.length,
+    canPickOpen: canPickUpOpenCard(topOf(table.openPile)),
+    lastEvent: lastEvent ? publicEvent(lastEvent) : null,
+    myHand: viewerHand ? [...viewerHand] : null,
+    canShow: viewerId !== null && canShow(table, viewerId),
+    reveal: table.reveal,
+  };
+}
+
 export function viewForPlayer(snapshot: OnlineGameSnapshot, viewerId: string): OnlineShowdownView {
   const { table } = snapshot;
   const phase = phaseOf(table);
   const roundRecorded = snapshot.roundRecorded ?? false;
   if (!table) return { version: snapshot.version, phase, roundRecorded, table: null };
-  const lastEvent = topOf(table.log);
   return {
     version: snapshot.version,
     phase,
     roundRecorded,
-    table: {
-      round: table.round,
-      dealNumber: table.dealNumber,
-      decks: table.decks,
-      seats: table.seats.map((playerId) => ({
-        playerId,
-        cardCount: table.hands[playerId]?.length ?? 0,
-      })),
-      firstPlayerId: table.seats[table.firstSeat],
-      turnPlayerId: table.reveal ? null : turnPlayerOf(table),
-      lap: table.lap,
-      moveCount: table.moveCount,
-      jokerCard: table.jokerCard,
-      jokerRank: table.jokerRank,
-      openCard: topOf(table.openPile),
-      topSet: [...table.topSet],
-      openPileCount: table.openPile.length,
-      closedCount: table.closedDeck.length,
-      canPickOpen: canPickUpOpenCard(topOf(table.openPile)),
-      lastEvent: lastEvent ? publicEvent(lastEvent) : null,
-      myHand: table.hands[viewerId] ? [...table.hands[viewerId]] : null,
-      canShow: canShow(table, viewerId),
-      reveal: table.reveal,
-    },
+    table: tableViewForPlayer(table, viewerId),
   };
 }

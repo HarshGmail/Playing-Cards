@@ -287,6 +287,15 @@ summed over the match's shown rounds.
 | `put-down` | player on turn | `version`, `discard` (1-3 codes), `pick` |
 | `show` | player on turn | `version` |
 | `cancel` | host, while playing | `version` |
+| `start-demo` | host, before the first deal | `version` |
+| `skip-demo` | host, before the first deal | `version` |
+| `end-demo` | host, during a demo round | `version` |
+| `dismiss-coach` | any participant | `version`, `stepId` |
+
+Demo rounds are dealt from a scripted deck and flagged on the document (`demo.round`). They are
+never recorded: no scores, no round history, no notifications. The shared demo logic lives in
+`src/lib/live/`, see `docs/LIVE_GAMES.md`. `POST /api/matches/[id]/live` accepts the same lifecycle
+actions plus `play`, and serves every live game.
 
 Every action loads the document, rejects a `version` that is not current (`409 STALE_TABLE`),
 applies the pure engine and writes with `findOneAndReplace({ _id, version })`. A double tap or

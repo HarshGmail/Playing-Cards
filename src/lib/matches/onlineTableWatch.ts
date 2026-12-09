@@ -1,6 +1,9 @@
-import { getOnlineShowdownGames } from '@/lib/db/collections';
+import type { Collection } from 'mongodb';
+import type { LiveGameDoc } from '@/lib/db/collections';
 import { logError } from '@/lib/logger';
 import type { TableChangeHandlers, Unsubscribe } from './onlineTableWait';
+
+export type LiveGamesCollection = () => Promise<Collection<LiveGameDoc>>;
 
 const WATCH_LOG_LABEL = 'online-table-watch';
 const TABLE_CHANGE_OPERATIONS = ['insert', 'replace', 'update', 'delete'];
@@ -25,10 +28,11 @@ function reportFailure(error: unknown, handlers: TableChangeHandlers) {
 
 export async function watchTableChanges(
   matchId: string,
-  handlers: TableChangeHandlers
+  handlers: TableChangeHandlers,
+  getGames: LiveGamesCollection
 ): Promise<Unsubscribe> {
   try {
-    const games = await getOnlineShowdownGames();
+    const games = await getGames();
     const stream = games.watch(tableChangePipeline(matchId));
     stream.on('change', () => handlers.onChange());
     stream.on('error', (error) => reportFailure(error, handlers));

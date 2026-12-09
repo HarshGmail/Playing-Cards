@@ -1,59 +1,37 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/fetcher';
+import type { OnlineTableView } from '@/lib/domain/onlineShowdown';
 import type { OnlineActionInput } from '@/lib/schemas/onlineShowdown';
-import type { OnlineRoundHistory, OnlineShowdownView } from '@/types';
+import type { OnlineRoundHistory } from '@/types';
 import { matchKeys } from './keys';
-import { invalidateLiveMatch } from './matchDetail';
+import {
+  liveEndpointFor,
+  type LiveEndpoint,
+  ONLINE_RELISTEN_DELAY_MS,
+  ONLINE_RETRY_INTERVAL_MS,
+  useLiveActionMutation,
+  useLiveGameQuery,
+} from './liveGame';
 
-export const ONLINE_RELISTEN_DELAY_MS = 150;
-export const ONLINE_RETRY_INTERVAL_MS = 1_000;
+export { ONLINE_RELISTEN_DELAY_MS, ONLINE_RETRY_INTERVAL_MS };
 
 export type OnlineShowdownAction = OnlineActionInput;
-
-type OnlinePollResponse =
-  { unchanged: true; version: number } | { unchanged: false; game: OnlineShowdownView };
-
-interface OnlineActionResponse {
-  game: OnlineShowdownView;
-}
 
 interface OnlineRoundHistoryResponse {
   rounds: OnlineRoundHistory[];
 }
 
-function onlineUrl(matchId: string): string {
-  return `/api/matches/${matchId}/online`;
-}
-
-function holdsRecordedReveal(game: OnlineShowdownView): boolean {
-  return game.phase === 'revealed' && game.roundRecorded;
+export function onlineEndpointFor(matchId: string): LiveEndpoint {
+  return {
+    ...liveEndpointFor(matchId),
+    url: `/api/matches/${matchId}/online`,
+    queryKey: matchKeys.online(matchId),
+    mutationKey: matchKeys.onlineAction(matchId),
+  };
 }
 
 export function useOnlineGameQuery(matchId: string, live: boolean) {
-  const queryClient = useQueryClient();
-  const key = matchKeys.online(matchId);
-  const acting = useIsMutating({ mutationKey: matchKeys.onlineAction(matchId) }) > 0;
-
-  return useQuery({
-    queryKey: key,
-    queryFn: async ({ signal }) => {
-      const cached = queryClient.getQueryData<OnlineShowdownView>(key);
-      const url = cached
-        ? `${onlineUrl(matchId)}?v=${cached.version}&wait=1`
-        : onlineUrl(matchId);
-      const result = await apiFetch<OnlinePollResponse>(url, { signal });
-      const latest = queryClient.getQueryData<OnlineShowdownView>(key) ?? null;
-      if (result.unchanged) return latest;
-      return latest && latest.version > result.game.version ? latest : result.game;
-    },
-    refetchInterval: (query) => {
-      if (!live || acting) return false;
-      return query.state.fetchFailureCount > 0 ? ONLINE_RETRY_INTERVAL_MS : ONLINE_RELISTEN_DELAY_MS;
-    },
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
-    retry: 1,
-  });
+  return useLiveGameQuery<OnlineTableView>(matchId, live, onlineEndpointFor(matchId));
 }
 
 export function useOnlineRoundHistoryQuery(matchId: string, enabled: boolean) {
@@ -68,23 +46,8 @@ export function useOnlineRoundHistoryQuery(matchId: string, enabled: boolean) {
 }
 
 export function useOnlineActionMutation(matchId: string) {
-  const queryClient = useQueryClient();
-  const key = matchKeys.online(matchId);
-
-  return useMutation<OnlineShowdownView, Error, OnlineShowdownAction>({
-    mutationKey: matchKeys.onlineAction(matchId),
-    mutationFn: (action) =>
-      apiFetch<OnlineActionResponse>(onlineUrl(matchId), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action),
-      }).then((data) => data.game),
-    onSuccess: (game) => {
-      queryClient.setQueryData(key, game);
-      if (holdsRecordedReveal(game)) invalidateLiveMatch(queryClient, matchId);
-    },
-    onError: () => {
-      queryClient.invalidateQueries({ queryKey: key, exact: true });
-    },
-  });
+  return useLiveActionMutation<OnlineTableView, OnlineShowdownAction>(
+    matchId,
+    onlineEndpointFor(matchId)
+  );
 }

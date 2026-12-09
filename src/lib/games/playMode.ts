@@ -1,5 +1,7 @@
 import { DEFAULT_DECK_COUNT, MAX_DECK_COUNT } from '@/lib/cards/showdownCards';
-import { isLeastShowdown, type GameType } from './catalog';
+import { isLiveGameKey, liveOptionsFor } from '@/lib/live/gameKeys';
+import type { LiveGameOptionKey } from '@/lib/live/engine';
+import { ratingGameFor, type GameType } from './catalog';
 
 export type PlayMode = 'track' | 'online';
 
@@ -16,11 +18,22 @@ export interface PlayModeFields {
   deckCount?: number | null;
 }
 
+export function liveGameKeyFor(gameType: GameType | undefined, gameLabel?: string | null): string {
+  return ratingGameFor(gameType, gameLabel).key;
+}
+
 export function supportsOnlinePlay(
   gameType: GameType | undefined,
   gameLabel?: string | null
 ): boolean {
-  return isLeastShowdown(gameType, gameLabel);
+  return isLiveGameKey(liveGameKeyFor(gameType, gameLabel));
+}
+
+export function liveOptionsForGame(
+  gameType: GameType | undefined,
+  gameLabel?: string | null
+): readonly LiveGameOptionKey[] {
+  return liveOptionsFor(liveGameKeyFor(gameType, gameLabel));
 }
 
 export function isOnlinePlay(match: PlayModeFields): boolean {
