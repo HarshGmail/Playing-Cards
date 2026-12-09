@@ -46,6 +46,53 @@
   }
 }
 
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(156 163 175 / 0.6) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: rgb(75 85 99 / 0.6) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(156 163 175 / 0.6);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(107 114 128 / 0.8);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgb(75 85 99 / 0.6);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgb(107 114 128 / 0.8);
+}
+
 *,
 *::before,
 *::after {
