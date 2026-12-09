@@ -23,7 +23,7 @@ interface Layout {
 
 interface DrawnCardRevealProps {
   cards: ShowdownCardCode[];
-  jokerRank: ShowdownRank;
+  jokerRank: ShowdownRank | null;
   containerRef: RefObject<HTMLElement>;
   originRef: RefObject<HTMLElement>;
   targetRef: RefObject<HTMLElement>;

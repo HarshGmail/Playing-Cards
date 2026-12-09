@@ -31,6 +31,7 @@ interface ShuffleDealOverlayProps {
   targetFor: (playerId: string) => HTMLElement | null;
   dealOrder: string[];
   onDone: () => void;
+  cardsPerPlayer?: number;
 }
 
 function shuffleKeyframes(index: number) {
@@ -83,11 +84,12 @@ export default function ShuffleDealOverlay({
   targetFor,
   dealOrder,
   onDone,
+  cardsPerPlayer = HAND_SIZE,
 }: ShuffleDealOverlayProps) {
   const reduceMotion = useReducedMotion();
   const [layout, setLayout] = useState<Layout | null>(null);
   const [dealing, setDealing] = useState(false);
-  const dealtCount = HAND_SIZE * dealOrder.length;
+  const dealtCount = cardsPerPlayer * dealOrder.length;
 
   useLayoutEffect(() => {
     const container = containerRef.current;

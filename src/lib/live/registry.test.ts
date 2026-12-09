@@ -44,7 +44,6 @@ describe('server live registry', () => {
   });
 
   it('has no engine for games that are not registered', () => {
-    expect(liveStoreFor('least-count')).toBeNull();
     expect(liveStoreFor('uno')).toBeNull();
     expect(liveStoreFor(undefined)).toBeNull();
   });
@@ -59,8 +58,18 @@ describe('server live registry', () => {
     expect(store.engine.key).toBe('least-showdown');
   });
 
-  it('refuses a match whose game has no engine', async () => {
+  it('resolves a Least Count match to the Least Count engine', async () => {
     findMatch.mockResolvedValueOnce({ _id: new ObjectId(MATCH_ID), gameType: 'least-count' });
+    const store = await liveStoreForMatch(MATCH_ID);
+    expect(store.engine.key).toBe('least-count');
+  });
+
+  it('refuses a match whose game has no engine', async () => {
+    findMatch.mockResolvedValueOnce({
+      _id: new ObjectId(MATCH_ID),
+      gameType: 'other',
+      gameLabel: 'Uno',
+    });
     expect(await codeOf(() => liveStoreForMatch(MATCH_ID))).toBe('NOT_ONLINE');
   });
 

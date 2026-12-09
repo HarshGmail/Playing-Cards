@@ -1,12 +1,14 @@
 import type { LiveGameOptionKey } from './engine';
+import { LEAST_COUNT_LIVE_OPTIONS } from './leastCount/options';
 import { LEAST_SHOWDOWN_LIVE_OPTIONS } from './leastShowdown/options';
 
-export const LIVE_GAME_KEYS = ['least-showdown'] as const;
+export const LIVE_GAME_KEYS = ['least-showdown', 'least-count'] as const;
 
 export type LiveGameKey = (typeof LIVE_GAME_KEYS)[number];
 
 const LIVE_GAME_OPTIONS: Record<LiveGameKey, readonly LiveGameOptionKey[]> = {
   'least-showdown': LEAST_SHOWDOWN_LIVE_OPTIONS,
+  'least-count': LEAST_COUNT_LIVE_OPTIONS,
 };
 
 export function registeredLiveGameKeys(): readonly LiveGameKey[] {

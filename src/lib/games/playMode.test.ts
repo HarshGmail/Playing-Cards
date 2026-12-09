@@ -1,36 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { registeredLiveGameKeys } from '@/lib/live/gameKeys';
-import {
-  isOnlinePlay,
-  liveOptionsForGame,
-  supportsOnlinePlay,
-} from './playMode';
+import { isOnlinePlay, liveOptionsForGame, supportsOnlinePlay } from './playMode';
 
 describe('supportsOnlinePlay', () => {
   it('offers online play for games with a registered engine', () => {
     expect(supportsOnlinePlay('other', 'Least Showdown')).toBe(true);
+    expect(supportsOnlinePlay('least-count')).toBe(true);
   });
 
   it('does not offer online play for games without an engine yet', () => {
-    expect(supportsOnlinePlay('least-count')).toBe(false);
     expect(supportsOnlinePlay('other', 'Uno')).toBe(false);
     expect(supportsOnlinePlay('other', 'Exploding Kittens')).toBe(false);
   });
 
   it('lists every registered key', () => {
     expect(registeredLiveGameKeys()).toContain('least-showdown');
+    expect(registeredLiveGameKeys()).toContain('least-count');
   });
 });
 
 describe('isOnlinePlay', () => {
   it('requires both the online mode and a game that supports it', () => {
-    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'online' })).toBe(
-      true
-    );
+    expect(
+      isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'online' })
+    ).toBe(true);
     expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Uno', playMode: 'online' })).toBe(false);
-    expect(isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'track' })).toBe(
-      false
-    );
+    expect(
+      isOnlinePlay({ gameType: 'other', gameLabel: 'Least Showdown', playMode: 'track' })
+    ).toBe(false);
   });
 });
 
