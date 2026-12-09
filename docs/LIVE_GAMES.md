@@ -268,8 +268,15 @@ change only their rules.
 | Classic rules, deck, demo, engine | `src/lib/live/uno/classic/` |
 | Table UI and card art | `src/components/match/live/uno/` |
 
-Card codes are two characters: a colour letter (`R`, `Y`, `G`, `B`) then a digit or a symbol
-(`D` Draw Two, `R` Reverse, `S` Skip), so `R7`, `BD`, `GS`. Wilds have no colour: `W` and `W4`.
+Card codes are two characters: a colour letter (`R`, `Y`, `G`, `B`; Dark Side `P` pink, `T` teal,
+`O` orange, `U` purple) then a digit or a symbol (`D` Draw Two, `R` Reverse, `S` Skip, and for
+UNO Flip `I` Draw One, `V` Draw Five, `E` Skip Everyone, `F` Flip), so `R7`, `BD`, `GS`. Wilds have no
+colour: `W`, `W4`, and for UNO Flip `W2` (Wild Draw Two) and `WC` (Wild Draw Color).
+
+Two-sided games (UNO Flip) store each physical card as `<light>/<dark>` in hands and piles. The
+table's `side` (`light` or `dark`, absent means light) picks the face in play (`faces.ts`). Views
+only ever send the active face of the viewer's own cards, and the inactive face of everyone else's.
+A stored two-sided code must never reach a client.
 
 ### How a variant plugs in
 
@@ -282,6 +289,8 @@ interface UnoVariantRules {
   isLegalPlay(card: UnoCard, context: UnoPlayContext): boolean;
   penaltyFor(card: UnoCard): UnoDrawPenalty | null;
   isOut(hand: readonly string[]): boolean;
+  canOpenWith(card: UnoCard): boolean;
+  scoreHand(cards: readonly UnoCard[], side: UnoSide): number;
   demoScenario(playerIds: string[]): LiveDemoScenario | null;
 }
 
@@ -289,8 +298,16 @@ interface UnoDrawPenalty {
   amount: number;
   challengeable: boolean;
   stackable: boolean;
+  drawsUntilColour?: boolean;
 }
 ```
+
+- Two-sided variants pass their own view to `createUnoEngine`'s engine (see `flip/engine.ts`), which
+  adds the seat's visible faces and the draw pile's visible top card.
+- `canOpenWith` says which card may be turned up as the first open card; a blocked card goes back
+  into the deck at a random place. `scoreHand` gives a hand's round points for the side in play.
+- `drawsUntilColour` penalties (Wild Draw Color) draw until the chosen colour, then the target loses
+  the turn. A challenge that goes innocent draws the penalty plus 2 more.
 
 - Deck composition: `buildDeck` returns the codes. Classic builds 108 in `classic/deck.ts`.
 - Legality shown to the player: `isLegalPlay` decides which cards are highlighted and which
@@ -333,7 +350,8 @@ and `engine.ts` (`createUnoEngine(rules)`). Then add its key to `LIVE_GAME_KEYS`
   card without the flag opens a Caught window for the other players. The window closes at the next
   action of any kind. A successful Caught makes the offender draw 2 and the turn carries on.
 - Scoring: the round records 0 for the player who went out and the points left in each other hand
-  (number face value, action cards 20, wilds 50).
+  (number face value, action cards 20, wilds 50). UNO Flip scores by the side the round ends on
+  (see `docs/UNO_FLIP.md`).
 - Reshuffle: when the draw pile is empty, the discard pile except its top card is shuffled with the
   injected `randomBelow` and becomes the draw pile.
 - Views: a player sees their own hand, the drawn card only to the player who drew it, and card counts

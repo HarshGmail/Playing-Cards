@@ -2,8 +2,9 @@ import type { LiveGameOptionKey } from './engine';
 import { LEAST_COUNT_LIVE_OPTIONS } from './leastCount/options';
 import { LEAST_SHOWDOWN_LIVE_OPTIONS } from './leastShowdown/options';
 import { UNO_CLASSIC_LIVE_OPTIONS } from './uno/classic/options';
+import { UNO_FLIP_LIVE_OPTIONS } from './uno/flip/options';
 
-export const LIVE_GAME_KEYS = ['least-showdown', 'least-count', 'uno'] as const;
+export const LIVE_GAME_KEYS = ['least-showdown', 'least-count', 'uno', 'uno-flip'] as const;
 
 export type LiveGameKey = (typeof LIVE_GAME_KEYS)[number];
 
@@ -11,6 +12,7 @@ const LIVE_GAME_OPTIONS: Record<LiveGameKey, readonly LiveGameOptionKey[]> = {
   'least-showdown': LEAST_SHOWDOWN_LIVE_OPTIONS,
   'least-count': LEAST_COUNT_LIVE_OPTIONS,
   uno: UNO_CLASSIC_LIVE_OPTIONS,
+  'uno-flip': UNO_FLIP_LIVE_OPTIONS,
 };
 
 export function registeredLiveGameKeys(): readonly LiveGameKey[] {

@@ -7,9 +7,10 @@ import DemoCoach from '@/components/match/live/DemoCoach';
 import DemoOffer from '@/components/match/live/DemoOffer';
 import { DealButton } from '@/components/match/online/RevealPanel';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { parseUnoCard, isWildKind, type UnoColour } from '@/lib/live/uno/core/cards';
+import { parseUnoCard, isWildKind, UNO_PALETTES, type UnoColour } from '@/lib/live/uno/core/cards';
+import { otherSide } from '@/lib/live/uno/core/faces';
 import { CLASSIC_HAND_SIZE } from '@/lib/live/uno/classic/deck';
-import type { UnoAction, UnoOptionsView, UnoTableView } from '@/lib/live/uno/core/types';
+import type { UnoAction, UnoOptionsView, UnoPenaltyView } from '@/lib/live/uno/core/types';
 import type { LiveTableProps } from '@/lib/live/tableProps';
 import { useLiveActionMutation, useLiveGameQuery } from '@/lib/queries/liveGame';
 import type { LiveActionInput } from '@/lib/schemas/live';
@@ -21,7 +22,8 @@ import UnoHand from './UnoHand';
 import UnoOpponentSeat from './UnoOpponentSeat';
 import UnoPiles from './UnoPiles';
 import UnoRoundSummary from './UnoRoundSummary';
-import { describeUnoEvent, unoCardLabel, type UnoToastCopy, type UnoToastTone } from './unoCopy';
+import { COLOUR_NAME, describeUnoEvent, unoCardLabel, type UnoToastCopy, type UnoToastTone } from './unoCopy';
+import { CLASSIC_UNO_VARIANT, type UnoTableSurface, type UnoTableVariant } from './unoTableVariant';
 
 const TOAST_VISIBLE_MS = 3600;
 const DEAL_FLOURISH_MS = 900;
@@ -46,6 +48,20 @@ const NO_OPTIONS: UnoOptionsView = {
   canChallenge: false,
   canCatch: false,
 };
+
+function takeLabelFor(penalty: UnoPenaltyView): string {
+  if (penalty.untilColour) return `Draw until ${COLOUR_NAME[penalty.untilColour]}`;
+  return `Take ${penalty.amount}`;
+}
+
+function penaltyCopyFor(penalty: UnoPenaltyView, targetName: string): string {
+  if (penalty.untilColour) return `${targetName} keeps drawing until ${COLOUR_NAME[penalty.untilColour]}`;
+  return `${targetName} has ${penalty.amount} cards to draw`;
+}
+
+function challengeSuffixFor(penalty: UnoPenaltyView): string {
+  return penalty.source === 'wild-draw-four' ? ', or challenge the Wild Draw Four' : ', or challenge it';
+}
 
 interface ShownToast {
   key: number;
@@ -110,9 +126,10 @@ export default function UnoLiveTable({
   onRoundScored,
   gameName,
   hostMode = false,
-}: LiveTableProps) {
-  const { data: game } = useLiveGameQuery<UnoTableView>(matchId, matchActive);
-  const tableAction = useLiveActionMutation<UnoTableView, LiveActionInput>(matchId);
+  variant = CLASSIC_UNO_VARIANT,
+}: LiveTableProps & { variant?: UnoTableVariant }) {
+  const { data: game } = useLiveGameQuery<UnoTableSurface>(matchId, matchActive);
+  const tableAction = useLiveActionMutation<UnoTableSurface, LiveActionInput>(matchId);
   const { addToast } = useUIStore();
   const [leftDemo, setLeftDemo] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -141,6 +158,10 @@ export default function UnoLiveTable({
   const moveCount = table?.moveCount ?? 0;
   const myTurn = !hostMode && !!table && table.turnPlayerId === viewerId && table.colourChoicePlayerId === null;
   const canAct = myTurn && matchActive && !busy;
+  const palette = UNO_PALETTES[table?.side ?? 'light'];
+  const tableSide = variant.hasSides ? (table?.side ?? 'light') : undefined;
+  const visibleSide = tableSide === undefined ? undefined : otherSide(tableSide);
+  const SideBadge = variant.SideBadge;
 
   const nameOf = (playerId: string) => playersById[playerId]?.name ?? 'Player';
 
@@ -232,7 +253,7 @@ export default function UnoLiveTable({
   const turnName = table?.turnPlayerId ? nameOf(table.turnPlayerId) : null;
   const nextRound = roundsPlayed + 1;
   const showCancelButton = phase === 'playing' && isHost;
-  const drawLabel = table?.penalty ? `Take ${table.penalty.amount}` : 'Draw';
+  const drawLabel = table?.penalty ? takeLabelFor(table.penalty) : 'Draw';
   const opponents = table ? table.seats.filter((seat) => seat.playerId !== viewerId) : [];
   const penaltyTargetName = table?.penalty ? nameOf(table.penalty.targetId) : null;
 
@@ -314,6 +335,8 @@ export default function UnoLiveTable({
                   isTurn={table.turnPlayerId === seat.playerId}
                   saidUno={seat.saidUno}
                   compact={hostMode}
+                  visibleFaces={seat.visibleFaces ?? null}
+                  visibleSide={visibleSide}
                 />
               ))}
             </div>
@@ -335,11 +358,19 @@ export default function UnoLiveTable({
               </AnimatePresence>
             </div>
 
+            {SideBadge && tableSide && (
+              <div className="mb-3 flex justify-center">
+                <SideBadge side={tableSide} />
+              </div>
+            )}
+
             <UnoPiles
               openCard={table.openCard}
               activeColour={table.activeColour}
               direction={table.direction}
               drawPileCount={table.drawPileCount}
+              drawTopCode={table.drawPileTop ?? null}
+              side={tableSide}
               canDraw={options.canDraw && !locked}
               drawLabel={drawLabel}
               busy={locked}
@@ -348,10 +379,8 @@ export default function UnoLiveTable({
 
             {table.penalty && penaltyTargetName && (
               <p className="mt-3 text-center text-xs font-semibold text-red-700 dark:text-red-300">
-                {penaltyTargetName} has {table.penalty.amount} cards to draw
-                {table.penalty.source === 'wild-draw-four' && options.canChallenge
-                  ? ', or challenge the Wild Draw Four'
-                  : ''}
+                {penaltyCopyFor(table.penalty, penaltyTargetName)}
+                {options.canChallenge ? challengeSuffixFor(table.penalty) : ''}
               </p>
             )}
 
@@ -360,6 +389,7 @@ export default function UnoLiveTable({
                 <UnoColourPicker
                   title="Choose the colour to start with"
                   busy={locked}
+                  colours={palette}
                   onPick={(colour) => sendMove({ type: 'choose-colour', colour })}
                 />
               </div>
@@ -396,6 +426,7 @@ export default function UnoLiveTable({
                     playable={playable}
                     selected={selected}
                     interactive={myTurn && !locked}
+                    side={tableSide}
                     onSelect={(code) => {
                       if (myTurn && !locked) setSelected((current) => (current === code ? null : code));
                     }}
@@ -411,6 +442,7 @@ export default function UnoLiveTable({
                     <UnoColourPicker
                       title={`Play ${unoCardLabel(selected ?? '')} as`}
                       busy={locked}
+                      colours={palette}
                       onPick={(colour) => playSelected(colour)}
                     />
                   </div>
@@ -443,7 +475,13 @@ export default function UnoLiveTable({
             )}
 
             {phase === 'revealed' && (
-              <UnoRoundSummary table={table} playersById={playersById} demoRound={demoRound} />
+              <UnoRoundSummary
+                table={table}
+                playersById={playersById}
+                demoRound={demoRound}
+                pointsOf={(hand) => variant.pointsOf(hand, table.side ?? 'light')}
+                side={tableSide}
+              />
             )}
           </>
         ) : (

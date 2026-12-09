@@ -1,4 +1,4 @@
-import { colourOfCode, type UnoCard } from '../core/cards';
+import { cardPoints, colourOfCode, type UnoCard } from '../core/cards';
 import { matchesOpenCard } from '../core/matching';
 import type { UnoDrawPenalty, UnoPlayContext, UnoVariantRules } from '../core/types';
 import { buildClassicDeck, CLASSIC_HAND_SIZE } from './deck';
@@ -32,5 +32,7 @@ export const classicUnoRules: UnoVariantRules = {
   isLegalPlay: isLegalClassicPlay,
   penaltyFor: classicPenaltyFor,
   isOut: (hand) => hand.length === 0,
+  canOpenWith: (card) => card.kind !== 'wild-draw-four',
+  scoreHand: (cards) => cards.reduce((total, card) => total + cardPoints(card), 0),
   demoScenario: classicDemoScenario,
 };

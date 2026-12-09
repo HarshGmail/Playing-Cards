@@ -2,22 +2,26 @@
 
 import { Trophy } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
-import { handPoints } from '@/lib/live/uno/core/cards';
-import type { UnoTableView } from '@/lib/live/uno/core/types';
+import type { UnoSide } from '@/lib/live/uno/core/faces';
 import type { PlayersById } from '@/types';
 import UnoCardFace from './UnoCardFace';
+import { frameForSide } from './unoCardFrame';
+import type { UnoTableSurface } from './unoTableVariant';
 
 const AVATAR_SIZE = 32;
 
 interface UnoRoundSummaryProps {
-  table: UnoTableView;
+  table: UnoTableSurface;
   playersById: PlayersById;
   demoRound: boolean;
+  pointsOf: (hand: readonly string[]) => number;
+  side?: UnoSide;
 }
 
-export default function UnoRoundSummary({ table, playersById, demoRound }: UnoRoundSummaryProps) {
+export default function UnoRoundSummary({ table, playersById, demoRound, pointsOf, side }: UnoRoundSummaryProps) {
   const revealed = table.revealedHands ?? {};
   const winnerName = table.winnerId ? (playersById[table.winnerId]?.name ?? 'Player') : null;
+  const frame = side === undefined ? 'black' : frameForSide(side);
   return (
     <section
       aria-label="Round result"
@@ -39,12 +43,12 @@ export default function UnoRoundSummary({ table, playersById, demoRound }: UnoRo
                 <p className="flex items-center justify-between gap-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
                   <span className="truncate">{identity?.name ?? 'Player'}</span>
                   <span className="tabular-nums">
-                    {seat.playerId === table.winnerId ? 0 : handPoints(hand)} pts
+                    {seat.playerId === table.winnerId ? 0 : pointsOf(hand)} pts
                   </span>
                 </p>
                 <div className="mt-1 flex flex-wrap gap-0.5">
                   {hand.map((code, index) => (
-                    <UnoCardFace key={`${code}-${index}`} code={code} size="xs" />
+                    <UnoCardFace key={`${code}-${index}`} code={code} size="xs" frame={frame} side={side} />
                   ))}
                 </div>
               </div>

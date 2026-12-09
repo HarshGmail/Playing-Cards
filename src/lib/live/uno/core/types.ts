@@ -1,6 +1,7 @@
 import type { LiveDemoScenario, LiveGameOptionKey } from '../../engine';
 import type { LiveGameKey } from '../../gameKeys';
 import type { UnoCard, UnoColour, UnoCardKind } from './cards';
+import type { UnoSide } from './faces';
 
 export type UnoDirection = 1 | -1;
 
@@ -19,10 +20,16 @@ export type UnoEffect =
   | 'matched-number'
   | 'matched-symbol'
   | 'skip'
+  | 'skip-everyone'
   | 'reverse'
+  | 'draw-one'
   | 'draw-two'
+  | 'draw-five'
   | 'wild'
+  | 'wild-draw-two'
   | 'wild-draw-four'
+  | 'wild-draw-color'
+  | 'flip'
   | 'uno'
   | 'uno-missed'
   | 'caught'
@@ -52,6 +59,7 @@ export interface UnoPenalty {
   challengeColour: UnoColour | null;
   challengeable: boolean;
   stackable: boolean;
+  untilColour?: UnoColour | null;
 }
 
 export interface UnoDrawn {
@@ -70,6 +78,7 @@ export interface UnoTable {
   hands: Record<string, string[]>;
   drawPile: string[];
   discardPile: string[];
+  side?: UnoSide;
   activeColour: UnoColour | null;
   direction: UnoDirection;
   turnSeat: number;
@@ -93,6 +102,7 @@ export interface UnoPenaltyView {
   targetId: string;
   amount: number;
   source: UnoCardKind;
+  untilColour: UnoColour | null;
 }
 
 export interface UnoOptionsView {
@@ -108,6 +118,7 @@ export interface UnoTableView {
   round: number;
   dealNumber: number;
   moveCount: number;
+  side: UnoSide;
   seats: UnoSeatView[];
   turnPlayerId: string | null;
   direction: UnoDirection;
@@ -136,6 +147,7 @@ export interface UnoDrawPenalty {
   amount: number;
   challengeable: boolean;
   stackable: boolean;
+  drawsUntilColour?: boolean;
 }
 
 export interface UnoVariantRules {
@@ -146,5 +158,7 @@ export interface UnoVariantRules {
   isLegalPlay(card: UnoCard, context: UnoPlayContext): boolean;
   penaltyFor(card: UnoCard): UnoDrawPenalty | null;
   isOut(hand: readonly string[]): boolean;
+  canOpenWith(card: UnoCard): boolean;
+  scoreHand(cards: readonly UnoCard[], side: UnoSide): number;
   demoScenario(playerIds: string[]): LiveDemoScenario | null;
 }

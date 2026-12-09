@@ -17,10 +17,15 @@ describe('supportsOnlinePlay', () => {
     expect(supportsOnlinePlay('other', 'Uno')).toBe(true);
   });
 
+  it('offers online play for UNO Flip', () => {
+    expect(supportsOnlinePlay('other', 'UNO Flip')).toBe(true);
+  });
+
   it('lists every registered key', () => {
     expect(registeredLiveGameKeys()).toContain('least-showdown');
     expect(registeredLiveGameKeys()).toContain('least-count');
     expect(registeredLiveGameKeys()).toContain('uno');
+    expect(registeredLiveGameKeys()).toContain('uno-flip');
   });
 });
 
