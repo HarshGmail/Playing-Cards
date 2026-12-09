@@ -16,7 +16,7 @@ interface HandFanProps {
   cards: ShowdownCardCode[];
   selected: ShowdownCardCode[];
   highlighted: ShowdownCardCode[];
-  jokerRank: ShowdownRank;
+  jokerRank: ShowdownRank | null;
   interactive: boolean;
   onToggle: (card: ShowdownCardCode) => void;
   onReorder: (cards: ShowdownCardCode[]) => void;

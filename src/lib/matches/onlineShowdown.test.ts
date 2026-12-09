@@ -34,6 +34,7 @@ vi.mock('@/lib/db/collections', () => ({
     replaceOne: replaceRoundHistory,
     createIndexes: createRoundHistoryIndexes,
   }),
+  getLiveGames: async () => ({}),
 }));
 vi.mock('./service', () => ({
   MatchServiceError: FakeMatchServiceError,

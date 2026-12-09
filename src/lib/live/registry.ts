@@ -1,10 +1,11 @@
 import { ObjectId } from 'mongodb';
 import type { ShowdownTable } from '@/lib/domain/onlineShowdown';
-import { getMatches, getOnlineShowdownGames } from '@/lib/db/collections';
+import { getLiveGames, getMatches, getOnlineShowdownGames } from '@/lib/db/collections';
 import { liveGameKeyFor } from '@/lib/games/playMode';
 import { saveRoundHistory } from '@/lib/matches/onlineShowdownHistory';
 import { MatchServiceError } from '@/lib/matches/service';
 import { isLiveGameKey, type LiveGameKey } from './gameKeys';
+import { leastCountEngine } from './leastCount/engine';
 import { leastShowdownEngine } from './leastShowdown/engine';
 import type { LiveGameStore, LiveRoundEnded } from './service';
 
@@ -23,8 +24,14 @@ const leastShowdownStore: LiveGameStore = {
 
 export const LEAST_SHOWDOWN_LIVE_STORE = leastShowdownStore;
 
+const leastCountStore: LiveGameStore = {
+  engine: leastCountEngine,
+  collection: getLiveGames,
+};
+
 const SERVER_LIVE_GAMES: Record<LiveGameKey, LiveGameStore> = {
   'least-showdown': leastShowdownStore,
+  'least-count': leastCountStore,
 };
 
 export function liveStoreFor(key: string | null | undefined): LiveGameStore | null {

@@ -162,3 +162,42 @@ Not yet settled — decide these before building rule-aware features:
   scoring time — does it count at face value (10 if the tiplu is a King, etc.) or zero?
 - **Running out of deck.** What if the closed deck is exhausted before anyone shows —
   reshuffle the discard pile, or end the round and score everyone?
+
+## Live play decisions
+
+How the online engine (`src/lib/live/leastCount/`) reads the rules above where the doc is
+silent or open. Each is one reasonable reading; change the engine and this list together.
+
+- **Players.** Live rounds take 2 to 4 players. The rules say 3 to 4; two is accepted so
+  two-player matches and the two-player demo work.
+- **Deal.** Each player gets 13 cards, dealt one at a time from the first seat. The next card
+  is the open pile, the one after is the tiplu, and the rest is the closed deck. The tiplu is
+  held apart from the closed deck, so it can never be drawn or reshuffled.
+- **First player.** Rotates each round as in Least Showdown: seat `(round - 1) mod players`.
+  Play then passes in seat order.
+- **Turn order.** Draw from the open pile or the closed deck, then lay a pure sequence if you
+  hold one, then discard exactly one card. Nothing else is legal in between.
+- **Laying is mandatory.** A pure sequence held after the draw must be laid before the discard.
+  Only one sequence can be laid per round, so a second one in hand is scored as ordinary cards.
+- **Pure sequence.** Exactly four cards of one suit in consecutive rank, ace low or high, no
+  wraparound, no duplicates. Wilds cannot be used because the tiplu is still hidden.
+- **Tiplu reveal.** The player who laid the sequence sees the tiplu privately as soon as their
+  turn's discard is made. This is automatic, not a choice. It is the only time the tiplu is
+  visible before the round ends, and only to that player. The public event says a tiplu was
+  seen but never shows its rank.
+- **Show.** Called at the start of your turn, before drawing. Needs a laid sequence and exactly
+  nine cards that split into three groups with at least one sequence. A show ends the round at
+  once.
+- **Invalid show.** The engine checks the hand. An invalid show is refused with no penalty and
+  nothing changes, so the player keeps playing. The Show button is only enabled when the hand
+  checks out. (The doc's option of play-on, not a penalty or an instant loss.)
+- **Dropping.** Not allowed. Every player plays to the end of the round.
+- **Scoring.** The shower scores 0. A player who laid a sequence but did not show scores the
+  points of their loose cards after the best grouping of the rest of the hand. The laid
+  sequence is free. A player who never laid a sequence scores the face value of all cards.
+- **Loose wilds.** A wild left over at scoring counts at its face value, the same as any card
+  of that rank.
+- **Running out of deck.** When the closed deck is empty, the open pile except its top card is
+  shuffled into a new closed deck. The tiplu is never reshuffled. With at most four players
+  there is always a card to draw.
+- **Deck count.** Always two decks. No deck-count option is offered for Least Count.
