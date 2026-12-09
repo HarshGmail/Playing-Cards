@@ -37,7 +37,7 @@ import MatchSettingsModal from '@/components/match/MatchSettingsModal';
 import EditRoundModal from '@/components/match/EditRoundModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Confetti from '@/components/effects/Confetti';
-import { useMatchCelebration } from '@/components/effects/useMatchCelebration';
+import { useHoldCelebrations, useMatchCelebration } from '@/components/effects/useMatchCelebration';
 import MatchSpotlights from '@/components/match/MatchSpotlights';
 import WaitingForPlayers from '@/components/match/WaitingForPlayers';
 import OnlineTable from '@/components/match/online/OnlineTable';
@@ -102,6 +102,8 @@ export default function MatchPage() {
     !!state?.leaderboard.some(
       (entry) => entry.playerId === user.id && entry.position === 1 && !entry.isDnf
     );
+  const endInProgress = confirmingEnd || endMatchMutation.isPending;
+  useHoldCelebrations(endInProgress);
   const celebrating = useMatchCelebration({
     matchId,
     ready: !loading && !authLoading && !!match && !!state,
@@ -150,8 +152,8 @@ export default function MatchPage() {
   }, [queryClient, matchId]);
 
   const handleEndMatch = () => {
+    setConfirmingEnd(false);
     endMatchMutation.mutate(undefined, {
-      onSuccess: () => setConfirmingEnd(false),
       onError: () =>
         addToast({ type: 'error', message: 'Could not end the match. Try again.' }),
     });
@@ -204,6 +206,7 @@ export default function MatchPage() {
     ])
   );
   const isCreator = !!user && match.creatorId === user.id;
+  const showEndedLayout = match.status === 'ended' && !endInProgress;
   const pendingInvites = match.pendingInvites ?? [];
   // Matches predating the gameType field resolve to Least Count; 'other' games
   // carry a free-text label and have no rules page to link to.
@@ -291,7 +294,7 @@ export default function MatchPage() {
           rounds={rounds}
           rankPreference={match.rankPreference}
           tiebreakers={match.tiebreakers}
-          ended={match.status === 'ended'}
+          ended={showEndedLayout}
           forecast={match.targetRounds ? forecast ?? null : null}
           showdownPanel={roundEntry}
         />
@@ -304,6 +307,7 @@ export default function MatchPage() {
           roster={match.roster}
           rankPreference={match.rankPreference}
           tiebreakers={match.tiebreakers}
+          matchEnded={match.status === 'ended'}
         />
       </>
     );
@@ -453,7 +457,7 @@ export default function MatchPage() {
                 playersById={playersById}
                 rankPreference={match.rankPreference}
                 tiebreakers={match.tiebreakers}
-                ended={match.status === 'ended'}
+                ended={showEndedLayout}
                 forecast={match.targetRounds ? forecast : null}
                 roundEntry={roundEntry}
                 fullscreen={expandedLayout}
@@ -471,7 +475,7 @@ export default function MatchPage() {
               playersById={playersById}
               rankPreference={match.rankPreference}
               tiebreakers={match.tiebreakers}
-              ended={match.status === 'ended'}
+              ended={showEndedLayout}
               forecast={match.targetRounds ? forecast : null}
               roundEntry={roundEntry}
               canAddRound={canEnterRounds && canScoreRound}
@@ -519,15 +523,15 @@ export default function MatchPage() {
         roster={match.roster}
         rankPreference={match.rankPreference}
         tiebreakers={match.tiebreakers}
+        matchEnded={match.status === 'ended'}
       />
 
       <ConfirmDialog
         open={confirmingEnd}
         title="End this match?"
         message="No more rounds can be added afterward."
-        confirmLabel={endMatchMutation.isPending ? 'Ending...' : 'End Match'}
+        confirmLabel="End Match"
         destructive
-        busy={endMatchMutation.isPending}
         onConfirm={handleEndMatch}
         onCancel={() => setConfirmingEnd(false)}
       />

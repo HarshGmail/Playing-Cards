@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSpotlightStore } from '@/lib/store/spotlightStore';
 
 const CELEBRATE_PARAM = 'celebrate';
 const CELEBRATE_PARAM_ON = '1';
@@ -42,12 +43,23 @@ function removeCelebrateParam(): void {
   window.history.replaceState(window.history.state, '', url.toString());
 }
 
+export function useHoldCelebrations(held: boolean): void {
+  const setCelebrationsHeld = useSpotlightStore((state) => state.setCelebrationsHeld);
+
+  useEffect(() => {
+    setCelebrationsHeld(held);
+  }, [held, setCelebrationsHeld]);
+
+  useEffect(() => () => setCelebrationsHeld(false), [setCelebrationsHeld]);
+}
+
 export function useMatchCelebration({ matchId, ready, viewerWon }: MatchCelebrationInput): boolean {
   const [celebrating, setCelebrating] = useState(false);
   const handledRef = useRef(false);
+  const celebrationsHeld = useSpotlightStore((state) => state.celebrationsHeld);
 
   useEffect(() => {
-    if (!ready || handledRef.current) return;
+    if (!ready || celebrationsHeld || handledRef.current) return;
     const requestedByLink = hasCelebrateParam();
     const owedForWin = viewerWon && !hasCelebrated(matchId);
     if (!requestedByLink && !owedForWin) return;
@@ -56,7 +68,7 @@ export function useMatchCelebration({ matchId, ready, viewerWon }: MatchCelebrat
     if (viewerWon) markCelebrated(matchId);
     if (requestedByLink) removeCelebrateParam();
     setCelebrating(true);
-  }, [matchId, ready, viewerWon]);
+  }, [matchId, ready, viewerWon, celebrationsHeld]);
 
   return celebrating;
 }
