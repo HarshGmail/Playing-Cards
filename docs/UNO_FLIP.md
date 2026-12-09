@@ -15,6 +15,11 @@ harsher **Dark Side**. A Flip card turns the whole game over. 2–10 players.
 | Wild | 4 | Wild | 4 |
 | Wild Draw Two | 4 | Wild Draw Color | 4 |
 
+```uno
+R7/P7
+One card, two sides: a red 7 on the Light Side (white border) and a pink 7 on the Dark Side (black border)
+```
+
 ## Setup
 
 1. Turn every card so all the Light Sides face the same way.
@@ -51,6 +56,11 @@ When a **Flip** card is played:
 
 Play continues on the new side until someone plays another Flip.
 
+```uno
+RK/PK
+Each side of a Flip card is a Flip. Playing either side turns the whole table over
+```
+
 ## Light Side action cards
 
 | Card | What it does | Can be played on |
@@ -62,6 +72,11 @@ Play continues on the new side until someone plays another Flip.
 | **Wild** | You choose the colour (it can be the current one). | Anything |
 | **Wild Draw Two** | You choose the colour; next player draws 2 and misses their turn. | Only when you hold **no card of the current colour** |
 
+```uno
+BI GR YS RK W W2
+Light Side action cards: Draw One, Reverse, Skip, Flip, Wild and Wild Draw Two
+```
+
 ## Dark Side action cards
 
 | Card | What it does | Can be played on |
@@ -72,6 +87,11 @@ Play continues on the new side until someone plays another Flip.
 | **Flip** | Flip back to the Light Side. | Same colour or another Flip |
 | **Wild** | You choose the colour. | Anything |
 | **Wild Draw Color** | You choose a colour; the next player keeps drawing until they draw that colour, however many cards it takes, and misses their turn. | Only when you hold **no card of the current colour** |
+
+```uno
+PV OR UE PK WD
+Dark Side action cards: Draw Five, Reverse, Skip Everyone, Flip and Wild Draw Color
+```
 
 ### Challenging Wild Draw Two and Wild Draw Color
 
@@ -109,6 +129,11 @@ purple, and every number keeps its value. Each Light action pairs with one Dark 
 Draw Five, Reverse with Reverse, Skip with Skip Everyone, Flip with Flip, Wild with Wild and Wild
 Draw Two with Wild Draw Color. That gives 72 number pairs, 32 coloured action pairs and 8 wild pairs.
 In the codes, `R7/P7` is a red 7 on the Light Side with a pink 7 on the Dark Side.
+
+```uno
+BI/PV W2/WD W/W
+Paired faces: Draw One with Draw Five, Wild Draw Two with Wild Draw Color, and Wild with Wild
+```
 
 **Opening card.** Draw One works as normal: the first player draws 1 and misses the turn. Flip is
 treated like Wild Draw Two: it goes back into the deck and another card is turned up, so every

@@ -25,15 +25,22 @@ export function parseCardToken(token: string): ShowdownCardCode | null {
   return `${rank}${DOC_SUIT_TO_CODE[docSuit]}${DECK_SUFFIX}`;
 }
 
-export function parseCardsBlock(source: string): CardsBlock {
+export interface CardBlockLines {
+  words: string[];
+  caption: string | null;
+}
+
+export function splitCardBlock(source: string): CardBlockLines {
   const [cardLine = '', ...captionLines] = source.trim().split('\n');
-  const tokens = cardLine
-    .split(/\s+/)
-    .filter((text) => text.length > 0)
-    .map((text) => ({ text, code: parseCardToken(text) }));
+  const words = cardLine.split(/\s+/).filter((text) => text.length > 0);
   const caption = captionLines
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .join(' ');
-  return { tokens, caption: caption.length > 0 ? caption : null };
+  return { words, caption: caption.length > 0 ? caption : null };
+}
+
+export function parseCardsBlock(source: string): CardsBlock {
+  const { words, caption } = splitCardBlock(source);
+  return { tokens: words.map((text) => ({ text, code: parseCardToken(text) })), caption };
 }
