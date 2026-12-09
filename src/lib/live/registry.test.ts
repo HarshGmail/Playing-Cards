@@ -44,7 +44,7 @@ describe('server live registry', () => {
   });
 
   it('has no engine for games that are not registered', () => {
-    expect(liveStoreFor('uno')).toBeNull();
+    expect(liveStoreFor('liar-s-uno')).toBeNull();
     expect(liveStoreFor(undefined)).toBeNull();
   });
 
@@ -68,7 +68,7 @@ describe('server live registry', () => {
     findMatch.mockResolvedValueOnce({
       _id: new ObjectId(MATCH_ID),
       gameType: 'other',
-      gameLabel: 'Uno',
+      gameLabel: "Liar's UNO",
     });
     expect(await codeOf(() => liveStoreForMatch(MATCH_ID))).toBe('NOT_ONLINE');
   });
