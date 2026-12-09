@@ -24,10 +24,20 @@ card in your hand. 2–10 players.
 
 The player to the dealer's left goes first, and play moves to the left.
 
+```uno
+back R7
+The draw pile is face down. The top card of the discard pile is face up
+```
+
 ## A turn
 
 Match the top card of the discard pile by **number, colour or symbol**. On a red 7 you may
 play any red card or any 7. A Wild can be played on anything.
+
+```uno
+R7 R2 B7 G1
+On a red 7, the red 2 matches by colour and the blue 7 by number. The green 1 does not match
+```
 
 - **Can't match?** Draw one card. If it can be played, you may play it straight away;
   otherwise play passes to the next player.
@@ -47,6 +57,16 @@ pile.
 | **Wild** | You choose the colour that continues play (it can be the current one). Playable even if you hold other playable cards. | Anything |
 | **Wild Draw Four** | You choose the colour, and the next player draws 4 and misses their turn. | Only when you hold **no card of the current colour** (matching numbers or action cards are fine) |
 
+```uno
+BD GR YS
+Draw Two, Reverse and Skip. Each can be played on its own colour or on another card of its kind
+```
+
+```uno
+W W4
+A Wild goes on anything. A Wild Draw Four needs no card of the current colour in your hand
+```
+
 ### Challenging a Wild Draw Four
 
 If you think a Wild Draw Four was played on you illegally, you may challenge. The player who
@@ -54,6 +74,11 @@ played it shows you their hand:
 
 - **Guilty** (they had a card of the current colour): they draw the 4 instead of you.
 - **Innocent:** you draw the 4 **plus 2 more** (6 in total).
+
+```uno
+W4
+Guilty: the player who played it draws 4. Innocent: you draw 6
+```
 
 ## Starting on an action card
 
@@ -64,6 +89,11 @@ played it shows you their hand:
 | Skip | The first player is skipped; the next player starts. |
 | Wild | The first player chooses the colour. |
 | Wild Draw Four | Put it back in the deck and turn over another card. |
+
+```uno
+BD GR YS W
+Turned up first: Draw Two, Reverse, Skip or Wild. A Wild Draw Four goes back into the deck instead
+```
 
 ## Calling UNO
 

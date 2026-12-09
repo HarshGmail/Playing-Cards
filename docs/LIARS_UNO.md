@@ -17,6 +17,11 @@ are, truthfully or not. Anyone can call your bluff. 2–6 players.
 **Liar's Cards** have a white circle in their corners. Every action card is a Liar's Card,
 except the Wild Liar's Challenge.
 
+```uno
+R5 LR5
+A Regular card (left) is played face up. A Liar's Card (right) has white circles in its corners and is played face down
+```
+
 ## Setup
 
 1. The dealer shuffles and deals **7 cards** to each player. The rest is the **draw pile**.
@@ -40,6 +45,11 @@ With a Liar's Card you can tell the truth, or bluff with any Liar's Card at any 
 must be **plausible**: you can only claim a card that would be a legal play. On a green 5 you
 could claim any green card, any 5, or a Wild Draw Four.
 
+```uno
+GR B5 W4
+Legal claims on a green 5: a green card, a 5 of any colour, or a Wild Draw Four
+```
+
 You may **never** play a Regular Card face down. If you are challenged and it turns out to be
 a Regular Card, take it back and draw **6**, even if what you claimed was true.
 
@@ -53,6 +63,11 @@ starts. The card is revealed:
 | **Truth** | The challenger draws 1. The card's effect still happens. |
 | **Lie** | The bluffer takes the card back and draws 1. The claimed effect is cancelled. |
 | **Nobody challenges** | The card counts as whatever was claimed, including its action. |
+
+```uno
+back
+Played face down: the others see only the claim, not the card
+```
 
 ## Drawing
 
@@ -73,9 +88,24 @@ Unchallenged claims trigger these; caught bluffs cancel them.
 | **Skip** | Next player misses their turn. It cannot be countered with your own Skip. |
 | **Wild Draw Four** | Choose the colour. Next player draws 4 and misses their turn. No restriction on when it can be played. |
 
+```uno
+LBD LGR LYS LW4
+Liar's Cards with the actions above: Draw Two, Reverse, Skip and Wild Draw Four. Each is played face down
+```
+
+```uno
+Y0 B7
+A 0 passes every hand on. A 7 swaps your hand with a player you choose
+```
+
 ### Wild Liar's Challenge
 
 Always played **face up**.
+
+```uno
+WL
+Wild Liar's Challenge: played face up, and always playable, like a Wild
+```
 
 1. Choose a colour.
 2. Every other player puts one card face down and claims it is that colour. If they have

@@ -1,6 +1,9 @@
 import { isValidElement, type ReactNode } from 'react';
 import PlayingCard from '@/components/match/online/PlayingCard';
+import UnoCardBack from '@/components/match/live/uno/UnoCardBack';
+import UnoCardFace from '@/components/match/live/uno/UnoCardFace';
 import { parseCardsBlock, parseCardToken, type CardToken } from '@/lib/cards/cardTokens';
+import { parseUnoCardsBlock, type UnoCardToken } from '@/lib/cards/unoCardTokens';
 
 type CardTokenRenderer = (source: string) => ReactNode;
 
@@ -20,22 +23,66 @@ function CardTokenView({ token }: { token: CardToken }) {
   return <PlayingCard code={token.code} size={BLOCK_CARD_SIZE} />;
 }
 
-function renderCardsBlock(source: string): ReactNode {
-  const { tokens, caption } = parseCardsBlock(source);
+function UnoTokenView({ token }: { token: UnoCardToken }) {
+  switch (token.kind) {
+    case 'back':
+      return <UnoCardBack size={BLOCK_CARD_SIZE} />;
+    case 'face':
+      return (
+        <UnoCardFace
+          code={token.code}
+          size={BLOCK_CARD_SIZE}
+          liar={token.liar}
+          centre={token.centre ?? undefined}
+          label={token.label ?? undefined}
+        />
+      );
+    case 'flip':
+      return (
+        <div className="flex gap-1">
+          <UnoCardFace code={token.light} size={BLOCK_CARD_SIZE} frame="white" side="light" />
+          <UnoCardFace code={token.dark} size={BLOCK_CARD_SIZE} frame="black" side="dark" />
+        </div>
+      );
+    case 'unknown':
+      return <span className={CHIP_CLASSES}>{token.text}</span>;
+  }
+}
+
+function CardRow({ caption, children }: { caption: string | null; children: ReactNode }) {
   return (
     <figure className={CARD_ROW_CLASSES}>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {tokens.map((token, index) => (
-          <CardTokenView key={`${index}-${token.text}`} token={token} />
-        ))}
-      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">{children}</div>
       {caption && <figcaption className={CARD_ROW_CAPTION_CLASSES}>{caption}</figcaption>}
     </figure>
   );
 }
 
+function renderCardsBlock(source: string): ReactNode {
+  const { tokens, caption } = parseCardsBlock(source);
+  return (
+    <CardRow caption={caption}>
+      {tokens.map((token, index) => (
+        <CardTokenView key={`${index}-${token.text}`} token={token} />
+      ))}
+    </CardRow>
+  );
+}
+
+function renderUnoBlock(source: string): ReactNode {
+  const { tokens, caption } = parseUnoCardsBlock(source);
+  return (
+    <CardRow caption={caption}>
+      {tokens.map((token, index) => (
+        <UnoTokenView key={`${index}-${token.text}`} token={token} />
+      ))}
+    </CardRow>
+  );
+}
+
 export const cardTokenRenderers: Record<string, CardTokenRenderer> = {
   cards: renderCardsBlock,
+  uno: renderUnoBlock,
 };
 
 function languageOf(className: string | undefined): string | null {

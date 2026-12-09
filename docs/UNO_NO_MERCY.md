@@ -52,6 +52,11 @@ Example: a +4 is played on you and you stack a +6 on top. The next player must n
 **10**, unless they can stack a +6 or higher. This continues until someone can't play a Draw
 card that equals or beats the last one, and that player takes the whole penalty.
 
+```uno
+RF W6 W10
+A Draw Four, a Wild Draw Six stacked on it, then a Wild Draw Ten. The next player takes 20 unless they can stack
+```
+
 ### Mercy rule
 
 If you ever hold **25 or more cards**, you are **out of the game**. Set your hand aside until
@@ -67,6 +72,11 @@ carries on in the current order.
 Play a 0 of any colour and **every** player passes their hand to the next player in the
 current direction of play.
 
+```uno
+G7 Y0
+A 7 swaps hands with a player you choose. A 0 passes every hand along the direction of play
+```
+
 ## Action cards
 
 | Card | What it does |
@@ -78,6 +88,16 @@ current direction of play.
 | **Discard All** | Discard every card in your hand of the Discard All's colour, tucked underneath it. |
 | **Skip Everyone** | Skip all the other players and take another turn. |
 
+```uno
+RF BD GS RE YR RA
+The coloured action cards: Draw Four, Draw Two, Skip, Skip Everyone, Reverse and Discard All
+```
+
+```uno
+RA R3 R9 B4
+Your hand with a red Discard All: playing it tucks the red 3 and red 9 under it, and the blue 4 stays in your hand
+```
+
 ### Wild cards
 
 | Card | What it does |
@@ -86,6 +106,16 @@ current direction of play.
 | **Wild Draw Six** | Next player draws 6 and misses their turn. |
 | **Wild Draw Ten** | Next player draws 10 and misses their turn. |
 | **Wild Color Roulette** | The next player names a colour, then turns over cards from the draw pile one at a time until they hit that colour (Wild cards don't count). They keep every card turned over and miss their turn. |
+
+```uno
+WR4 W6 W10
+Wild Reverse Draw Four, Wild Draw Six and Wild Draw Ten
+```
+
+```uno
+WC
+Wild Color Roulette: the next player names a colour and turns cards over until one has it. They keep them all and miss their turn
+```
 
 ## Calling UNO
 
