@@ -98,3 +98,59 @@ next player still draws.
 
 Scoring is up to your table. Agree how you score each round, then pick **Highest score
 wins** or **Lowest score wins** when you create the match.
+
+## Live play: decisions
+
+This section records how the live game (`src/lib/live/uno/flip/`) settles what the rules leave open.
+
+**Card faces.** The real pairing is not published, so each physical card pairs its faces by a fixed
+rule (`flip/deck.ts`). Colours pair red with pink, yellow with teal, green with orange and blue with
+purple, and every number keeps its value. Each Light action pairs with one Dark action: Draw One with
+Draw Five, Reverse with Reverse, Skip with Skip Everyone, Flip with Flip, Wild with Wild and Wild
+Draw Two with Wild Draw Color. That gives 72 number pairs, 32 coloured action pairs and 8 wild pairs.
+In the codes, `R7/P7` is a red 7 on the Light Side with a pink 7 on the Dark Side.
+
+**Opening card.** Draw One works as normal: the first player draws 1 and misses the turn. Flip is
+treated like Wild Draw Two: it goes back into the deck and another card is turned up, so every
+round starts on the Light Side.
+
+**Flipping.** The discard pile turns over, so the Flip goes to the bottom and the card that was at
+the bottom becomes the open card. The draw pile turns over too (its order reverses, the same way).
+Hands keep their order and only their side changes. The colour in play becomes the open card's colour
+on the new side. If that card is a Wild, the next player chooses a colour before anyone plays.
+
+**Going out on a Flip.** The flip still happens, and the round is scored on the side it ends on.
+
+**Penalties.** Draw One and Draw Five cannot be stacked. Wild Draw Two and Wild Draw Color cannot be
+stacked either. Wild Draw Color makes the target draw until the chosen colour turns up, then they
+miss the turn. Going out with a penalty card still makes the next player draw, and a Wild Draw Color
+going out draws until the colour turns up.
+
+**Challenges.** Guilty and innocent work as written. The app checks the challenged hand itself and
+does not show it, so the hidden faces stay private. Only the outcome is shown.
+
+**Visibility.** Your own hand shows the faces in play, and never its other sides. Each opponent's
+cards show you their other side: the Dark Side while the Light Side is in play, and the Light Side
+while the Dark Side is in play. The draw pile shows the other side of its top card. Hidden faces are
+never sent to any player.
+
+**Scoring.** The app uses the published UNO Flip values (UltraBoardGames' official rules summary),
+counted on the side the round ends on. The winner scores 0.
+
+| Card | Light Side | Dark Side |
+| --- | --- | --- |
+| Number | face value | face value |
+| Draw One | 10 | — |
+| Draw Five | — | 20 |
+| Reverse | 20 | 20 |
+| Skip | 20 | — |
+| Skip Everyone | — | 30 |
+| Flip | 20 | 20 |
+| Wild | 40 | 40 |
+| Wild Draw Two | 50 | — |
+| Wild Draw Color | — | 60 |
+
+**Reverse and Skip Everyone.** With two players Reverse works like a Skip. Skip Everyone skips every
+other player, so the turn comes back to the player who played it.
+
+**Player count.** The rules allow 2 to 10 players. The demo supports 2 to 6, like the other demos.

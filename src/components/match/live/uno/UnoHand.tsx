@@ -1,6 +1,9 @@
 'use client';
 
+import type { UnoSide } from '@/lib/live/uno/core/faces';
+import SideTurn from './SideTurn';
 import UnoCardFace, { type UnoFace } from './UnoCardFace';
+import { frameForSide } from './unoCardFrame';
 import { unoCardLabel } from './unoCopy';
 
 const SELECTED_LIFT_CLASS = '-translate-y-4';
@@ -20,6 +23,7 @@ interface UnoHandProps {
   interactive: boolean;
   onSelect: (code: string) => void;
   faceOf?: (code: string) => UnoFace;
+  side?: UnoSide;
 }
 
 const plainFace = (code: string): UnoFace => ({ code });
@@ -31,38 +35,44 @@ export default function UnoHand({
   interactive,
   onSelect,
   faceOf = plainFace,
+  side,
 }: UnoHandProps) {
   const overlap = overlapFor(hand.length);
+  const frame = side === undefined ? 'black' : frameForSide(side);
   return (
     <div className="flex min-h-[6.5rem] items-end justify-center px-2 pt-4 sm:min-h-[7.5rem]">
-      <div className="flex items-end justify-center">
-        {hand.map((code, index) => {
-          const isSelected = selected === code;
-          const isPlayable = interactive && playable.includes(code);
-          const face = faceOf(code);
-          return (
-            <button
-              key={`${code}-${index}`}
-              type="button"
-              onClick={() => onSelect(code)}
-              disabled={!interactive}
-              aria-pressed={isSelected}
-              aria-label={`${face.label ?? unoCardLabel(code)}${isPlayable ? ', playable' : ''}${isSelected ? ', selected' : ''}`}
-              className={`${index === 0 ? '' : overlap} rounded-lg transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 disabled:cursor-default ${
-                isSelected ? SELECTED_LIFT_CLASS : interactive ? HOVER_LIFT_CLASS : ''
-              }`}
-            >
-              <UnoCardFace
-                {...face}
-                size="hand"
-                selected={isSelected}
-                playable={isPlayable}
-                dimmed={interactive && !isPlayable}
-              />
-            </button>
-          );
-        })}
-      </div>
+      <SideTurn key={side ?? 'classic'} side={side}>
+        <div className="flex items-end justify-center">
+          {hand.map((code, index) => {
+            const isSelected = selected === code;
+            const isPlayable = interactive && playable.includes(code);
+            const face = faceOf(code);
+            return (
+              <button
+                key={`${code}-${index}`}
+                type="button"
+                onClick={() => onSelect(code)}
+                disabled={!interactive}
+                aria-pressed={isSelected}
+                aria-label={`${face.label ?? unoCardLabel(code)}${isPlayable ? ', playable' : ''}${isSelected ? ', selected' : ''}`}
+                className={`${index === 0 ? '' : overlap} rounded-lg transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 disabled:cursor-default ${
+                  isSelected ? SELECTED_LIFT_CLASS : interactive ? HOVER_LIFT_CLASS : ''
+                }`}
+              >
+                <UnoCardFace
+                  {...face}
+                  size="hand"
+                  selected={isSelected}
+                  playable={isPlayable}
+                  dimmed={interactive && !isPlayable}
+                  frame={frame}
+                  side={side}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </SideTurn>
     </div>
   );
 }

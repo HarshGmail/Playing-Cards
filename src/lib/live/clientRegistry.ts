@@ -4,6 +4,7 @@ import OnlineTable from '@/components/match/online/OnlineTable';
 import UnoLiveTable from '@/components/match/live/uno/UnoLiveTable';
 import NoMercyLiveTable from '@/components/match/live/uno/noMercy/NoMercyLiveTable';
 import LiarsLiveTable from '@/components/match/live/uno/liars/LiarsLiveTable';
+import UnoFlipLiveTable from '@/components/match/live/uno/flip/UnoFlipLiveTable';
 import { isLiveGameKey, type LiveGameKey } from './gameKeys';
 import type { LiveTableProps } from './tableProps';
 
@@ -13,6 +14,7 @@ const CLIENT_LIVE_TABLES: Record<LiveGameKey, ComponentType<LiveTableProps>> = {
   uno: UnoLiveTable,
   'uno-no-mercy': NoMercyLiveTable,
   'liar-s-uno': LiarsLiveTable,
+  'uno-flip': UnoFlipLiveTable,
 };
 
 export function liveTableFor(key: string | null | undefined): ComponentType<LiveTableProps> | null {

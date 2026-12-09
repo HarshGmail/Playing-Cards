@@ -1,5 +1,5 @@
 import { parseUnoCard, type UnoCard } from './cards';
-import { openCardOf, currentPlayerId, handOf } from './table';
+import { activeCodeOf, activeHandOf, currentPlayerId, handOf, openCardOf, sideOf } from './table';
 import type {
   UnoOptionsView,
   UnoTable,
@@ -24,8 +24,8 @@ function canPlayNow(
 function playableCodesFor(rules: UnoVariantRules, table: UnoTable, viewerId: string): string[] {
   if (table.winnerId !== null || table.colourChoice !== null) return [];
   if (currentPlayerId(table) !== viewerId) return [];
-  const hand = handOf(table, viewerId);
-  const candidates = table.drawn ? hand.filter((code) => code === table.drawn?.code) : hand;
+  const hand = activeHandOf(table, viewerId);
+  const candidates = table.drawn ? [activeCodeOf(table, table.drawn.code)] : hand;
   return candidates.filter((code) => {
     const card = parseUnoCard(code);
     return card !== null && canPlayNow(rules, table, hand, card);
@@ -62,6 +62,7 @@ export function viewForUnoPlayer(
     round: table.round,
     dealNumber: table.dealNumber,
     moveCount: table.moveCount,
+    side: sideOf(table),
     seats: table.seats.map((playerId) => ({
       playerId,
       cardCount: handOf(table, playerId).length,
@@ -70,20 +71,26 @@ export function viewForUnoPlayer(
     turnPlayerId: over ? null : currentPlayerId(table),
     direction: table.direction,
     activeColour: table.activeColour,
-    openCard: table.discardPile[table.discardPile.length - 1],
+    openCard: activeCodeOf(table, table.discardPile[table.discardPile.length - 1]),
     drawPileCount: table.drawPile.length,
     colourChoicePlayerId: table.colourChoice,
     penalty: table.penalty
-      ? { targetId: table.penalty.targetId, amount: table.penalty.amount, source: table.penalty.source }
+      ? {
+          targetId: table.penalty.targetId,
+          amount: table.penalty.amount,
+          source: table.penalty.source,
+          untilColour: table.penalty.untilColour ?? null,
+        }
       : null,
     caughtOffenderId: table.caughtWindow?.offenderId ?? null,
-    drawnCard: viewer !== null && table.drawn?.playerId === viewer ? table.drawn.code : null,
-    hand: viewer ? handOf(table, viewer) : [],
+    drawnCard:
+      viewer !== null && table.drawn?.playerId === viewer ? activeCodeOf(table, table.drawn.code) : null,
+    hand: viewer ? activeHandOf(table, viewer) : [],
     playable,
     options: optionsFor(table, viewer, playable.length),
     winnerId: table.winnerId,
     revealedHands: over
-      ? Object.fromEntries(table.seats.map((playerId) => [playerId, handOf(table, playerId)]))
+      ? Object.fromEntries(table.seats.map((playerId) => [playerId, activeHandOf(table, playerId)]))
       : null,
     lastEvent: table.lastEvent,
   };

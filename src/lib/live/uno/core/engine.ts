@@ -3,11 +3,12 @@ import type {
   LiveGameEngine,
   LiveRoundScores,
 } from '../../engine';
-import { handPoints } from './cards';
+import { cardPoints, type UnoCard } from './cards';
 import { applyUnoAction } from './actions';
+import type { UnoSide } from './faces';
+import { activeCardsOf, sideOf } from './table';
 import { unoActionSchema } from './schema';
 import { startUnoRound } from './start';
-import { handOf } from './table';
 import { viewForUnoPlayer } from './view';
 import type { UnoAction, UnoTable, UnoTableView, UnoVariantRules } from './types';
 
@@ -23,13 +24,19 @@ export function coachTriggersOf(table: UnoTable): LiveCoachTrigger[] {
   return triggers;
 }
 
-export function roundScoresOf(table: UnoTable): LiveRoundScores | null {
+function scoreHandOf(rules: UnoVariantRules, cards: readonly UnoCard[], side: UnoSide): number {
+  if (rules.scoreHand) return rules.scoreHand(cards, side);
+  return cards.reduce((total, card) => total + cardPoints(card), 0);
+}
+
+export function roundScoresFor(rules: UnoVariantRules, table: UnoTable): LiveRoundScores | null {
   if (table.winnerId === null) return null;
+  const side = sideOf(table);
   return {
     enteredBy: table.winnerId,
     entries: table.seats.map((playerId) => ({
       playerId,
-      value: handPoints(handOf(table, playerId)),
+      value: scoreHandOf(rules, activeCardsOf(table, playerId), side),
     })),
   };
 }
@@ -46,7 +53,7 @@ export function createUnoEngine(
       applyUnoAction(rules, table, playerId, action, randomBelow),
     viewForPlayer: (table, viewerId) => viewForUnoPlayer(rules, table, viewerId),
     isRoundOver: (table) => table.winnerId !== null,
-    roundScores: roundScoresOf,
+    roundScores: (table) => roundScoresFor(rules, table),
     activeCoachTriggers: coachTriggersOf,
     demoScenario: (playerIds) => rules.demoScenario(playerIds),
   };

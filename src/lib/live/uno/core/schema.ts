@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { UNO_COLOURS, isUnoCardCode } from './cards';
+import { UNO_ALL_COLOURS, isUnoCardCode } from './cards';
 
-const colourSchema = z.enum(UNO_COLOURS);
+const colourSchema = z.enum(UNO_ALL_COLOURS);
 
 const cardCodeSchema = z.string().refine(isUnoCardCode, 'Unknown card');
 

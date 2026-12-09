@@ -10,6 +10,7 @@ import { leastShowdownEngine } from './leastShowdown/engine';
 import { unoClassicEngine } from './uno/classic/engine';
 import { unoNoMercyEngine } from './uno/noMercy/engine';
 import { liarsEngine } from './uno/liars/engine';
+import { unoFlipEngine } from './uno/flip/engine';
 import type { LiveGameStore, LiveRoundEnded } from './service';
 
 const leastShowdownStore: LiveGameStore = {
@@ -47,12 +48,18 @@ const liarsStore: LiveGameStore = {
   collection: getLiveGames,
 };
 
+const unoFlipStore: LiveGameStore = {
+  engine: unoFlipEngine,
+  collection: getLiveGames,
+};
+
 const SERVER_LIVE_GAMES: Record<LiveGameKey, LiveGameStore> = {
   'least-showdown': leastShowdownStore,
   'least-count': leastCountStore,
   uno: unoStore,
   'uno-no-mercy': unoNoMercyStore,
   'liar-s-uno': liarsStore,
+  'uno-flip': unoFlipStore,
 };
 
 export function liveStoreFor(key: string | null | undefined): LiveGameStore | null {

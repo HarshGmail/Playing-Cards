@@ -52,6 +52,10 @@ export function drawCards(
   return { drawn, piles, reshuffled };
 }
 
+export function turnPileOver(codes: readonly string[]): string[] {
+  return [...codes].reverse();
+}
+
 export function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
   return [...items.slice(0, index), item, ...items.slice(index)];
 }

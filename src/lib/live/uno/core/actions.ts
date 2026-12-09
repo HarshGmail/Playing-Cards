@@ -2,19 +2,23 @@ import type { RandomBelow } from '@/lib/cards/shuffle';
 import {
   colourOfCode,
   isWildKind,
-  parseUnoCard,
   type UnoCard,
   type UnoCardKind,
   type UnoColour,
 } from './cards';
 import { matchOf, matchesOpenCard, type UnoMatch } from './matching';
-import { drawCards, drawOne } from './piles';
+import { drawCards, drawOne, type UnoPiles } from './piles';
+import { turnSidesOver } from './sides';
 import {
+  activeCardOf,
+  activeCodeOf,
+  activeHandOf,
   advanceTurn,
   currentPlayerId,
   handOf,
   illegal,
   openCardOf,
+  paletteOf,
   playerAtSteps,
   removeFirst,
   withHand,
@@ -23,6 +27,7 @@ import {
 import type {
   UnoAction,
   UnoDirection,
+  UnoDrawPenalty,
   UnoEffect,
   UnoEvent,
   UnoPenalty,
@@ -43,6 +48,19 @@ interface Received {
   reshuffled: boolean;
 }
 
+interface PenaltyDraw {
+  amount: number;
+  untilColour?: UnoColour | null;
+}
+
+interface PenaltyArgs {
+  targetId: string;
+  playedById: string;
+  challengeColour: UnoColour | null;
+  carriedAmount: number;
+  chosenColour: UnoColour | null;
+}
+
 const CHALLENGE_LOSS_EXTRA_CARDS = 2;
 const CAUGHT_DRAW_COUNT = 2;
 const TWO_PLAYER_TABLE = 2;
@@ -56,8 +74,12 @@ const MATCH_EFFECT: Record<UnoMatch, UnoEffect> = {
 };
 
 const PENALTY_EFFECT: Partial<Record<UnoCardKind, UnoEffect>> = {
+  'draw-one': 'draw-one',
   'draw-two': 'draw-two',
+  'draw-five': 'draw-five',
+  'wild-draw-two': 'wild-draw-two',
   'wild-draw-four': 'wild-draw-four',
+  'wild-draw-color': 'wild-draw-color',
 };
 
 function outcome(
@@ -74,6 +96,11 @@ function reshuffleEffects(reshuffled: boolean): UnoEffect[] {
 
 function opposite(direction: UnoDirection): UnoDirection {
   return direction === 1 ? -1 : 1;
+}
+
+function pushPenaltyEffect(kind: UnoCardKind, effects: UnoEffect[]) {
+  const effect = PENALTY_EFFECT[kind];
+  if (effect) effects.push(effect);
 }
 
 export function assertSeated(table: UnoTable, playerId: string) {
@@ -97,13 +124,48 @@ function assertCanPlay(table: UnoTable, card: UnoCard) {
   }
 }
 
-function assertColour(card: UnoCard, colour: UnoColour | undefined) {
+function assertInPalette(table: UnoTable, colour: UnoColour) {
+  if (!paletteOf(table).includes(colour)) {
+    throw illegal('COLOUR_NOT_IN_PALETTE', 'That colour is not on the side in play.');
+  }
+}
+
+function assertColourChoice(table: UnoTable, card: UnoCard, colour: UnoColour | undefined) {
   if (isWildKind(card.kind) && colour === undefined) {
     throw illegal('COLOUR_REQUIRED', 'Choose a colour for the wild card.');
   }
   if (!isWildKind(card.kind) && colour !== undefined) {
     throw illegal('COLOUR_NOT_ALLOWED', 'Only wild cards take a colour.');
   }
+  if (colour !== undefined) assertInPalette(table, colour);
+}
+
+function storedCardFor(table: UnoTable, playerId: string, activeCode: string): string {
+  const matches = handOf(table, playerId).filter((code) => activeCodeOf(table, code) === activeCode);
+  if (matches.length === 0) throw illegal('CARD_NOT_IN_HAND', 'That card is not in your hand.');
+  if (!table.drawn) return matches[0];
+  if (activeCodeOf(table, table.drawn.code) !== activeCode) {
+    throw illegal('DRAWN_CARD_ONLY', 'You may only play the card you just drew, or pass.');
+  }
+  return table.drawn.code;
+}
+
+function receiveCodes(
+  table: UnoTable,
+  playerId: string,
+  codes: string[],
+  piles: UnoPiles,
+  reshuffled: boolean
+): Received {
+  return {
+    table: {
+      ...withHand(table, playerId, [...handOf(table, playerId), ...codes]),
+      drawPile: piles.drawPile,
+      discardPile: piles.discardPile,
+      unoCalled: withoutPlayer(table.unoCalled, playerId),
+    },
+    reshuffled,
+  };
 }
 
 function receiveCards(
@@ -113,14 +175,55 @@ function receiveCards(
   randomBelow: RandomBelow
 ): Received {
   const drawn = drawCards(table, playerId, count, randomBelow);
+  return receiveCodes(table, playerId, drawn.drawn, drawn.piles, drawn.reshuffled);
+}
+
+function receiveUntilColour(
+  table: UnoTable,
+  playerId: string,
+  colour: UnoColour,
+  randomBelow: RandomBelow
+): Received {
+  let piles: UnoPiles = { drawPile: table.drawPile, discardPile: table.discardPile };
+  const drawn: string[] = [];
+  let reshuffled = false;
+  let matched = false;
+  while (!matched) {
+    const result = drawOne(piles, randomBelow);
+    reshuffled = reshuffled || result.reshuffled;
+    piles = { drawPile: result.drawPile, discardPile: result.discardPile };
+    if (result.code === null) break;
+    drawn.push(result.code);
+    matched = activeCardOf(table, result.code)?.colour === colour;
+  }
+  return receiveCodes(table, playerId, drawn, piles, reshuffled);
+}
+
+function receivePenalty(
+  table: UnoTable,
+  playerId: string,
+  penalty: PenaltyDraw,
+  extraCards: number,
+  randomBelow: RandomBelow
+): Received {
+  const untilColour = penalty.untilColour ?? null;
+  if (untilColour === null) return receiveCards(table, playerId, penalty.amount + extraCards, randomBelow);
+  const untilDrawn = receiveUntilColour(table, playerId, untilColour, randomBelow);
+  if (extraCards === 0) return untilDrawn;
+  const extra = receiveCards(untilDrawn.table, playerId, extraCards, randomBelow);
+  return { table: extra.table, reshuffled: untilDrawn.reshuffled || extra.reshuffled };
+}
+
+function penaltyFor(rule: UnoDrawPenalty, source: UnoCardKind, args: PenaltyArgs): UnoPenalty {
   return {
-    table: {
-      ...withHand(table, playerId, [...handOf(table, playerId), ...drawn.drawn]),
-      drawPile: drawn.piles.drawPile,
-      discardPile: drawn.piles.discardPile,
-      unoCalled: withoutPlayer(table.unoCalled, playerId),
-    },
-    reshuffled: drawn.reshuffled,
+    targetId: args.targetId,
+    playedById: args.playedById,
+    amount: args.carriedAmount + rule.amount,
+    source,
+    challengeColour: args.challengeColour,
+    challengeable: rule.challengeable,
+    stackable: rule.stackable,
+    untilColour: rule.drawsUntilColour ? args.chosenColour : null,
   };
 }
 
@@ -137,6 +240,10 @@ function applyCardEffects(
     effects.push('skip');
     return outcome(advanceTurn(next, SKIP_STEPS), effects, playerAtSteps(table, SINGLE_STEP));
   }
+  if (card.kind === 'skip-everyone') {
+    effects.push('skip-everyone');
+    return outcome(next, effects);
+  }
   if (card.kind === 'reverse') {
     effects.push('reverse');
     if (table.seats.length === TWO_PLAYER_TABLE) {
@@ -148,75 +255,54 @@ function applyCardEffects(
   const penaltyRule = rules.penaltyFor(card);
   if (penaltyRule) {
     const target = playerAtSteps(table, SINGLE_STEP);
-    const penaltyEffect = PENALTY_EFFECT[card.kind];
-    if (penaltyEffect) effects.push(penaltyEffect);
-    const carried = table.penalty?.amount ?? 0;
-    const penalty: UnoPenalty = {
+    pushPenaltyEffect(card.kind, effects);
+    const penalty = penaltyFor(penaltyRule, card.kind, {
       targetId: target,
       playedById: playerId,
-      amount: carried + penaltyRule.amount,
-      source: card.kind,
       challengeColour: previousColour,
-      challengeable: penaltyRule.challengeable,
-      stackable: penaltyRule.stackable,
-    };
+      carriedAmount: table.penalty?.amount ?? 0,
+      chosenColour: next.activeColour,
+    });
     return outcome({ ...advanceTurn(next, SINGLE_STEP), penalty }, effects, target);
   }
   return outcome(advanceTurn(next, SINGLE_STEP), effects);
 }
 
-function playCard(
+function finishRound(
   rules: UnoVariantRules,
   table: UnoTable,
+  played: UnoTable,
   playerId: string,
-  action: PlayAction,
+  card: UnoCard,
+  previousColour: UnoColour | null,
+  effects: UnoEffect[],
   randomBelow: RandomBelow
 ): Outcome {
-  assertTurn(table, playerId);
-  const hand = handOf(table, playerId);
-  if (!hand.includes(action.card)) throw illegal('CARD_NOT_IN_HAND', 'That card is not in your hand.');
-  if (table.drawn && action.card !== table.drawn.code) {
-    throw illegal('DRAWN_CARD_ONLY', 'You may only play the card you just drew, or pass.');
-  }
-  const card = parseUnoCard(action.card);
-  if (!card) throw illegal('INVALID_CARD', 'That is not a known card.');
-  assertCanPlay(table, card);
-  assertColour(card, action.colour);
-  const remaining = removeFirst(hand, action.card);
-  if (action.uno && remaining.length !== 1) {
-    throw illegal('UNO_NOT_LAST_CARD', 'Call UNO on your second-to-last card.');
-  }
-  const openCard = openCardOf(table);
-  const previousColour = table.activeColour;
-  const effects: UnoEffect[] = [];
-  const match = matchOf(card, openCard, previousColour);
-  if (match && !isWildKind(card.kind)) effects.push(MATCH_EFFECT[match]);
-  if (isWildKind(card.kind)) effects.push('wild');
+  effects.push('went-out');
+  const penaltyRule = rules.penaltyFor(card);
+  if (!penaltyRule) return outcome({ ...played, winnerId: playerId }, effects);
+  const target = playerAtSteps(table, SINGLE_STEP);
+  pushPenaltyEffect(card.kind, effects);
+  const penalty = penaltyFor(penaltyRule, card.kind, {
+    targetId: target,
+    playedById: playerId,
+    challengeColour: previousColour,
+    carriedAmount: 0,
+    chosenColour: played.activeColour,
+  });
+  const received = receivePenalty(played, target, penalty, 0, randomBelow);
+  effects.push(...reshuffleEffects(received.reshuffled));
+  return outcome({ ...received.table, winnerId: playerId }, effects, target);
+}
 
-  const played: UnoTable = {
-    ...withHand(table, playerId, remaining),
-    discardPile: [...table.discardPile, action.card],
-    activeColour: isWildKind(card.kind) ? (action.colour ?? null) : card.colour,
-    drawn: null,
-    penalty: null,
-    unoCalled: withoutPlayer(table.unoCalled, playerId),
-  };
-
-  if (rules.isOut(remaining)) {
-    effects.push('went-out');
-    const penaltyRule = rules.penaltyFor(card);
-    if (!penaltyRule) return outcome({ ...played, winnerId: playerId }, effects);
-    const target = playerAtSteps(table, SINGLE_STEP);
-    const penaltyEffect = PENALTY_EFFECT[card.kind];
-    if (penaltyEffect) effects.push(penaltyEffect);
-    const received = receiveCards(played, target, penaltyRule.amount, randomBelow);
-    effects.push(...reshuffleEffects(received.reshuffled));
-    return outcome({ ...received.table, winnerId: playerId }, effects, target);
-  }
-
-  const result = applyCardEffects(rules, table, playerId, card, previousColour, played, effects);
-  if (remaining.length !== 1) return result;
-  if (action.uno) {
+function callUnoOrWindow(
+  result: Outcome,
+  playerId: string,
+  remainingCount: number,
+  unoCalled: boolean
+): Outcome {
+  if (remainingCount !== 1) return result;
+  if (unoCalled) {
     return outcome(
       { ...result.table, unoCalled: [...result.table.unoCalled, playerId] },
       [...result.effects, 'uno'],
@@ -230,6 +316,47 @@ function playCard(
   );
 }
 
+function playCard(
+  rules: UnoVariantRules,
+  table: UnoTable,
+  playerId: string,
+  action: PlayAction,
+  randomBelow: RandomBelow
+): Outcome {
+  assertTurn(table, playerId);
+  const stored = storedCardFor(table, playerId, action.card);
+  const card = activeCardOf(table, stored);
+  if (!card) throw illegal('INVALID_CARD', 'That is not a known card.');
+  assertCanPlay(table, card);
+  assertColourChoice(table, card, action.colour);
+  const remaining = removeFirst(handOf(table, playerId), stored);
+  if (action.uno && remaining.length !== 1) {
+    throw illegal('UNO_NOT_LAST_CARD', 'Call UNO on your second-to-last card.');
+  }
+  const openCard = openCardOf(table);
+  const previousColour = table.activeColour;
+  const effects: UnoEffect[] = [];
+  const match = matchOf(card, openCard, previousColour);
+  if (match && !isWildKind(card.kind)) effects.push(MATCH_EFFECT[match]);
+  if (isWildKind(card.kind)) effects.push('wild');
+  if (card.kind === 'flip') effects.push('flip');
+
+  const played: UnoTable = {
+    ...withHand(table, playerId, remaining),
+    discardPile: [...table.discardPile, stored],
+    activeColour: isWildKind(card.kind) ? (action.colour ?? null) : card.colour,
+    drawn: null,
+    penalty: null,
+    unoCalled: withoutPlayer(table.unoCalled, playerId),
+  };
+
+  const resolved = rules.isOut(remaining)
+    ? finishRound(rules, table, played, playerId, card, previousColour, effects, randomBelow)
+    : applyCardEffects(rules, table, playerId, card, previousColour, played, effects);
+  const sided = card.kind === 'flip' ? { ...resolved, table: turnSidesOver(resolved.table) } : resolved;
+  return callUnoOrWindow(sided, playerId, remaining.length, action.uno === true);
+}
+
 function drawAction(
   rules: UnoVariantRules,
   table: UnoTable,
@@ -238,7 +365,7 @@ function drawAction(
 ): Outcome {
   assertTurn(table, playerId);
   if (table.penalty) {
-    const received = receiveCards(table, playerId, table.penalty.amount, randomBelow);
+    const received = receivePenalty(table, playerId, table.penalty, 0, randomBelow);
     return outcome(
       advanceTurn({ ...received.table, penalty: null }, SINGLE_STEP),
       ['drew-penalty', ...reshuffleEffects(received.reshuffled)]
@@ -250,17 +377,20 @@ function drawAction(
   if (pile.code === null) {
     return outcome(advanceTurn(table, SINGLE_STEP), ['drew-unplayable', ...reshuffle]);
   }
-  const card = parseUnoCard(pile.code);
-  const hand = [...handOf(table, playerId), pile.code];
   const received: UnoTable = {
-    ...withHand(table, playerId, hand),
+    ...withHand(table, playerId, [...handOf(table, playerId), pile.code]),
     drawPile: pile.drawPile,
     discardPile: pile.discardPile,
     unoCalled: withoutPlayer(table.unoCalled, playerId),
   };
+  const card = activeCardOf(table, pile.code);
   const playable =
     card !== null &&
-    rules.isLegalPlay(card, { hand, openCard: openCardOf(table), activeColour: table.activeColour });
+    rules.isLegalPlay(card, {
+      hand: activeHandOf(received, playerId),
+      openCard: openCardOf(table),
+      activeColour: table.activeColour,
+    });
   if (playable) {
     return outcome({ ...received, drawn: { playerId, code: pile.code } }, ['drew-playable', ...reshuffle]);
   }
@@ -275,34 +405,24 @@ function passAction(table: UnoTable, playerId: string): Outcome {
   return outcome(advanceTurn({ ...table, drawn: null }, SINGLE_STEP), ['passed']);
 }
 
-function challengeAction(
-  table: UnoTable,
-  playerId: string,
-  randomBelow: RandomBelow
-): Outcome {
+function challengeAction(table: UnoTable, playerId: string, randomBelow: RandomBelow): Outcome {
   assertTurn(table, playerId);
   const penalty = table.penalty;
   if (!penalty || !penalty.challengeable || penalty.targetId !== playerId) {
     throw illegal('NOTHING_TO_CHALLENGE', 'There is no card to challenge.');
   }
-  const offenderHand = handOf(table, penalty.playedById);
   const guilty =
     penalty.challengeColour !== null &&
-    offenderHand.some((code) => colourOfCode(code) === penalty.challengeColour);
+    activeHandOf(table, penalty.playedById).some((code) => colourOfCode(code) === penalty.challengeColour);
   if (guilty) {
-    const received = receiveCards(table, penalty.playedById, penalty.amount, randomBelow);
+    const received = receivePenalty(table, penalty.playedById, penalty, 0, randomBelow);
     return outcome(
       { ...received.table, penalty: null },
       ['challenge-guilty', ...reshuffleEffects(received.reshuffled)],
       penalty.playedById
     );
   }
-  const received = receiveCards(
-    table,
-    playerId,
-    penalty.amount + CHALLENGE_LOSS_EXTRA_CARDS,
-    randomBelow
-  );
+  const received = receivePenalty(table, playerId, penalty, CHALLENGE_LOSS_EXTRA_CARDS, randomBelow);
   return outcome(
     advanceTurn({ ...received.table, penalty: null }, SINGLE_STEP),
     ['challenge-innocent', ...reshuffleEffects(received.reshuffled)],
@@ -326,6 +446,7 @@ function chooseColourAction(table: UnoTable, playerId: string, colour: UnoColour
   if (table.colourChoice !== playerId) {
     throw illegal('NO_COLOUR_CHOICE', 'No colour choice is waiting for you.');
   }
+  assertInPalette(table, colour);
   return outcome({ ...table, activeColour: colour, colourChoice: null }, ['colour-chosen']);
 }
 
