@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { MotionConfig, motion } from 'framer-motion';
 import { Shuffle, X } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
@@ -67,13 +68,42 @@ export default function RevealPanel({
   dealControl,
   onClose,
 }: RevealPanelProps) {
+  const [isMounted, setIsMounted] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const verdict = verdictCopy(reveal, playersById);
   const verdictClasses = reveal.correct ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white';
 
-  return (
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  if (!isMounted) return null;
+
+  return createPortal(
     <MotionConfig reducedMotion="user">
       <motion.div
-        className="absolute inset-0 z-40 flex items-end justify-center bg-gray-950/60 p-2 sm:items-center sm:p-4"
+        role="presentation"
+        onClick={onClose}
+        className="fixed inset-0 z-[70] flex items-end justify-center bg-gray-950/60 sm:items-center sm:p-4"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -82,15 +112,18 @@ export default function RevealPanel({
           role="dialog"
           aria-modal="true"
           aria-labelledby="reveal-title"
-          className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-gray-800"
-          initial={{ y: 40 }}
+          onClick={(event) => event.stopPropagation()}
+          className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-gray-800 sm:max-h-[90dvh] sm:w-[min(92vw,48rem)] sm:max-w-3xl sm:rounded-2xl"
+          initial={{ y: '100%' }}
           animate={{ y: 0 }}
+          exit={{ y: '100%' }}
         >
-          <div className="flex items-center justify-between px-4 pt-3">
+          <div className="flex shrink-0 items-center justify-between px-4 pt-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               Round {round} · Showdown
             </p>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close round result"
@@ -100,7 +133,7 @@ export default function RevealPanel({
             </button>
           </div>
           <motion.div
-            className={`mx-4 mt-2 rounded-xl px-4 py-3 text-center ${verdictClasses}`}
+            className={`mx-4 mt-2 shrink-0 rounded-xl px-4 py-3 text-center ${verdictClasses}`}
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={VERDICT_SPRING}
@@ -111,13 +144,16 @@ export default function RevealPanel({
             <p className="text-sm opacity-90">{verdict.detail}</p>
           </motion.div>
 
-          <ul className="divide-y divide-gray-100 px-4 py-2 dark:divide-gray-700/60">
+          <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 lg:grid lg:grid-cols-2 lg:gap-x-6">
             {showerFirst(seats, reveal.showerId).map((playerId, rowIndex) => {
               const identity = playersById[playerId];
               const isShower = playerId === reveal.showerId;
               const penalised = isShower && !reveal.correct;
               return (
-                <li key={playerId} className="py-3">
+                <li
+                  key={playerId}
+                  className="min-w-0 border-b border-gray-100 py-3 last:border-b-0 dark:border-gray-700/60"
+                >
                   <div className="mb-2 flex items-center gap-2">
                     <Avatar
                       name={identity?.name ?? 'Player'}
@@ -147,7 +183,7 @@ export default function RevealPanel({
                       {reveal.scores[playerId]}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5" style={{ perspective: 800 }}>
+                  <div className="flex flex-wrap gap-1" style={{ perspective: 800 }}>
                     {sortShowdownHand(reveal.hands[playerId] ?? []).map((card, cardIndex) => (
                       <motion.div
                         key={card}
@@ -172,10 +208,13 @@ export default function RevealPanel({
             })}
           </ul>
 
-          <div className="border-t border-gray-100 p-4 dark:border-gray-700/60">{dealControl}</div>
+          <div className="shrink-0 border-t border-gray-100 p-4 dark:border-gray-700/60">
+            {dealControl}
+          </div>
         </motion.div>
       </motion.div>
-    </MotionConfig>
+    </MotionConfig>,
+    document.body
   );
 }
 
