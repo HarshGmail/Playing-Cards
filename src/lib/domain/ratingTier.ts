@@ -5,11 +5,16 @@ export interface TierThreshold {
   below: number;
 }
 
+export const BRONZE_CEILING = 1000;
+export const SILVER_CEILING = 1150;
+export const GOLD_CEILING = 1250;
+export const PLATINUM_CEILING = 1320;
+
 export const TIER_THRESHOLDS: TierThreshold[] = [
-  { name: 'Bronze', below: 1100 },
-  { name: 'Silver', below: 1250 },
-  { name: 'Gold', below: 1400 },
-  { name: 'Platinum', below: 1550 },
+  { name: 'Bronze', below: BRONZE_CEILING },
+  { name: 'Silver', below: SILVER_CEILING },
+  { name: 'Gold', below: GOLD_CEILING },
+  { name: 'Platinum', below: PLATINUM_CEILING },
 ];
 
 export const TOP_TIER: RatingTierName = 'Diamond';

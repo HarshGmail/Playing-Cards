@@ -19,9 +19,9 @@ describe('tierRanges', () => {
   it('formats open and closed ranges', () => {
     const [bronze, silver] = tierRanges();
     const diamond = tierRanges().at(-1)!;
-    expect(formatTierRange(bronze)).toBe('Below 1100');
-    expect(formatTierRange(silver)).toBe('1100–1249');
-    expect(formatTierRange(diamond)).toBe('1550+');
+    expect(formatTierRange(bronze)).toBe('Below 1000');
+    expect(formatTierRange(silver)).toBe('1000–1149');
+    expect(formatTierRange(diamond)).toBe('1320+');
   });
 });
 
