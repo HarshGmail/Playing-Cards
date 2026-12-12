@@ -201,13 +201,18 @@ export function topCardOf(discard: Discard): ShowdownCardCode {
   return discard.cards[discard.cards.length - 1];
 }
 
+function cardsThatMatchOpenRank(discard: Discard): ShowdownCardCode[] {
+  if (discard.kind !== 'sequence') return discard.cards;
+  return [discard.cards[0]];
+}
+
 export function discardMatchesOpenCard(
   discard: Discard,
   openCard: ShowdownCardCode | null
 ): boolean {
   if (openCard === null) return false;
   const openRank = rankOf(openCard);
-  return discard.cards.some((card) => rankOf(card) === openRank);
+  return cardsThatMatchOpenRank(discard).some((card) => rankOf(card) === openRank);
 }
 
 export function canPickUpOpenCard(openCard: ShowdownCardCode | null): boolean {

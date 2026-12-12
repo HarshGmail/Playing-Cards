@@ -82,8 +82,13 @@ describe('Least Showdown legal actions', () => {
     expect(legal.some((action) => action.type === 'put-down')).toBe(true);
   });
 
-  it('excludes every candidate the engine would reject', () => {
-    everyRejectedCandidateThrows(leastShowdownEngine, showdownTable(), ALICE);
+  it('offers every candidate, because each one follows the engine rule', () => {
+    const table = showdownTable();
+    const candidateKeys = (leastShowdownEngine.candidateActions?.(table, ALICE) ?? []).map(
+      actionKeyOf
+    );
+    const legalKeys = legalActionsFor(leastShowdownEngine, table, ALICE).map(actionKeyOf);
+    expect(legalKeys).toEqual(candidateKeys);
   });
 
   it('offers nothing to a player who is not on turn', () => {

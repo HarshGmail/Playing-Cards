@@ -55,7 +55,8 @@ you still put the King down and take the top card of the closed deck instead.
 ### Matching the open card
 
 If what you put down is the **same rank as the open card**, you may end your turn straight
-away without picking. Or you can still pick as usual: the open card (the one that was on top
+away without picking. For a sequence, the rule is the same but only its lowest card counts:
+`8♠ 9♠ 10♠` onto an open 8 ends the turn, while onto an open 9 or 10 it does not. Or you can still pick as usual: the open card (the one that was on top
 before your put-down, unless it is the 7♥) or the top of the closed deck. If Harsh puts a Queen
 down and Vinay, playing next, also has a Queen, Vinay puts it on top. He can end his turn
 there, or take Harsh's Queen back, or draw from the closed deck.
@@ -79,8 +80,9 @@ Three of a kind: three Js go down together
   — three 10s cannot. If they match the open card's rank (three Qs on an open Q), you may end
   your turn without picking, or still pick as usual.
 - **Sequence:** three cards in a row of the **same suit**, such as `7♦ 8♦ 9♦`, can go
-  down together. If the open card matches the sequence — `7♦ 8♦ 9♦` onto an open 7 — you may
-  end your turn without picking, or still pick as usual.
+  down together. A sequence matches the open card only when the open card has the rank of
+  the sequence's **lowest** card. `7♦ 8♦ 9♦` onto an open 7 matches, so you may end your turn
+  without picking, or still pick as usual. Onto an open 8 or 9 it does not match: you must pick.
 - **Identical pair:** when more than one deck is in play, the same card can turn up
   twice — two `9♦`, for example. If you hold both, you can put them down together and
   shed both at once.
@@ -96,6 +98,11 @@ A sequence of the same suit
 ```cards
 9♦ 9♦
 An identical pair: two 9♦ from two decks, shed together
+```
+
+```cards
+8♠ 9♠ 10♠
+Onto an open 8: the turn ends without a pick. Onto an open 9 or 10: you must pick
 ```
 
 ## Special cards
