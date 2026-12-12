@@ -154,6 +154,91 @@ export const DATASET_COLUMNS: Record<DatasetKey, ColumnDefinition[]> = {
   ],
 };
 
+export const ONLINE_MOVE_REGRET_COLUMN = 'regret';
+
+const OPTIONAL_COLUMNS: Partial<Record<DatasetKey, ColumnDefinition[]>> = {
+  rounds: [column('game', 'text', 'Game key of the match the score belongs to')],
+  online_moves: [
+    column(ONLINE_MOVE_REGRET_COLUMN, 'decimal', 'Points lost against the best move; blank for a Show'),
+  ],
+};
+
 export function headersOf(dataset: DatasetKey): string[] {
   return DATASET_COLUMNS[dataset].map((definition) => definition.name);
+}
+
+export function exportableColumnsOf(dataset: DatasetKey): ColumnDefinition[] {
+  return [...DATASET_COLUMNS[dataset], ...(OPTIONAL_COLUMNS[dataset] ?? [])];
+}
+
+export function optionalColumnsOf(dataset: DatasetKey): ColumnDefinition[] {
+  return OPTIONAL_COLUMNS[dataset] ?? [];
+}
+
+export function isNumericColumn(definition: ColumnDefinition): boolean {
+  return definition.type === 'integer' || definition.type === 'decimal';
+}
+
+export const SORT_ORDERS = ['asc', 'desc'] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+
+export const AGGREGATE_FUNCTIONS = ['count', 'sum', 'avg', 'min', 'max'] as const;
+export type AggregateFunction = (typeof AGGREGATE_FUNCTIONS)[number];
+
+export interface AggregateSpec {
+  column: string;
+  fn: AggregateFunction;
+}
+
+export type FilterName =
+  | 'player'
+  | 'opponent'
+  | 'matchIds'
+  | 'until'
+  | 'dealFrom'
+  | 'dealTo'
+  | 'roundFrom'
+  | 'roundTo'
+  | 'outcome'
+  | 'minRegret'
+  | 'maxRegret';
+
+const MATCH_LEVEL_FILTERS: FilterName[] = ['matchIds', 'until', 'player', 'opponent'];
+
+export const DATASET_FILTERS: Record<DatasetKey, FilterName[]> = {
+  matches: [...MATCH_LEVEL_FILTERS, 'outcome'],
+  rounds: [...MATCH_LEVEL_FILTERS, 'roundFrom', 'roundTo'],
+  standings: [...MATCH_LEVEL_FILTERS],
+  online_deals: [...MATCH_LEVEL_FILTERS, 'dealFrom', 'dealTo', 'roundFrom', 'roundTo', 'outcome'],
+  online_moves: [
+    ...MATCH_LEVEL_FILTERS,
+    'dealFrom',
+    'dealTo',
+    'outcome',
+    'minRegret',
+    'maxRegret',
+  ],
+  move_quality: [...MATCH_LEVEL_FILTERS, 'minRegret', 'maxRegret'],
+  player_stats: [],
+  records: ['matchIds', 'until', 'player'],
+  milestones: [],
+};
+
+export const DATASET_OUTCOMES: Partial<Record<DatasetKey, string[]>> = {
+  matches: ['won', 'lost', 'dnf'],
+  online_deals: ['show_correct', 'show_wrong', 'no_show'],
+  online_moves: ['show', 'pick_open', 'pick_closed', 'no_pick'],
+};
+
+export const REGRET_COLUMN_BY_DATASET: Partial<Record<DatasetKey, string>> = {
+  move_quality: 'avg_regret',
+  online_moves: ONLINE_MOVE_REGRET_COLUMN,
+};
+
+export function acceptedFiltersOf(dataset: DatasetKey): string[] {
+  return [
+    ...(dataset === 'milestones' ? [] : ['game']),
+    ...(MATCH_FILTERABLE_DATASETS.has(dataset) ? ['matchId', 'since'] : []),
+    ...DATASET_FILTERS[dataset],
+  ];
 }

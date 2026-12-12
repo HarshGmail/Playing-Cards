@@ -127,3 +127,90 @@ describe('describe_data tool', () => {
     expect(String(text).split('\n')[0]).toBe('dataset,column,type,meaning');
   });
 });
+
+describe('export_data advanced input schema', () => {
+  it('accepts a list of games and rejects a list with a bad game', () => {
+    expect(exportSchema.safeParse({ dataset: 'matches', game: ['uno', 'least-count'] }).success).toBe(
+      true
+    );
+    expect(exportSchema.safeParse({ dataset: 'matches', game: ['uno', 'Least Count'] }).success).toBe(
+      false
+    );
+  });
+
+  it('caps matchIds at 50 and rejects an empty list', () => {
+    const ids = Array.from({ length: 51 }, (_, index) => `id${index}`);
+    expect(exportSchema.safeParse({ dataset: 'matches', matchIds: ids }).success).toBe(false);
+    expect(exportSchema.safeParse({ dataset: 'matches', matchIds: [] }).success).toBe(false);
+    expect(exportSchema.safeParse({ dataset: 'matches', matchIds: ['abc'] }).success).toBe(true);
+  });
+
+  it('keeps round and deal numbers at 1 or more and regret at 0 or more', () => {
+    expect(exportSchema.safeParse({ dataset: 'rounds', roundFrom: 0 }).success).toBe(false);
+    expect(exportSchema.safeParse({ dataset: 'online_deals', dealTo: 3 }).success).toBe(true);
+    expect(exportSchema.safeParse({ dataset: 'online_moves', minRegret: -1 }).success).toBe(false);
+  });
+
+  it('accepts only asc or desc for order and only the aggregate functions', () => {
+    expect(exportSchema.safeParse({ dataset: 'rounds', order: 'up' }).success).toBe(false);
+    expect(exportSchema.safeParse({ dataset: 'rounds', order: 'desc' }).success).toBe(true);
+    expect(
+      exportSchema.safeParse({ dataset: 'rounds', aggregate: [{ column: 'score', fn: 'median' }] })
+        .success
+    ).toBe(false);
+    expect(
+      exportSchema.safeParse({ dataset: 'rounds', aggregate: [{ column: 'score', fn: 'avg' }] })
+        .success
+    ).toBe(true);
+  });
+
+  it('rejects an until that is not a date', () => {
+    expect(exportSchema.safeParse({ dataset: 'matches', until: 'someday' }).success).toBe(false);
+  });
+});
+
+describe('export_data advanced handler', () => {
+  beforeEach(() => {
+    vi.mocked(exportData).mockClear();
+  });
+
+  it('passes a query only when an advanced argument is given', async () => {
+    await mcpTools.export_data.handler(CONTEXT, exportSchema.parse({ dataset: 'rounds' }));
+
+    expect(vi.mocked(exportData).mock.calls[0][0]).not.toHaveProperty('query');
+  });
+
+  it('passes filters, projection and aggregation through as a query', async () => {
+    const args = exportSchema.parse({
+      dataset: 'rounds',
+      player: 'fred',
+      until: '2026-03-31',
+      groupBy: ['player_username'],
+      aggregate: [{ column: 'score', fn: 'avg' }],
+    });
+
+    await mcpTools.export_data.handler(CONTEXT, args);
+
+    expect(exportData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewerId: 'viewer-id',
+        query: {
+          player: 'fred',
+          until: new Date('2026-04-01T00:00:00Z'),
+          groupBy: ['player_username'],
+          aggregate: [{ column: 'score', fn: 'avg' }],
+        },
+      })
+    );
+  });
+});
+
+describe('describe_filters tool', () => {
+  it('takes no input and returns the filter table as CSV text', async () => {
+    expect(z.object(mcpTools.describe_filters.inputSchema).parse({})).toEqual({});
+
+    const text = await mcpTools.describe_filters.handler(CONTEXT, {});
+
+    expect(String(text).split('\n')[0]).toBe('dataset,filters,outcomes,optional_columns');
+  });
+});

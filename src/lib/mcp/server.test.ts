@@ -36,6 +36,7 @@ const EXPECTED_TOOLS = [
   'list_my_matches',
   'end_match',
   'describe_data',
+  'describe_filters',
   'export_data',
   'live_view',
   'live_legal_actions',

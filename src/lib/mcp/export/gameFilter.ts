@@ -14,3 +14,11 @@ export function gameKeyMatchesFilter(gameKey: string, filter: string): boolean {
   if (filter === OTHER_GAMES_FILTER) return !NAMED_GAME_KEYS.includes(gameKey);
   return gameKey === filter;
 }
+
+export function gameKeyMatchesAny(gameKey: string, filters: readonly string[]): boolean {
+  return filters.some((filter) => gameKeyMatchesFilter(gameKey, filter));
+}
+
+export function includesAllGames(filters: readonly string[]): boolean {
+  return filters.includes(ALL_GAMES_FILTER);
+}

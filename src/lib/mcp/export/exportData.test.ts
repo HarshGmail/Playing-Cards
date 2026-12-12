@@ -35,6 +35,8 @@ const store = vi.hoisted(() => {
     return Object.entries(condition).every(([operator, operand]) => {
       if (operator === '$gte')
         return (normalise(value) as number) >= (normalise(operand) as number);
+      if (operator === '$lt')
+        return (normalise(value) as number) < (normalise(operand) as number);
       if (operator === '$in')
         return (operand as unknown[]).some((item) => normalise(item) === normalise(value));
       throw new Error(`Unsupported operator ${operator}`);
@@ -78,9 +80,18 @@ const store = vi.hoisted(() => {
   return { state, fakeCollection };
 });
 
+vi.mock('@/lib/domain/moveQuality', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/domain/moveQuality')>();
+  return { ...actual, moveQualityForRound: vi.fn(actual.moveQualityForRound) };
+});
+
 vi.mock('@/lib/db/collections', () => ({
   getMatches: async () => store.fakeCollection(() => store.state.matches),
   getScores: async () => store.fakeCollection(() => store.state.scores),
+  getUsers: async () =>
+    store.fakeCollection(() =>
+      Object.entries(store.state.users).map(([id, user]) => ({ _id: id, username: user.username }))
+    ),
   getOnlineShowdownRounds: async () => store.fakeCollection(() => store.state.onlineRounds),
   getPlayerStats: async () => store.fakeCollection(() => store.state.playerStats),
   getLiveGames: async () => {
@@ -109,6 +120,8 @@ vi.mock('@/lib/stats/identities', () => ({
 const { exportData } = await import('./exportData');
 const { McpToolError } = await import('@/lib/mcp/errors');
 const { encodeCursor } = await import('./cursor');
+const { headersOf } = await import('./dictionary');
+const { moveQualityForRound } = await import('@/lib/domain/moveQuality');
 
 const VIEWER = 'viewer-id';
 const FRIEND = 'friend-id';
@@ -672,5 +685,668 @@ describe('exportData contents and paging', () => {
     expect(cell(firstMove, 'penalty_cards')).toBe('KS3C');
     expect(cell(showMove, 'seat_username')).toBe('fred');
     expect(cell(showMove, 'pick')).toBe('show');
+  });
+});
+
+const FIXED_MATCH_ID = '65a0000000000000000000a1';
+
+describe('exportData compatibility', () => {
+  beforeEach(() => {
+    store.state.friendsOf = {};
+    store.state.users = {
+      [VIEWER]: { name: 'Vera', username: 'vera', profilePicUrl: null },
+      [FRIEND]: { name: 'Fred', username: 'fred', profilePicUrl: null },
+    };
+    store.state.matches = [];
+    store.state.scores = [];
+    store.state.onlineRounds = [];
+    store.state.playerStats = [];
+  });
+
+  it('writes the original rounds layout for a plain call', async () => {
+    const match = makeMatch({
+      _id: new ObjectId(FIXED_MATCH_ID),
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER),
+      roundsPlayed: 1,
+    });
+    store.state.matches = [match];
+    store.state.scores = [scoreOf(match._id, 1, VIEWER, 10)];
+
+    const page = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds' });
+
+    expect(page).toEqual({
+      csv: `match_id,round,player_username,score,wrong_show,entered_at\n${FIXED_MATCH_ID},1,vera,10,false,2026-03-01T10:30:00.000Z`,
+      nextCursor: null,
+      rows: 1,
+    });
+  });
+
+  it('gives the same CSV for a default call and a fields list of every default column', async () => {
+    const match = makeMatch({ creatorId: VIEWER, roster: rosterOf(VIEWER, FRIEND), roundsPlayed: 1 });
+    store.state.matches = [match];
+    store.state.scores = [scoreOf(match._id, 1, VIEWER, 4), scoreOf(match._id, 1, FRIEND, 6)];
+
+    const plain = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds' });
+    const explicit = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { fields: headersOf('rounds') },
+    });
+
+    expect(explicit).toEqual(plain);
+  });
+
+  it('gives the same page for an empty query object as for no query', async () => {
+    const match = makeMatch({ creatorId: VIEWER, roster: rosterOf(VIEWER), roundsPlayed: 1 });
+    store.state.matches = [match];
+    store.state.scores = [scoreOf(match._id, 1, VIEWER, 4)];
+
+    const plain = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds', limit: 1 });
+    const emptyQuery = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      limit: 1,
+      query: {},
+    });
+
+    expect(emptyQuery).toEqual(plain);
+  });
+});
+
+function standingOf(userId: string, position: number, total: number) {
+  return {
+    playerId: userId,
+    position,
+    total,
+    gamesWon: 0,
+    roundsPlayed: 1,
+    isDnf: false,
+    isSharedPosition: false,
+  };
+}
+
+describe('exportData filters', () => {
+  let ownWon: ReturnType<typeof makeMatch>;
+  let ownLost: ReturnType<typeof makeMatch>;
+  let ownDnf: ReturnType<typeof makeMatch>;
+  let friendHosted: ReturnType<typeof makeMatch>;
+  let strangerHidden: ReturnType<typeof makeMatch>;
+
+  beforeEach(() => {
+    store.state.friendsOf = { [VIEWER]: [VIEWER, FRIEND] };
+    store.state.users = {
+      [VIEWER]: { name: 'Vera', username: 'vera', profilePicUrl: null },
+      [FRIEND]: { name: 'Fred', username: 'fred', profilePicUrl: null },
+      [OTHER]: { name: 'Oscar', username: 'oscar', profilePicUrl: null },
+      [STRANGER]: { name: 'Sam', username: 'sam-stranger', profilePicUrl: null },
+      [HIDDEN_PLAYER]: { name: 'Hidden', username: 'secret-user', profilePicUrl: null },
+    };
+    ownWon = makeMatch({
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER, FRIEND),
+      createdAt: new Date('2026-03-01T10:00:00Z'),
+      roundsPlayed: 2,
+      standings: [
+        standingOf(VIEWER, 1, 10),
+        standingOf(FRIEND, 2, 20),
+      ],
+    });
+    ownLost = makeMatch({
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER, OTHER),
+      createdAt: new Date('2026-04-01T10:00:00Z'),
+      roundsPlayed: 2,
+      standings: [standingOf(VIEWER, 2, 30), standingOf(OTHER, 1, 12)],
+    });
+    ownDnf = makeMatch({
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER, FRIEND),
+      createdAt: new Date('2026-05-01T10:00:00Z'),
+      gameType: 'other',
+      gameLabel: 'Least Showdown',
+      roundsPlayed: 1,
+      standings: [{ ...standingOf(VIEWER, 2, 15), isDnf: true }, standingOf(FRIEND, 1, 8)],
+    });
+    friendHosted = makeMatch({
+      creatorId: FRIEND,
+      roster: rosterOf(FRIEND, OTHER),
+      createdAt: new Date('2026-06-01T10:00:00Z'),
+      roundsPlayed: 1,
+      standings: [standingOf(FRIEND, 1, 7), standingOf(OTHER, 2, 9)],
+    });
+    strangerHidden = makeMatch({
+      creatorId: STRANGER,
+      roster: rosterOf(STRANGER, HIDDEN_PLAYER),
+      createdAt: new Date('2026-03-15T10:00:00Z'),
+      roundsPlayed: 1,
+      standings: [standingOf(STRANGER, 1, 3), standingOf(HIDDEN_PLAYER, 2, 4)],
+    });
+    store.state.matches = [ownWon, ownLost, ownDnf, friendHosted, strangerHidden];
+    store.state.scores = [
+      scoreOf(ownWon._id, 1, VIEWER, 5),
+      scoreOf(ownWon._id, 1, FRIEND, 9),
+      scoreOf(ownWon._id, 2, VIEWER, 7),
+      scoreOf(ownWon._id, 2, FRIEND, 3),
+      scoreOf(ownDnf._id, 1, FRIEND, 4),
+      scoreOf(strangerHidden._id, 1, STRANGER, 1),
+    ];
+    store.state.onlineRounds = [];
+    store.state.playerStats = [];
+  });
+
+  function matchIdsIn(csv: string): string[] {
+    return csvLines(csv)
+      .slice(1)
+      .map((line) => line.split(',')[0]);
+  }
+
+  it('keeps only the named player rows on rounds', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { player: 'fred' },
+    });
+
+    const rows = csvLines(page.csv).slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((line) => line.split(',')[2] === 'fred')).toBe(true);
+  });
+
+  it('keeps matches where both the player and the opponent played', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { opponent: 'oscar' },
+    });
+
+    expect(matchIdsIn(page.csv)).toEqual([ownLost._id.toString()]);
+  });
+
+  it('treats until as an exclusive bound on creation time', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { until: new Date('2026-04-01T00:00:00Z') },
+    });
+
+    expect(matchIdsIn(page.csv)).toEqual([ownWon._id.toString()]);
+  });
+
+  it('keeps only the listed match ids', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { matchIds: [ownDnf._id.toString(), ownWon._id.toString()] },
+    });
+
+    expect(matchIdsIn(page.csv).sort()).toEqual(
+      [ownDnf._id.toString(), ownWon._id.toString()].sort()
+    );
+  });
+
+  it('accepts a list of games', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      game: ['least-showdown', 'least-count'],
+    });
+
+    expect(page.rows).toBe(4);
+    const onlyShowdown = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      game: ['least-showdown'],
+    });
+    expect(matchIdsIn(onlyShowdown.csv)).toEqual([ownDnf._id.toString()]);
+  });
+
+  it.each([
+    ['won', () => ownWon],
+    ['lost', () => ownLost],
+    ['dnf', () => ownDnf],
+  ])('keeps the matches the viewer finished as %s', async (outcome, expectedMatch) => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { outcome },
+    });
+
+    expect(matchIdsIn(page.csv)).toEqual([expectedMatch()._id.toString()]);
+  });
+
+  it('reads the outcome for the named player instead of the viewer', async () => {
+    const friendWins = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { player: 'fred', outcome: 'won' },
+    });
+    expect(matchIdsIn(friendWins.csv).sort()).toEqual(
+      [ownDnf._id.toString(), friendHosted._id.toString()].sort()
+    );
+
+    const friendLosses = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { player: 'fred', outcome: 'lost' },
+    });
+    expect(matchIdsIn(friendLosses.csv)).toEqual([ownWon._id.toString()]);
+  });
+
+  it('rejects an outcome or regret filter that does not apply to the dataset', async () => {
+    await expect(
+      exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds', query: { outcome: 'won' } })
+    ).rejects.toThrow(/outcome does not apply to rounds/);
+    await expect(
+      exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds', query: { minRegret: 1 } })
+    ).rejects.toThrow(/minRegret does not apply to rounds/);
+  });
+
+  it('rejects an outcome that the dataset does not define', async () => {
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'matches',
+        query: { outcome: 'show_correct' },
+      })
+    ).rejects.toThrow(/outcome must be one of won, lost, dnf for matches/);
+  });
+
+  it('returns no rows for an unknown username, the same as for a stranger', async () => {
+    const unknown = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { player: 'nobody-here' },
+    });
+    const stranger = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { player: 'sam-stranger' },
+    });
+
+    expect(unknown.rows).toBe(0);
+    expect(stranger.rows).toBe(0);
+    expect(stranger.csv).toBe(unknown.csv);
+  });
+
+  it('never reveals a hidden match through a player, opponent or id filter', async () => {
+    const hiddenId = strangerHidden._id.toString();
+    const queries = [
+      { dataset: 'matches' as const, query: { player: 'sam-stranger' } },
+      { dataset: 'matches' as const, query: { player: 'secret-user' } },
+      { dataset: 'rounds' as const, query: { opponent: 'sam-stranger' } },
+      { dataset: 'standings' as const, query: { opponent: 'secret-user', player: 'sam-stranger' } },
+      { dataset: 'rounds' as const, query: { matchIds: [hiddenId] } },
+      { dataset: 'records' as const, query: { player: 'secret-user' } },
+    ];
+
+    for (const { dataset, query } of queries) {
+      const page = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset, query });
+      expect(page.csv, dataset).not.toContain(hiddenId);
+      expect(page.rows, dataset).toBe(0);
+    }
+  });
+
+  it('returns nothing when the opponent is a stranger the viewer never played with', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'matches',
+      query: { opponent: 'sam-stranger' },
+    });
+
+    expect(page.rows).toBe(0);
+    expect(page.csv).not.toContain(ownWon._id.toString());
+  });
+
+  it('keeps the requested columns in the requested order', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { fields: ['player_username', 'score'] },
+    });
+
+    expect(csvLines(page.csv)[0]).toBe('player_username,score');
+    expect(csvLines(page.csv)[1]).toBe('vera,5');
+  });
+
+  it('rejects an unknown column and lists the valid ones', async () => {
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        query: { fields: ['nope'] },
+      })
+    ).rejects.toThrow(/Unknown column nope for rounds\. Valid columns: match_id, round, player_username/);
+  });
+
+  it('sorts by a column and pages with a cursor that keeps the order', async () => {
+    const everything = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { orderBy: 'score', order: 'desc' },
+    });
+    const scores = csvLines(everything.csv)
+      .slice(1)
+      .map((line) => Number(line.split(',')[3]));
+    expect(scores).toEqual([9, 7, 5, 4, 3]);
+
+    const collected: number[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page = await exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        limit: 2,
+        cursor,
+        query: { orderBy: 'score', order: 'desc' },
+      });
+      pages += 1;
+      collected.push(...csvLines(page.csv).slice(1).map((line) => Number(line.split(',')[3])));
+      cursor = page.nextCursor;
+    } while (cursor !== null && pages < 10);
+
+    expect(pages).toBe(3);
+    expect(collected).toEqual(scores);
+  });
+
+  it('refuses a sort cursor that was issued for another ordering', async () => {
+    const first = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      limit: 2,
+      query: { orderBy: 'score', order: 'desc' },
+    });
+
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        limit: 2,
+        cursor: first.nextCursor,
+        query: { orderBy: 'score', order: 'asc' },
+      })
+    ).rejects.toBeInstanceOf(McpToolError);
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        limit: 2,
+        cursor: first.nextCursor,
+      })
+    ).rejects.toBeInstanceOf(McpToolError);
+  });
+
+  it('keeps a page cursor from being read as a sort cursor', async () => {
+    const page = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'rounds', limit: 1 });
+
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        limit: 1,
+        cursor: page.nextCursor,
+        query: { orderBy: 'score' },
+      })
+    ).rejects.toBeInstanceOf(McpToolError);
+  });
+
+  it('pages a filtered list and resumes at the next kept row', async () => {
+    const first = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      limit: 1,
+      query: { player: 'vera' },
+    });
+    const second = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      limit: 1,
+      cursor: first.nextCursor,
+      query: { player: 'vera' },
+    });
+
+    expect(first.nextCursor).not.toBeNull();
+    expect(csvLines(first.csv)[1]).toContain(',vera,5,');
+    expect(csvLines(second.csv)[1]).toContain(',vera,7,');
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('answers an aggregate with one row per group and the avg_ column names', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { groupBy: ['player_username'], aggregate: [{ column: 'score', fn: 'avg' }] },
+    });
+
+    expect(page).toEqual({
+      csv: 'player_username,avg_score\nvera,6\nfred,5.33',
+      nextCursor: null,
+      rows: 2,
+    });
+  });
+
+  it('answers a single-row aggregate over every row', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      limit: 1,
+      query: {
+        aggregate: [
+          { column: 'score', fn: 'sum' },
+          { column: 'score', fn: 'count' },
+          { column: 'score', fn: 'max' },
+        ],
+      },
+    });
+
+    expect(page.csv).toBe('sum_score,count_score,max_score\n28,5,9');
+    expect(page.rows).toBe(1);
+  });
+
+  it('averages scores per game when the optional game column is grouped on', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: {
+        player: 'vera',
+        groupBy: ['game'],
+        aggregate: [{ column: 'score', fn: 'avg' }],
+      },
+    });
+    const showdownOnly = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      game: 'least-showdown',
+      query: { fields: ['game', 'score'], player: 'fred' },
+    });
+
+    expect(page.csv).toBe('game,avg_score\nleast-count,6');
+    expect(showdownOnly.csv).toBe('game,score\nleast-showdown,4');
+  });
+
+  it('gives a count of zero for an aggregate over no rows', async () => {
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'rounds',
+      query: { player: 'nobody-here', aggregate: [{ column: 'score', fn: 'avg' }, { column: 'score', fn: 'count' }] },
+    });
+
+    expect(page.csv).toBe('avg_score,count_score\n,0');
+  });
+
+  it('rejects an aggregate that is malformed for its dataset', async () => {
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        query: { aggregate: [{ column: 'player_username', fn: 'avg' }] },
+      })
+    ).rejects.toThrow(/avg needs a numeric column/);
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        query: { groupBy: ['player_username'] },
+      })
+    ).rejects.toThrow(/groupBy needs at least one aggregate/);
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        query: { aggregate: [{ column: 'score', fn: 'sum' }], orderBy: 'score' },
+      })
+    ).rejects.toThrow(/do not apply to an aggregate query/);
+  });
+
+  it('refuses an aggregate that would scan more rows than the cap', async () => {
+    const match = makeMatch({ creatorId: VIEWER, roster: rosterOf(VIEWER), roundsPlayed: 1 });
+    store.state.matches = [match];
+    store.state.scores = Array.from({ length: 20001 }, (_, index) =>
+      scoreOf(match._id, index + 1, VIEWER, 1)
+    );
+
+    await expect(
+      exportData({
+        ...BASE_EXPORT,
+        viewerId: VIEWER,
+        dataset: 'rounds',
+        query: { aggregate: [{ column: 'score', fn: 'sum' }] },
+      })
+    ).rejects.toThrow(/would read more than 20000 rows/);
+  });
+
+  it('keeps player_stats free of player filters', async () => {
+    await expect(
+      exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'player_stats', query: { player: 'fred' } })
+    ).rejects.toThrow(/player does not apply to player_stats/);
+  });
+
+  it('computes regret per move for online_moves only when it is asked for', async () => {
+    const match = makeMatch({
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER, FRIEND),
+      roundsPlayed: 1,
+    });
+    store.state.matches = [match];
+    store.state.onlineRounds = [
+      {
+        _id: `${match._id.toString()}:1`,
+        matchId: match._id.toString(),
+        dealNumber: 1,
+        round: 1,
+        decks: 2,
+        outcome: 'show',
+        jokerRank: '7',
+        firstOpenCard: 'JD',
+        firstPlayerId: VIEWER,
+        players: [
+          { userId: VIEWER, seat: 0 },
+          { userId: FRIEND, seat: 1 },
+        ],
+        laps: 1,
+        show: null,
+        moveCount: 2,
+        moves: ['27Hc2D!0KS3C', '1*'],
+      },
+    ];
+    vi.mocked(moveQualityForRound).mockReturnValueOnce({
+      seats: [],
+      turns: [{ turnIndex: 0, regret: 3 }],
+      ideal: { winner: null, seats: [] },
+    } as unknown as ReturnType<typeof moveQualityForRound>);
+
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'online_moves',
+      query: { fields: ['move_index', 'regret'] },
+    });
+
+    expect(page.csv).toBe('move_index,regret\n0,3\n1,');
+  });
+
+  it('filters and sorts online moves by regret', async () => {
+    const match = makeMatch({
+      creatorId: VIEWER,
+      roster: rosterOf(VIEWER, FRIEND, OTHER),
+      roundsPlayed: 1,
+    });
+    store.state.matches = [match];
+    store.state.onlineRounds = [
+      {
+        _id: `${match._id.toString()}:1`,
+        matchId: match._id.toString(),
+        dealNumber: 1,
+        round: 1,
+        decks: 2,
+        outcome: 'show',
+        jokerRank: '7',
+        firstOpenCard: 'JD',
+        firstPlayerId: VIEWER,
+        players: [
+          { userId: VIEWER, seat: 0 },
+          { userId: FRIEND, seat: 1 },
+          { userId: OTHER, seat: 2 },
+        ],
+        laps: 1,
+        show: null,
+        moveCount: 2,
+        moves: ['27Hc2D!0KS3C', '1*'],
+      },
+    ];
+    vi.mocked(moveQualityForRound).mockReturnValueOnce({
+      seats: [],
+      turns: [{ turnIndex: 0, regret: 3 }],
+      ideal: { winner: null, seats: [] },
+    } as unknown as ReturnType<typeof moveQualityForRound>);
+
+    const page = await exportData({
+      ...BASE_EXPORT,
+      viewerId: VIEWER,
+      dataset: 'online_moves',
+      query: {
+        player: 'oscar',
+        minRegret: 2,
+        orderBy: 'regret',
+        order: 'desc',
+        fields: ['seat_username', 'regret'],
+      },
+    });
+
+    expect(page.csv).toBe('seat_username,regret\noscar,3');
   });
 });

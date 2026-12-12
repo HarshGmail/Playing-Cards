@@ -26,9 +26,13 @@ function endedWithin(round: OnlineShowdownRound, since: Date | null, until: Date
 async function matchesVisibleToBoth(request: ReviewRoundsRequest): Promise<Match[]> {
   const scope = await buildExportScope({
     viewerId: request.viewerId,
-    game: request.gameKey,
+    games: [request.gameKey],
     matchId: null,
+    matchIds: [],
     since: null,
+    until: null,
+    participantIds: [],
+    unmatched: false,
   });
   const visible = (await fetchScopedMatches(scope)).filter(
     (match) => matchGameKey(match) === request.gameKey
