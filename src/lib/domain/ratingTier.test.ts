@@ -2,23 +2,27 @@ import { describe, it, expect } from 'vitest';
 import { getRatingTier, formatWinPct } from './ratingTier';
 
 describe('getRatingTier', () => {
-  it('maps ratings below 1100 to Bronze', () => {
+  it('maps ratings below 1000 to Bronze', () => {
     expect(getRatingTier(0)).toBe('Bronze');
-    expect(getRatingTier(1099)).toBe('Bronze');
+    expect(getRatingTier(999)).toBe('Bronze');
   });
 
   it('switches tier exactly at each threshold', () => {
-    expect(getRatingTier(1100)).toBe('Silver');
-    expect(getRatingTier(1249)).toBe('Silver');
-    expect(getRatingTier(1250)).toBe('Gold');
-    expect(getRatingTier(1399)).toBe('Gold');
-    expect(getRatingTier(1400)).toBe('Platinum');
-    expect(getRatingTier(1549)).toBe('Platinum');
-    expect(getRatingTier(1550)).toBe('Diamond');
+    expect(getRatingTier(1000)).toBe('Silver');
+    expect(getRatingTier(1149)).toBe('Silver');
+    expect(getRatingTier(1150)).toBe('Gold');
+    expect(getRatingTier(1249)).toBe('Gold');
+    expect(getRatingTier(1250)).toBe('Platinum');
+    expect(getRatingTier(1319)).toBe('Platinum');
+    expect(getRatingTier(1320)).toBe('Diamond');
   });
 
-  it('keeps the starting rating of 1200 in Silver', () => {
-    expect(getRatingTier(1200)).toBe('Silver');
+  it('keeps a brand-new player out of Bronze', () => {
+    expect(getRatingTier(1044)).toBe('Silver');
+  });
+
+  it('puts a typical settled player near 1200 in Gold', () => {
+    expect(getRatingTier(1200)).toBe('Gold');
   });
 
   it('keeps very high ratings in Diamond', () => {
