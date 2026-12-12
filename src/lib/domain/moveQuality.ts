@@ -67,6 +67,11 @@ export interface IdealShowOpportunity {
   total: number;
 }
 
+export interface ShowOpportunity extends IdealShowOpportunity {
+  showed: boolean;
+  lowestOtherTotal: number;
+}
+
 export interface SeatIdealShow {
   seat: number;
   userId: string;
@@ -244,21 +249,42 @@ function earliestOpportunity(seats: SeatIdealShow[]): IdealShowOpportunity | nul
   }, null);
 }
 
+function lowestOtherTotal(totals: number[], seat: number): number {
+  return Math.min(...totals.filter((_, otherSeat) => otherSeat !== seat));
+}
+
+export function showOpportunities(round: AnalysableRound): ShowOpportunity[] {
+  return walkTurns(round, round.moves)
+    .filter((turn) => isStrictlyLowest(turn.seatTotalsBefore, turn.state.seat))
+    .map((turn) => ({
+      ...opportunityOf(round, turn),
+      showed: turn.move.pick === SHOW_PICK,
+      lowestOtherTotal: lowestOtherTotal(turn.seatTotalsBefore, turn.state.seat),
+    }));
+}
+
+function idealOpportunityOf({
+  seat,
+  userId,
+  lap,
+  turnIndex,
+  total,
+}: ShowOpportunity): IdealShowOpportunity {
+  return { seat, userId, lap, turnIndex, total };
+}
+
 export function idealShows(round: AnalysableRound): IdealShowAnalysis {
-  const firstOpportunities = new Map<number, IdealShowOpportunity>();
-  const missedCounts = new Map<number, number>();
-  for (const turn of walkTurns(round, round.moves)) {
-    const { seat } = turn.state;
-    if (!isStrictlyLowest(turn.seatTotalsBefore, seat)) continue;
-    if (!firstOpportunities.has(seat)) firstOpportunities.set(seat, opportunityOf(round, turn));
-    if (turn.move.pick !== SHOW_PICK) missedCounts.set(seat, (missedCounts.get(seat) ?? 0) + 1);
-  }
-  const seats = round.players.map((player) => ({
-    seat: player.seat,
-    userId: player.userId,
-    firstOpportunity: firstOpportunities.get(player.seat) ?? null,
-    missedWinningShows: missedCounts.get(player.seat) ?? 0,
-  }));
+  const opportunities = showOpportunities(round);
+  const seats = round.players.map((player) => {
+    const seatOpportunities = opportunities.filter((entry) => entry.seat === player.seat);
+    const first = seatOpportunities[0];
+    return {
+      seat: player.seat,
+      userId: player.userId,
+      firstOpportunity: first ? idealOpportunityOf(first) : null,
+      missedWinningShows: seatOpportunities.filter((entry) => !entry.showed).length,
+    };
+  });
   return { winner: earliestOpportunity(seats), seats };
 }
 
