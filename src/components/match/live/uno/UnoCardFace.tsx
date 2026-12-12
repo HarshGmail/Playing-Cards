@@ -11,7 +11,7 @@ import {
 } from '@/lib/live/uno/core/cards';
 import type { UnoSide } from '@/lib/live/uno/core/faces';
 import { COLOUR_FILL_CLASSES } from './unoColourClasses';
-import type { UnoCardFrame } from './unoCardFrame';
+import { frameShadowClass, type UnoCardFrame } from './unoCardFrame';
 import { unoCardLabel } from './unoCopy';
 import { UNO_CARD_SIZE_CLASSES, type UnoCardSize } from './unoCardSize';
 
@@ -30,12 +30,12 @@ const WILD_INK_CLASS = 'text-gray-900';
 
 const FRAME_CLASSES: Record<UnoCardFrame, string> = {
   black: 'bg-black ring-black/20',
-  white: 'bg-white ring-gray-300',
+  white: 'bg-[#f7f2e7] ring-1 ring-stone-300/90 dark:ring-stone-100/30',
 };
 
 const FILL_INSET_CLASSES: Record<UnoCardFrame, string> = {
   black: 'absolute inset-0',
-  white: 'absolute inset-[6%] rounded-[0.35rem]',
+  white: 'absolute inset-x-[6%] inset-y-[4.3%] rounded-[0.3rem] ring-1 ring-inset ring-black/10',
 };
 
 const CENTRE_TEXT_CLASSES: Record<UnoCardSize, string> = {
@@ -143,7 +143,7 @@ export default function UnoCardFace({
       role="img"
       aria-label={label ?? unoCardLabel(code)}
       style={style}
-      className={`${UNO_CARD_SIZE_CLASSES[size]} relative select-none overflow-hidden shadow-md ring-1 transition-opacity ${FRAME_CLASSES[frame]} ${ring} ${dimmed ? 'opacity-50' : ''} ${className}`}
+      className={`${UNO_CARD_SIZE_CLASSES[size]} relative select-none overflow-hidden ring-1 transition-opacity ${frameShadowClass(frame, card.colour)} ${FRAME_CLASSES[frame]} ${ring} ${dimmed ? 'opacity-50' : ''} ${className}`}
     >
       {card.colour ? (
         <div className={`${FILL_INSET_CLASSES[frame]} ${COLOUR_FILL_CLASSES[card.colour]}`} />
