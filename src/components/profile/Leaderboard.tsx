@@ -8,6 +8,7 @@ import { StreakBadges } from '@/components/streaks/StreakBadge';
 import RatingHelpLink from '@/components/rating/RatingHelpLink';
 import { useLeaderboardQuery } from '@/lib/queries/leaderboard';
 import { formatWinPct, getRatingTier, TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
+import { RATING_UNCERTAINTY_TOOLTIP } from '@/lib/domain/ratingExplainer';
 import { ALL_GAMES_KEY, PRIMARY_RATING_GAME } from '@/lib/games/catalog';
 import type { LeaderboardMetric, LeaderboardRow, LeaderboardScope } from '@/types';
 
@@ -65,6 +66,9 @@ function MetricValue({ row, metric }: LeaderboardRowItemProps) {
     return (
       <>
         <span className={valueClasses}>{Math.round(row.rating)}</span>
+        <span className={detailClasses} title={RATING_UNCERTAINTY_TOOLTIP}>
+          ± {row.ratingUncertainty}
+        </span>
         <span
           className={`inline-block text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${TIER_BADGE_CLASSES[tier]}`}
         >

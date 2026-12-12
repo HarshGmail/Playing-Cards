@@ -18,6 +18,7 @@ import {
 } from '@/lib/domain/ratingHistory';
 import { useRatingHistoryQuery, UserStats } from '@/lib/queries/users';
 import { PRIMARY_RATING_GAME } from '@/lib/games/catalog';
+import { RATING_UNCERTAINTY_TOOLTIP } from '@/lib/domain/ratingExplainer';
 import type { FormatRecordSummary, GameRatingSummary, RatingHistoryEntry } from '@/types';
 
 const RatingHistoryChart = dynamic(() => import('@/components/profile/RatingHistoryChart'), {
@@ -52,8 +53,10 @@ function gameRatingsOf(stats: UserStats): GameRatingSummary[] {
       key: PRIMARY_RATING_GAME.key,
       name: PRIMARY_RATING_GAME.name,
       rating: stats.rating,
+      ratingUncertainty: stats.ratingUncertainty,
       peakRating: stats.peakRating,
       ratedMatches: stats.ratedMatches,
+      ratedRounds: stats.ratedRounds,
       record: {
         matchesPlayed: stats.matchesPlayed,
         matchWins: stats.matchWins,
@@ -132,6 +135,12 @@ export default function RatingPanel({ stats, username = '' }: RatingPanelProps) 
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className="text-4xl font-extrabold text-gray-900 dark:text-white tabular-nums">
               {Math.round(selected.rating)}
+            </span>
+            <span
+              className="text-lg font-semibold text-gray-500 dark:text-gray-400 tabular-nums"
+              title={RATING_UNCERTAINTY_TOOLTIP}
+            >
+              ± {selected.ratingUncertainty}
             </span>
             {history && (
               <span

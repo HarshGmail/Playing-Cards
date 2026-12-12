@@ -1,27 +1,9 @@
-import {
-  expectedScore,
-  roundsWeight,
-  START_RATING,
-  MAX_ROUNDS_WEIGHT,
-  ROUNDS_WEIGHT_BASE,
-  ROUNDS_WEIGHT_PER_ROUND,
-} from './rating';
 import { TIER_THRESHOLDS, TOP_TIER, type RatingTierName } from './ratingTier';
 
 export interface TierRange {
   name: RatingTierName;
   min: number | null;
   max: number | null;
-}
-
-export interface WinChance {
-  gap: number;
-  chance: number;
-}
-
-export interface RoundsWeightRow {
-  rounds: number;
-  weight: number;
 }
 
 export function tierRanges(): TierRange[] {
@@ -40,21 +22,16 @@ export function formatTierRange({ min, max }: TierRange): string {
   return `${min}–${max}`;
 }
 
-export function winChanceByGap(gaps: number[]): WinChance[] {
-  return gaps.map((gap) => ({ gap, chance: expectedScore(START_RATING + gap, START_RATING) }));
-}
-
-export function weightByRounds(rounds: number[]): RoundsWeightRow[] {
-  return rounds.map((count) => ({ rounds: count, weight: roundsWeight(count) }));
-}
-
-export function roundsAtMaxWeight(): number {
-  return Math.round((MAX_ROUNDS_WEIGHT - ROUNDS_WEIGHT_BASE) / ROUNDS_WEIGHT_PER_ROUND);
-}
-
 export function formatDelta(delta: number): string {
   const rounded = Math.round(delta);
   if (rounded > 0) return `+${rounded}`;
   if (rounded < 0) return `${rounded}`;
   return '±0';
 }
+
+export function formatRatingWithUncertainty(rating: number, uncertainty: number): string {
+  return `${Math.round(rating)} ± ${Math.round(uncertainty)}`;
+}
+
+export const RATING_UNCERTAINTY_TOOLTIP =
+  'How unsure we are of this rating. The number is a cautious estimate, and the ± shrinks as you play more rounds.';

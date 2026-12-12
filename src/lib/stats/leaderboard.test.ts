@@ -12,6 +12,7 @@ function stats(userId: string, overrides: Partial<RankableStats>): RankableStats
   return {
     userId,
     rating: 1200,
+    ratingUncertainty: 40,
     matchWinRate: 0,
     matchWins: 0,
     podiums: { first: 0, second: 0, third: 0 },
@@ -112,6 +113,7 @@ describe('rankableStatsFor', () => {
     ratingsByGame: {
       'least-count': {
         rating: 1211,
+        sigma: 3.5,
         ratedMatches: 30,
         record: { matchesPlayed: 36, matchWins: 13, gamesWon: 101, gamesPlayed: 289 },
       },
@@ -157,3 +159,36 @@ describe('buildLeaderboard', () => {
     expect(self).toMatchObject({ userId: 'd', rank: 4 });
   });
 });
+
+describe('rating uncertainty', () => {
+  const source: LeaderboardSource = {
+    userId: 'u',
+    rating: 1211,
+    sigma: 2,
+    matchesPlayed: 56,
+    matchWins: 19,
+    gamesWon: 201,
+    gamesPlayed: 628,
+    podiums: { first: 19, second: 13, third: 19 },
+    ratingsByGame: {
+      'least-count': {
+        rating: 1211,
+        sigma: 3.5,
+        ratedMatches: 30,
+        record: { matchesPlayed: 36, matchWins: 13, gamesWon: 101, gamesPlayed: 289 },
+      },
+    },
+  };
+
+  it('carries the display uncertainty of the chosen ladder into the row stats', () => {
+    expect(rankableStatsFor(source, 'least-count')).toMatchObject({ ratingUncertainty: 42 });
+    expect(rankableStatsFor(source, ALL_GAMES_KEY)).toMatchObject({ ratingUncertainty: 24 });
+  });
+
+  it('falls back to the new-player uncertainty when a stored rating predates sigma', () => {
+    expect(rankableStatsFor({ ...source, sigma: undefined }, ALL_GAMES_KEY)).toMatchObject({
+      ratingUncertainty: 100,
+    });
+  });
+});
+

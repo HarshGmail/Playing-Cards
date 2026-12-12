@@ -1,18 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import type { MatchStanding } from '@/lib/db/collections';
 import type { LeaderboardEntry } from './ranking';
-import { START_RATING } from './rating';
+import { START_RATING, replayRatings } from './rating';
 import {
   buildPlayerStats,
   leaderOf,
   toStandings,
   rankAmongPlayed,
   MatchStandingsRecord,
+  RoundScoreInput,
   roundScoresWithinCutoff,
   withGameRuns,
   resolveMilestones,
   toMilestoneStats,
   emptyPlayerStats,
+  finishingRanks,
+  ratedRoundsOf,
+  ratedRoundsForGame,
 } from './playerStats';
 
 function standing(
@@ -32,18 +36,31 @@ function standing(
   };
 }
 
+function scoresOf(standings: MatchStanding[], roundsPlayed: number, enteredAt: Date): RoundScoreInput[] {
+  return standings.flatMap((entry) =>
+    Array.from({ length: roundsPlayed }, (_, index) => index + 1)
+      .filter((round) => !entry.isDnf || round === 1)
+      .map((round) => ({ playerId: entry.playerId, round, value: entry.position, enteredAt }))
+  );
+}
+
 function record(
   matchId: string,
   standings: MatchStanding[],
   overrides: Partial<MatchStandingsRecord> = {}
 ): MatchStandingsRecord {
+  const createdAt = new Date('2026-01-01');
+  const roundsPlayed = overrides.roundsPlayed ?? 4;
   return {
     matchId,
     status: 'ended',
-    roundsPlayed: 4,
-    createdAt: new Date('2026-01-01'),
-    endedAt: new Date('2026-01-01'),
+    roundsPlayed,
+    createdAt,
+    endedAt: createdAt,
     standings,
+    rankPreference: 'lowest-first',
+    roster: standings.map((entry) => ({ userId: entry.playerId, dnfAfterRound: entry.isDnf ? 1 : null })),
+    scores: scoresOf(standings, roundsPlayed, createdAt),
     ...overrides,
   };
 }
@@ -165,7 +182,7 @@ describe('buildPlayerStats', () => {
     expect(stats.get('c')!.podiums).toEqual({ first: 0, second: 0, third: 1 });
   });
 
-  it('counts games from active matches but not wins, podiums or rating', () => {
+  it('counts games from active matches and rates them round by round, but not wins or podiums', () => {
     const { stats } = buildPlayerStats([
       record('live', [standing('a', 1, { gamesWon: 2 }), standing('b', 2)], {
         status: 'active',
@@ -177,10 +194,12 @@ describe('buildPlayerStats', () => {
       matchWins: 0,
       gamesWon: 2,
       gamesPlayed: 4,
-      rating: START_RATING,
-      ratedMatches: 0,
+      ratedMatches: 1,
       averageRank: 0,
+      ratedRounds: 4,
     });
+    expect(stats.get('a')!.rating).toBeGreaterThan(START_RATING);
+    expect(stats.get('a')!.podiums).toEqual({ first: 0, second: 0, third: 0 });
   });
 
   it('excludes DNF players from played counts but still rates them last', () => {
@@ -244,6 +263,29 @@ describe('buildPlayerStats', () => {
       gamesPlayed: 3,
     });
     expect(a).toMatchObject({ matchesPlayed: 4, matchWins: 2, gamesWon: 8, gamesPlayed: 13 });
+  });
+
+  it('mirrors the headline Least Count state into the top-level fields', () => {
+    const { stats, ratingsByGame } = buildPlayerStats([record('m1', [standing('a', 1), standing('b', 2)])]);
+    const state = ratingsByGame.get('least-count')!.get('a')!;
+    const a = stats.get('a')!;
+    expect(a).toMatchObject({
+      rating: state.rating,
+      peakRating: state.peakRating,
+      ratedMatches: state.ratedMatches,
+      ratedRounds: state.ratedRounds,
+      mu: state.mu,
+      sigma: state.sigma,
+    });
+    expect(a.ratingsByGame['least-count']).toMatchObject({
+      rating: state.rating,
+      mu: state.mu,
+      sigma: state.sigma,
+      ratedRounds: 4,
+      ratedMatches: 1,
+      lastDelta: state.lastDelta,
+      lastMatchId: 'm1',
+    });
   });
 
   it('leaves the headline rating at the start for players who only played other games', () => {
@@ -400,3 +442,130 @@ describe('resolveMilestones', () => {
     expect(result.toNotify).toEqual([]);
   });
 });
+
+describe('finishingRanks', () => {
+  it('ranks by the lower value when lowest-first', () => {
+    const ranks = finishingRanks(
+      [
+        { playerId: 'a', value: 10, leftAfterRound: false },
+        { playerId: 'b', value: 4, leftAfterRound: false },
+        { playerId: 'c', value: 4, leftAfterRound: false },
+      ],
+      'lowest-first'
+    );
+    expect(ranks).toEqual(new Map([['a', 3], ['b', 1], ['c', 1]]));
+  });
+
+  it('ranks by the higher value when highest-first', () => {
+    const ranks = finishingRanks(
+      [
+        { playerId: 'a', value: 10, leftAfterRound: false },
+        { playerId: 'b', value: 4, leftAfterRound: false },
+      ],
+      'highest-first'
+    );
+    expect(ranks.get('a')).toBe(1);
+    expect(ranks.get('b')).toBe(2);
+  });
+
+  it('places every player who left in the round below all finishers, sharing last place', () => {
+    const ranks = finishingRanks(
+      [
+        { playerId: 'a', value: 50, leftAfterRound: false },
+        { playerId: 'quitter', value: 1, leftAfterRound: true },
+        { playerId: 'other', value: 2, leftAfterRound: true },
+        { playerId: 'b', value: 90, leftAfterRound: false },
+      ],
+      'lowest-first'
+    );
+    expect(ranks.get('a')).toBe(1);
+    expect(ranks.get('b')).toBe(2);
+    expect(ranks.get('quitter')).toBe(3);
+    expect(ranks.get('other')).toBe(3);
+  });
+});
+
+describe('ratedRoundsOf', () => {
+  it('builds one rated round per scored round, in round order, with ranks from that round only', () => {
+    const rounds = ratedRoundsOf(
+      record('m1', [standing('a', 1), standing('b', 2)], {
+        scores: [
+          { playerId: 'a', round: 2, value: 9, enteredAt: new Date('2026-01-01T10:00') },
+          { playerId: 'b', round: 2, value: 3, enteredAt: new Date('2026-01-01T10:05') },
+          { playerId: 'a', round: 1, value: 1, enteredAt: new Date('2026-01-01T09:00') },
+          { playerId: 'b', round: 1, value: 5, enteredAt: new Date('2026-01-01T09:01') },
+        ],
+      })
+    );
+    expect(rounds.map((r) => r.round)).toEqual([1, 2]);
+    expect(rounds[0].participants).toEqual([
+      { playerId: 'a', rank: 1 },
+      { playerId: 'b', rank: 2 },
+    ]);
+    expect(rounds[1].participants).toEqual([
+      { playerId: 'a', rank: 2 },
+      { playerId: 'b', rank: 1 },
+    ]);
+    expect(rounds[1].at).toEqual(new Date('2026-01-01T10:05'));
+  });
+
+  it('ranks a player who quit after a round last in that round and drops them from later rounds', () => {
+    const rounds = ratedRoundsOf(
+      record('m1', [standing('a', 1), standing('b', 2), standing('quit', 3, { isDnf: true })], {
+        roster: [
+          { userId: 'a', dnfAfterRound: null },
+          { userId: 'b', dnfAfterRound: null },
+          { userId: 'quit', dnfAfterRound: 1 },
+        ],
+        scores: [
+          { playerId: 'quit', round: 1, value: 0, enteredAt: new Date('2026-01-01') },
+          { playerId: 'a', round: 1, value: 5, enteredAt: new Date('2026-01-01') },
+          { playerId: 'b', round: 1, value: 7, enteredAt: new Date('2026-01-01') },
+          { playerId: 'a', round: 2, value: 5, enteredAt: new Date('2026-01-01') },
+          { playerId: 'b', round: 2, value: 7, enteredAt: new Date('2026-01-01') },
+          { playerId: 'quit', round: 2, value: 0, enteredAt: new Date('2026-01-01') },
+        ],
+      })
+    );
+    expect(rounds[0].participants.find((p) => p.playerId === 'quit')!.rank).toBe(3);
+    expect(rounds[1].participants.map((p) => p.playerId).sort()).toEqual(['a', 'b']);
+  });
+
+  it('skips rounds with fewer than two scored players', () => {
+    const rounds = ratedRoundsOf(
+      record('m1', [standing('a', 1), standing('b', 2)], {
+        scores: [{ playerId: 'a', round: 1, value: 1, enteredAt: new Date('2026-01-01') }],
+      })
+    );
+    expect(rounds).toEqual([]);
+  });
+
+  it('ranks highest-first matches by the higher value', () => {
+    const rounds = ratedRoundsOf(
+      record('m1', [standing('a', 1), standing('b', 2)], {
+        rankPreference: 'highest-first',
+        scores: [
+          { playerId: 'a', round: 1, value: 3, enteredAt: new Date('2026-01-01') },
+          { playerId: 'b', round: 1, value: 8, enteredAt: new Date('2026-01-01') },
+        ],
+      })
+    );
+    expect(rounds[0].participants).toEqual([
+      { playerId: 'a', rank: 2 },
+      { playerId: 'b', rank: 1 },
+    ]);
+  });
+});
+
+describe('rebuilding ratings from history', () => {
+  it('matches a replay of the same rounds, whatever order the matches came in', () => {
+    const records = [
+      record('m2', [standing('a', 2), standing('b', 1)], { createdAt: new Date('2026-01-02') }),
+      record('m1', [standing('a', 1), standing('b', 2)]),
+    ];
+    const { ratingsByGame } = buildPlayerStats([...records].reverse());
+    const replayed = replayRatings(ratedRoundsForGame(records, 'least-count'));
+    expect(Array.from(ratingsByGame.get('least-count')!.entries())).toEqual(Array.from(replayed.entries()));
+  });
+});
+

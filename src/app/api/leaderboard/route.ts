@@ -39,6 +39,7 @@ const SOURCE_PROJECTION = {
   _id: 0,
   userId: 1,
   rating: 1,
+  sigma: 1,
   matchWins: 1,
   podiums: 1,
   gamesWon: 1,

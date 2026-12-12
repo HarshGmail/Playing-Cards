@@ -1,158 +1,165 @@
-export const START_RATING = 1200;
-export const BASE_K = 32;
-export const ELO_SCALE = 400;
-export const ROUNDS_WEIGHT_BASE = 0.3;
-export const ROUNDS_WEIGHT_PER_ROUND = 0.1;
-export const MAX_ROUNDS_WEIGHT = 2;
+import {
+  BASELINE_SKILL,
+  conservativeSkill,
+  DEFAULT_MU,
+  DEFAULT_SIGMA,
+  newcomerSkill,
+  Skill,
+  updateSkills,
+} from './ratingModel';
 
-const WIN_SCORE = 1;
-const TIE_SCORE = 0.5;
-const LOSS_SCORE = 0;
+export const TYPICAL_RATING = 1200;
+export const DISPLAY_SCALE = 12;
 
-export interface RatedParticipant {
-  playerId: string;
-  position: number;
-  isDnf: boolean;
+export function displayRatingOf(skill: Skill): number {
+  return TYPICAL_RATING + DISPLAY_SCALE * (conservativeSkill(skill) - BASELINE_SKILL);
 }
 
-export interface RatedMatch {
+export const START_RATING = Math.round(displayRatingOf({ mu: DEFAULT_MU, sigma: DEFAULT_SIGMA }));
+
+export function roundedDisplayOf(skill: Skill): number {
+  return Math.round(displayRatingOf(skill));
+}
+
+export function displayUncertainty(sigma: number | undefined = DEFAULT_SIGMA): number {
+  return Math.round(DISPLAY_SCALE * sigma);
+}
+
+export interface RoundParticipant {
+  playerId: string;
+  rank: number;
+}
+
+export interface RatedRound {
   matchId: string;
-  endedAt: Date;
-  roundsPlayed: number;
-  participants: RatedParticipant[];
+  matchCreatedAt: Date;
+  round: number;
+  at: Date;
+  participants: RoundParticipant[];
 }
 
 export interface RatingState {
   rating: number;
+  mu: number;
+  sigma: number;
   peakRating: number;
+  ratedRounds: number;
   ratedMatches: number;
   lastDelta: number;
   lastMatchId: string | null;
 }
 
-export function roundsWeight(rounds: number): number {
-  if (rounds <= 0) return 0;
-  return Math.min(MAX_ROUNDS_WEIGHT, ROUNDS_WEIGHT_BASE + ROUNDS_WEIGHT_PER_ROUND * rounds);
-}
-
-export function expectedScore(rating: number, opponentRating: number): number {
-  return 1 / (1 + Math.pow(10, (opponentRating - rating) / ELO_SCALE));
-}
-
-function pairScore(position: number, opponentPosition: number): number {
-  if (position < opponentPosition) return WIN_SCORE;
-  if (position === opponentPosition) return TIE_SCORE;
-  return LOSS_SCORE;
-}
-
-export function effectivePositions(participants: RatedParticipant[]): Map<string, number> {
-  const activePositions = participants.filter((p) => !p.isDnf).map((p) => p.position);
-  const dnfPosition = (activePositions.length > 0 ? Math.max(...activePositions) : 0) + 1;
-  return new Map(
-    participants.map((p) => [p.playerId, p.isDnf ? dnfPosition : p.position])
-  );
-}
-
-export function computeMatchDeltas(
-  ratings: ReadonlyMap<string, number>,
-  participants: RatedParticipant[],
-  roundsPlayed: number
-): Map<string, number> {
-  const deltas = new Map<string, number>(participants.map((p) => [p.playerId, 0]));
-  if (participants.length < 2) return deltas;
-
-  const positions = effectivePositions(participants);
-  const kFactor = (BASE_K * roundsWeight(roundsPlayed)) / (participants.length - 1);
-  const ratingOf = (playerId: string) => ratings.get(playerId) ?? START_RATING;
-
-  for (let i = 0; i < participants.length; i++) {
-    for (let j = i + 1; j < participants.length; j++) {
-      const a = participants[i].playerId;
-      const b = participants[j].playerId;
-      const actual = pairScore(positions.get(a)!, positions.get(b)!);
-      const change = kFactor * (actual - expectedScore(ratingOf(a), ratingOf(b)));
-      deltas.set(a, deltas.get(a)! + change);
-      deltas.set(b, deltas.get(b)! - change);
-    }
-  }
-
-  return deltas;
-}
-
-function byEndedAtThenId(a: RatedMatch, b: RatedMatch): number {
-  const timeCompare = a.endedAt.getTime() - b.endedAt.getTime();
-  if (timeCompare !== 0) return timeCompare;
-  return a.matchId < b.matchId ? -1 : a.matchId > b.matchId ? 1 : 0;
+export interface RatedRoundChange {
+  playerId: string;
+  round: RatedRound;
+  state: RatingState;
+  roundDelta: number;
 }
 
 export interface RatingHistoryPoint {
   matchId: string;
-  endedAt: Date;
+  round: number;
+  at: Date;
   rating: number;
   delta: number;
 }
 
-type RatedMatchListener = (playerId: string, match: RatedMatch, state: RatingState) => void;
+export function compareRatedRounds(a: RatedRound, b: RatedRound): number {
+  const timeDiff = a.matchCreatedAt.getTime() - b.matchCreatedAt.getTime();
+  if (timeDiff !== 0) return timeDiff;
+  if (a.matchId !== b.matchId) return a.matchId < b.matchId ? -1 : 1;
+  return a.round - b.round;
+}
+
+type RatedRoundListener = (change: RatedRoundChange) => void;
+
+interface Participation {
+  playerId: string;
+  rank: number;
+  skill: Skill;
+  state: RatingState | undefined;
+}
+
+function participationsOf(round: RatedRound, skills: Map<string, Skill>, states: Map<string, RatingState>): Participation[] {
+  return round.participants.map((participant) => ({
+    playerId: participant.playerId,
+    rank: participant.rank,
+    skill: skills.get(participant.playerId) ?? newcomerSkill(),
+    state: states.get(participant.playerId),
+  }));
+}
 
 export function replayRatings(
-  matches: RatedMatch[],
-  onRated?: RatedMatchListener
+  rounds: RatedRound[],
+  onRated?: RatedRoundListener
 ): Map<string, RatingState> {
-  const exactRatings = new Map<string, number>();
+  const skills = new Map<string, Skill>();
   const states = new Map<string, RatingState>();
+  const matchStartRatings = new Map<string, number>();
 
-  for (const match of [...matches].sort(byEndedAtThenId)) {
-    if (match.participants.length < 2 || match.roundsPlayed <= 0) continue;
+  for (const round of [...rounds].sort(compareRatedRounds)) {
+    if (round.participants.length < 2) continue;
+    const participations = participationsOf(round, skills, states);
+    const updated = updateSkills(
+      participations.map((entry) => ({ ...entry.skill, rank: entry.rank }))
+    );
 
-    const deltas = computeMatchDeltas(exactRatings, match.participants, match.roundsPlayed);
+    participations.forEach((entry, index) => {
+      const skill = updated[index];
+      skills.set(entry.playerId, skill);
+      const rating = roundedDisplayOf(skill);
+      const previousRating = entry.state?.rating ?? START_RATING;
+      const isNewMatch = entry.state?.lastMatchId !== round.matchId;
+      if (isNewMatch) matchStartRatings.set(entry.playerId, previousRating);
 
-    for (const [playerId, delta] of Array.from(deltas)) {
-      const before = exactRatings.get(playerId) ?? START_RATING;
-      const after = before + delta;
-      exactRatings.set(playerId, after);
-
-      const previous = states.get(playerId);
-      const shownBefore = Math.round(before);
-      const shownAfter = Math.round(after);
       const state: RatingState = {
-        rating: shownAfter,
-        peakRating: Math.max(previous?.peakRating ?? START_RATING, shownAfter),
-        ratedMatches: (previous?.ratedMatches ?? 0) + 1,
-        lastDelta: shownAfter - shownBefore,
-        lastMatchId: match.matchId,
+        rating,
+        mu: skill.mu,
+        sigma: skill.sigma,
+        peakRating: Math.max(entry.state?.peakRating ?? START_RATING, rating),
+        ratedRounds: (entry.state?.ratedRounds ?? 0) + 1,
+        ratedMatches: (entry.state?.ratedMatches ?? 0) + (isNewMatch ? 1 : 0),
+        lastDelta: rating - matchStartRatings.get(entry.playerId)!,
+        lastMatchId: round.matchId,
       };
-      states.set(playerId, state);
-      onRated?.(playerId, match, state);
-    }
+      states.set(entry.playerId, state);
+      onRated?.({ playerId: entry.playerId, round, state, roundDelta: rating - previousRating });
+    });
   }
 
   return states;
 }
 
-export function ratingHistoryFor(matches: RatedMatch[], playerId: string): RatingHistoryPoint[] {
+export function ratingHistoryFor(rounds: RatedRound[], playerId: string): RatingHistoryPoint[] {
   const history: RatingHistoryPoint[] = [];
-  replayRatings(matches, (ratedPlayerId, match, state) => {
+  replayRatings(rounds, ({ playerId: ratedPlayerId, round, state, roundDelta }) => {
     if (ratedPlayerId !== playerId) return;
     history.push({
-      matchId: match.matchId,
-      endedAt: match.endedAt,
+      matchId: round.matchId,
+      round: round.round,
+      at: round.at,
       rating: state.rating,
-      delta: state.lastDelta,
+      delta: roundDelta,
     });
   });
   return history;
 }
 
-export function matchRatingDeltas(matches: RatedMatch[], matchId: string): Map<string, number> {
-  const target = matches.find((match) => match.matchId === matchId);
-  if (!target) return new Map();
+export function roundsThroughMatch(rounds: RatedRound[], matchId: string): RatedRound[] {
+  const sorted = [...rounds].sort(compareRatedRounds);
+  const lastIndex = sorted.map((round) => round.matchId).lastIndexOf(matchId);
+  return lastIndex === -1 ? [] : sorted.slice(0, lastIndex + 1);
+}
 
-  const upToTarget = matches.filter((match) => byEndedAtThenId(match, target) <= 0);
-  const states = replayRatings(upToTarget);
+export function matchRatingDeltas(rounds: RatedRound[], matchId: string): Map<string, number> {
   const deltas = new Map<string, number>();
-  for (const { playerId } of target.participants) {
-    const state = states.get(playerId);
-    if (state?.lastMatchId === matchId) deltas.set(playerId, state.lastDelta);
+  const states = replayRatings(roundsThroughMatch(rounds, matchId));
+  for (const round of rounds) {
+    if (round.matchId !== matchId) continue;
+    for (const { playerId } of round.participants) {
+      const state = states.get(playerId);
+      if (state?.lastMatchId === matchId) deltas.set(playerId, state.lastDelta);
+    }
   }
   return deltas;
 }

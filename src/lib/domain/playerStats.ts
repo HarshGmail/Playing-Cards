@@ -9,7 +9,8 @@ import type {
 import type { LeaderboardEntry } from '@/lib/domain/ranking';
 import type { MatchLeader } from '@/types';
 import { PRIMARY_RATING_GAME, RatingGame } from '@/lib/games/catalog';
-import { START_RATING, replayRatings, RatedMatch, RatingState } from './rating';
+import { START_RATING, replayRatings, RatedRound, RatingState } from './rating';
+import { DEFAULT_MU, DEFAULT_SIGMA } from './ratingModel';
 import {
   dayStreaks,
   emptyStreakCounts,
@@ -20,6 +21,13 @@ import {
 } from './streaks';
 import { Milestone, MilestoneStats, mergeAchieved, newlyReachedMilestones } from './milestones';
 
+export interface RoundScoreInput {
+  playerId: string;
+  round: number;
+  value: number;
+  enteredAt: Date;
+}
+
 export interface MatchStandingsRecord {
   matchId: string;
   status: 'active' | 'ended';
@@ -28,6 +36,9 @@ export interface MatchStandingsRecord {
   endedAt: Date | null;
   standings: MatchStanding[];
   game?: RatingGame;
+  rankPreference: 'highest-first' | 'lowest-first';
+  roster: RosterCutoff[];
+  scores: RoundScoreInput[];
 }
 
 export type RatingsByGame = Map<string, Map<string, RatingState>>;
@@ -51,6 +62,9 @@ export interface PlayerStatsAggregate {
   rating: number;
   peakRating: number;
   ratedMatches: number;
+  mu: number;
+  sigma: number;
+  ratedRounds: number;
   ratingsByGame: Record<string, GameRating>;
   matchesPlayed: number;
   matchWins: number;
@@ -145,32 +159,74 @@ function recordPodium(podiums: PodiumCounts, rank: number): void {
   else if (rank === 3) podiums.third += 1;
 }
 
-export function toRatedMatch(record: MatchStandingsRecord): RatedMatch | null {
-  if (record.status !== 'ended' || !record.endedAt) return null;
-  return {
-    matchId: record.matchId,
-    endedAt: record.endedAt,
-    roundsPlayed: record.roundsPlayed,
-    participants: rankAmongPlayed(record.standings).map((s) => ({
-      playerId: s.playerId,
-      position: s.rank,
-      isDnf: s.isDnf,
-    })),
-  };
+export function finishingRanks(
+  entries: Array<{ playerId: string; value: number; leftAfterRound: boolean }>,
+  rankPreference: 'highest-first' | 'lowest-first'
+): Map<string, number> {
+  const finishers = entries.filter((entry) => !entry.leftAfterRound);
+  const isBetter = (value: number, other: number) =>
+    rankPreference === 'highest-first' ? value > other : value < other;
+  const lastPlace = finishers.length + 1;
+  return new Map(
+    entries.map((entry) => [
+      entry.playerId,
+      entry.leftAfterRound
+        ? lastPlace
+        : 1 + finishers.filter((other) => isBetter(other.value, entry.value)).length,
+    ])
+  );
+}
+
+function latestEntry(scores: RoundScoreInput[]): Date {
+  return new Date(Math.max(...scores.map((score) => score.enteredAt.getTime())));
+}
+
+export function ratedRoundsOf(record: MatchStandingsRecord): RatedRound[] {
+  if (record.roundsPlayed <= 0) return [];
+  const cutoffByPlayer = new Map(record.roster.map((entry) => [entry.userId, entry.dnfAfterRound]));
+  const scoresByRound = new Map<number, RoundScoreInput[]>();
+  for (const score of record.scores) {
+    if (!cutoffByPlayer.has(score.playerId)) continue;
+    const cutoff = cutoffByPlayer.get(score.playerId);
+    if (cutoff != null && score.round > cutoff) continue;
+    scoresByRound.set(score.round, [...(scoresByRound.get(score.round) ?? []), score]);
+  }
+
+  const rounds: RatedRound[] = [];
+  for (const [round, scores] of Array.from(scoresByRound).sort(([a], [b]) => a - b)) {
+    if (scores.length < 2) continue;
+    const ranks = finishingRanks(
+      scores.map((score) => ({
+        playerId: score.playerId,
+        value: score.value,
+        leftAfterRound: cutoffByPlayer.get(score.playerId) === round,
+      })),
+      record.rankPreference
+    );
+    rounds.push({
+      matchId: record.matchId,
+      matchCreatedAt: record.createdAt,
+      round,
+      at: latestEntry(scores),
+      participants: scores
+        .map((score) => ({ playerId: score.playerId, rank: ranks.get(score.playerId)! }))
+        .sort((a, b) => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0)),
+    });
+  }
+  return rounds;
 }
 
 export function ratingGameOf(record: Pick<MatchStandingsRecord, 'game'>): RatingGame {
   return record.game ?? PRIMARY_RATING_GAME;
 }
 
-export function ratedMatchesForGame(
+export function ratedRoundsForGame(
   records: MatchStandingsRecord[],
   gameKey: string
-): RatedMatch[] {
+): RatedRound[] {
   return records
     .filter((record) => ratingGameOf(record).key === gameKey)
-    .map(toRatedMatch)
-    .filter((match): match is RatedMatch => match !== null);
+    .flatMap(ratedRoundsOf);
 }
 
 function gameNamesByKey(records: MatchStandingsRecord[]): Map<string, string> {
@@ -185,7 +241,7 @@ function gameNamesByKey(records: MatchStandingsRecord[]): Map<string, string> {
 export function replayRatingsByGame(records: MatchStandingsRecord[]): RatingsByGame {
   const ratingsByGame: RatingsByGame = new Map();
   for (const gameKey of Array.from(gameNamesByKey(records).keys())) {
-    const ratings = replayRatings(ratedMatchesForGame(records, gameKey));
+    const ratings = replayRatings(ratedRoundsForGame(records, gameKey));
     if (ratings.size > 0) ratingsByGame.set(gameKey, ratings);
   }
   return ratingsByGame;
@@ -208,8 +264,13 @@ function gameRatingsOf(
     gameRatings[gameKey] = {
       name: names.get(gameKey) ?? gameKey,
       rating: state.rating,
+      mu: state.mu,
+      sigma: state.sigma,
       peakRating: state.peakRating,
+      ratedRounds: state.ratedRounds,
       ratedMatches: state.ratedMatches,
+      lastDelta: state.lastDelta,
+      lastMatchId: state.lastMatchId,
       record: formatRecords.get(gameKey)?.get(userId) ?? emptyFormatRecord(),
     };
   }
@@ -233,6 +294,9 @@ export const ZERO_PLAYER_STATS: Omit<PlayerStatsAggregate, 'userId'> = {
   rating: START_RATING,
   peakRating: START_RATING,
   ratedMatches: 0,
+  mu: DEFAULT_MU,
+  sigma: DEFAULT_SIGMA,
+  ratedRounds: 0,
   ratingsByGame: {},
   matchesPlayed: 0,
   matchWins: 0,
@@ -429,6 +493,9 @@ export function buildPlayerStats(
       rating: rating?.rating ?? START_RATING,
       peakRating: rating?.peakRating ?? START_RATING,
       ratedMatches: rating?.ratedMatches ?? 0,
+      mu: rating?.mu ?? DEFAULT_MU,
+      sigma: rating?.sigma ?? DEFAULT_SIGMA,
+      ratedRounds: rating?.ratedRounds ?? 0,
       ratingsByGame: gameRatingsOf(userId, ratingsByGame, names, formatRecords),
       matchesPlayed: tally.matchesPlayed,
       matchWins: tally.matchWins,

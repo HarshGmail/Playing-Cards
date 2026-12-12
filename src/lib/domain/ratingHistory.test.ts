@@ -30,7 +30,7 @@ describe('ratingWindow', () => {
   it('measures all-time change from the starting rating', () => {
     const window = ratingWindow(history, 'all', NOW);
     expect(window.startRating).toBe(START_RATING);
-    expect(window.change).toBe(50);
+    expect(window.change).toBe(1250 - START_RATING);
     expect(window.points[0].match?.matchName).toBe('m-40');
   });
 

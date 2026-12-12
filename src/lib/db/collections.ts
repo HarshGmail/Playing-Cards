@@ -273,8 +273,13 @@ export interface FormatRecord {
 export interface GameRating {
   name: string;
   rating: number;
+  mu?: number;
+  sigma?: number;
   peakRating: number;
+  ratedRounds?: number;
   ratedMatches: number;
+  lastDelta?: number;
+  lastMatchId?: string | null;
   record?: FormatRecord;
 }
 
@@ -284,6 +289,9 @@ export interface PlayerStats {
   rating: number;
   peakRating: number;
   ratedMatches: number;
+  mu?: number;
+  sigma?: number;
+  ratedRounds?: number;
   ratingsByGame?: Record<string, GameRating>;
   matchesPlayed: number;
   matchWins: number;

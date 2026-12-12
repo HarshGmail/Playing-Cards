@@ -12,6 +12,7 @@ import {
   MatchStandingsRecord,
   RatingsByGame,
   resolveMilestones,
+  RoundScoreInput,
   toMilestoneStats,
   ZERO_PLAYER_STATS,
 } from '@/lib/domain/playerStats';
@@ -27,7 +28,11 @@ const STANDINGS_RECORD_PROJECTION = {
   standings: 1,
   gameType: 1,
   gameLabel: 1,
+  rankPreference: 1,
+  roster: 1,
 } as const;
+
+const RATING_SCORE_PROJECTION = { _id: 0, matchId: 1, playerId: 1, round: 1, value: 1, enteredAt: 1 } as const;
 
 const DAY_KEY_FORMAT = '%Y-%m-%d';
 
@@ -40,6 +45,26 @@ export interface PlayerStatsRebuild {
 
 type ExistingMilestones = Map<string, AchievedMilestoneDoc[] | null>;
 
+async function loadRoundScoresByMatch(matchIds: string[]): Promise<Map<string, RoundScoreInput[]>> {
+  const scoresByMatch = new Map<string, RoundScoreInput[]>();
+  if (matchIds.length === 0) return scoresByMatch;
+  const scoresCol = await getScores();
+  const scores = await scoresCol
+    .find({ matchId: { $in: matchIds } }, { projection: RATING_SCORE_PROJECTION })
+    .toArray();
+  for (const score of scores) {
+    const matchScores = scoresByMatch.get(score.matchId) ?? [];
+    matchScores.push({
+      playerId: score.playerId,
+      round: score.round,
+      value: score.value,
+      enteredAt: score.enteredAt,
+    });
+    scoresByMatch.set(score.matchId, matchScores);
+  }
+  return scoresByMatch;
+}
+
 export async function loadStandingsRecords(): Promise<MatchStandingsRecord[]> {
   const matchesCol = await getMatches();
   const matches = await matchesCol
@@ -48,16 +73,23 @@ export async function loadStandingsRecords(): Promise<MatchStandingsRecord[]> {
       { projection: STANDINGS_RECORD_PROJECTION }
     )
     .toArray();
+  const scoresByMatch = await loadRoundScoresByMatch(matches.map((match) => match._id!.toString()));
 
-  return matches.map((match) => ({
-    matchId: match._id!.toString(),
-    status: match.status,
-    roundsPlayed: match.roundsPlayed,
-    createdAt: match.createdAt,
-    endedAt: match.endedAt,
-    standings: match.standings ?? [],
-    game: ratingGameFor(match.gameType, match.gameLabel),
-  }));
+  return matches.map((match) => {
+    const matchId = match._id!.toString();
+    return {
+      matchId,
+      status: match.status,
+      roundsPlayed: match.roundsPlayed,
+      createdAt: match.createdAt,
+      endedAt: match.endedAt,
+      standings: match.standings ?? [],
+      game: ratingGameFor(match.gameType, match.gameLabel),
+      rankPreference: match.rankPreference,
+      roster: match.roster.map((entry) => ({ userId: entry.userId, dnfAfterRound: entry.dnfAfterRound })),
+      scores: scoresByMatch.get(matchId) ?? [],
+    };
+  });
 }
 
 async function loadActiveDays(matchIds: string[]): Promise<ActiveDaysByPlayer> {

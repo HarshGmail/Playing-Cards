@@ -167,8 +167,10 @@ export interface GameRatingSummary {
   key: string;
   name: string;
   rating: number;
+  ratingUncertainty: number;
   peakRating: number;
   ratedMatches: number;
+  ratedRounds: number;
   record: FormatRecordSummary;
   globalRank?: number | null;
 }
@@ -198,8 +200,10 @@ export interface PlayedGame extends RatedGame {
 
 export interface PlayerStatsSummary {
   rating: number;
+  ratingUncertainty: number;
   peakRating: number;
   ratedMatches: number;
+  ratedRounds: number;
   ratingsByGame: GameRatingSummary[];
   matchesPlayed: number;
   matchWins: number;
@@ -216,6 +220,7 @@ export interface PlayerStatsSummary {
 export interface RatingHistoryEntry {
   matchId: string;
   matchName: string;
+  round: number;
   endedAt: string;
   rating: number;
   delta: number;
@@ -322,6 +327,7 @@ export interface LeaderboardRow {
   username: string;
   profilePicUrl: string | null;
   rating: number;
+  ratingUncertainty: number;
   matchWinRate: number;
   matchWins: number;
   podiums: PodiumCounts;

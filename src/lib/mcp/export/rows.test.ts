@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_MILESTONES } from '@/lib/domain/milestones';
+import { START_RATING } from '@/lib/domain/rating';
 import { milestoneRows, playerStatsRows, viewerRoleOf } from './rows';
 
 const NOW = new Date('2026-04-10T12:00:00Z');
@@ -91,7 +92,7 @@ describe('playerStatsRows', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       game: 'all',
-      rating: 1200,
+      rating: START_RATING,
       matches: 0,
       milestones_unlocked: 0,
     });

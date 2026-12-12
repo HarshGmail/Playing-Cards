@@ -1,10 +1,12 @@
 import type { LeaderboardMetric, LeaderboardRow, PodiumCounts } from '@/types';
 import { matchWinRate } from '@/lib/domain/winRates';
 import { ALL_GAMES_KEY } from '@/lib/games/catalog';
+import { displayUncertainty } from '@/lib/domain/rating';
 
 export interface RankableStats {
   userId: string;
   rating: number;
+  ratingUncertainty: number;
   matchWinRate: number;
   matchWins: number;
   podiums: PodiumCounts;
@@ -44,17 +46,27 @@ interface FormatTotals {
 export interface LeaderboardSource extends FormatTotals {
   userId: string;
   rating: number;
+  sigma?: number;
   podiums: PodiumCounts;
   streaks?: CurrentStreaks;
-  ratingsByGame?: Record<string, { rating: number; ratedMatches: number; record?: FormatTotals }>;
+  ratingsByGame?: Record<
+    string,
+    { rating: number; sigma?: number; ratedMatches: number; record?: FormatTotals }
+  >;
 }
 
 const EMPTY_TOTALS: FormatTotals = { matchesPlayed: 0, matchWins: 0, gamesWon: 0, gamesPlayed: 0 };
 
-function toRankable(source: LeaderboardSource, rating: number, totals: FormatTotals): RankableStats {
+function toRankable(
+  source: LeaderboardSource,
+  rating: number,
+  sigma: number | undefined,
+  totals: FormatTotals
+): RankableStats {
   return {
     userId: source.userId,
     rating,
+    ratingUncertainty: displayUncertainty(sigma),
     matchWinRate: matchWinRate(totals.matchWins, totals.matchesPlayed),
     matchWins: totals.matchWins,
     podiums: source.podiums,
@@ -66,10 +78,10 @@ function toRankable(source: LeaderboardSource, rating: number, totals: FormatTot
 }
 
 export function rankableStatsFor(source: LeaderboardSource, gameKey: string): RankableStats | null {
-  if (gameKey === ALL_GAMES_KEY) return toRankable(source, source.rating, source);
+  if (gameKey === ALL_GAMES_KEY) return toRankable(source, source.rating, source.sigma, source);
   const format = source.ratingsByGame?.[gameKey];
   if (!format || format.ratedMatches <= 0) return null;
-  return toRankable(source, format.rating, format.record ?? EMPTY_TOTALS);
+  return toRankable(source, format.rating, format.sigma, format.record ?? EMPTY_TOTALS);
 }
 
 export function compareByMetric(
@@ -105,6 +117,7 @@ export function toLeaderboardRow(
     username: identity.username,
     profilePicUrl: identity.profilePicUrl,
     rating: stats.rating,
+    ratingUncertainty: stats.ratingUncertainty,
     matchWinRate: stats.matchWinRate,
     matchWins: stats.matchWins,
     podiums: stats.podiums,

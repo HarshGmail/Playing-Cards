@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getMatches, getScores, Match } from '@/lib/db/collections';
 import { buildMatchRecap, MatchRecap } from '@/lib/domain/matchRecap';
-import { ratedMatchesForGame, roundScoresWithinCutoff } from '@/lib/domain/playerStats';
+import { ratedRoundsForGame, roundScoresWithinCutoff } from '@/lib/domain/playerStats';
 import { matchRatingDeltas } from '@/lib/domain/rating';
 import { gameDisplayName, ratingGameFor } from '@/lib/games/catalog';
 import { loadStandingsRecords } from './playerStats';
@@ -26,8 +26,8 @@ export type MatchRecapResult =
 
 
 async function loadRatingDeltas(matchId: string, gameKey: string): Promise<Map<string, number>> {
-  const ratedMatches = ratedMatchesForGame(await loadStandingsRecords(), gameKey);
-  return matchRatingDeltas(ratedMatches, matchId);
+  const ratedRounds = ratedRoundsForGame(await loadStandingsRecords(), gameKey);
+  return matchRatingDeltas(ratedRounds, matchId);
 }
 
 export async function loadMatchRecap(matchId: string, userId: string): Promise<MatchRecapResult> {

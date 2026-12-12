@@ -4,6 +4,7 @@ import { Trophy, Crown, Medal, Swords, ListOrdered, Gauge, Target } from 'lucide
 import type { ReactNode } from 'react';
 import MedalIconRow from '@/components/profile/MedalIconRow';
 import RatingPanel from '@/components/profile/RatingPanel';
+import { START_RATING } from '@/lib/domain/rating';
 import { explainStat, type StatExplanation, type StatRecord } from '@/lib/domain/statExplainers';
 import StatCardTrigger from '@/components/stats/StatCardTrigger';
 import type { UserStats } from '@/lib/queries/users';
@@ -12,8 +13,6 @@ interface MedalsTableProps {
   stats?: UserStats;
   username?: string;
 }
-
-const STARTING_RATING = 1200;
 
 const EMPTY_STREAKS: UserStats['streaks'] = {
   longestGameStreak: 0,
@@ -26,9 +25,11 @@ const EMPTY_STREAKS: UserStats['streaks'] = {
 };
 
 const EMPTY_STATS: UserStats = {
-  rating: STARTING_RATING,
-  peakRating: STARTING_RATING,
+  rating: START_RATING,
+  ratingUncertainty: 0,
+  peakRating: START_RATING,
   ratedMatches: 0,
+  ratedRounds: 0,
   ratingsByGame: [],
   matchesPlayed: 0,
   matchWins: 0,
