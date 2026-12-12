@@ -1,12 +1,14 @@
-'use client';
-
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import InstallSettings from '@/components/settings/InstallSettings';
 import IntegrationsSettings from '@/components/settings/IntegrationsSettings';
 import NotificationsSettings from '@/components/settings/NotificationsSettings';
 import SettingsSection from '@/components/settings/SettingsSection';
+import { describeMcpTools } from '@/lib/mcp/clientSnippets';
+import { mcpTools } from '@/lib/mcp/tools';
 
 export default function SettingsPage() {
+  const mcpToolSummaries = describeMcpTools(mcpTools);
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -17,7 +19,7 @@ export default function SettingsPage() {
           title="Integrations"
           description="Connect outside assistants to your Playing Cards account."
         >
-          <IntegrationsSettings />
+          <IntegrationsSettings toolSummaries={mcpToolSummaries} />
         </SettingsSection>
 
         <SettingsSection
