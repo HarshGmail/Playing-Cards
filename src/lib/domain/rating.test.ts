@@ -75,13 +75,10 @@ describe('updateSkills', () => {
     expect(winner.mu - DEFAULT_MU).toBeCloseTo(DEFAULT_MU - loser.mu);
   });
 
-  it('keeps a six-player round win in the same range as a two-player win at equal ratings', () => {
+  it('moves a six-player round winner further than a two-player winner at equal ratings', () => {
     const [twoPlayerWinner] = updateSkills(ranked([freshSkill(), freshSkill()]));
     const sixPlayerWinner = updateSkills(ranked(Array.from({ length: 6 }, freshSkill)))[0];
-    const twoGain = twoPlayerWinner.mu - DEFAULT_MU;
-    const sixGain = sixPlayerWinner.mu - DEFAULT_MU;
-    expect(sixGain / twoGain).toBeGreaterThan(0.75);
-    expect(sixGain / twoGain).toBeLessThan(1.25);
+    expect(sixPlayerWinner.mu - DEFAULT_MU).toBeGreaterThan(twoPlayerWinner.mu - DEFAULT_MU);
   });
 
   it('leaves tied players with equal mu changes and no change for equal ratings', () => {

@@ -5,6 +5,8 @@ export const SKILL_DRIFT = DEFAULT_MU / 300;
 export const SIGMA_FLOOR = 1;
 export const CONSERVATIVE_SIGMAS = 3;
 export const TYPICAL_ESTABLISHED_SIGMA = 4;
+export const MIN_TABLE_WEIGHT = 1;
+export const MAX_TABLE_WEIGHT = 3;
 
 export interface Skill {
   mu: number;
@@ -39,7 +41,14 @@ function strengthAtOrBehind(players: RankedSkill[], strengths: number[], rank: n
   );
 }
 
-export function updateSkills(players: RankedSkill[]): Skill[] {
+export function tableWeight(playerCount: number): number {
+  return Math.min(MAX_TABLE_WEIGHT, Math.max(MIN_TABLE_WEIGHT, Math.log2(playerCount)));
+}
+
+export function updateSkills(
+  players: RankedSkill[],
+  weight: number = tableWeight(players.length)
+): Skill[] {
   const dynamicVariances = players.map((player) => player.sigma ** 2 + SKILL_DRIFT ** 2);
   const pooledVariance = dynamicVariances.reduce(
     (total, variance) => total + variance + PERFORMANCE_NOISE ** 2,
@@ -59,9 +68,9 @@ export function updateSkills(players: RankedSkill[]): Skill[] {
       gradient -= share;
       curvature += share * (1 - share);
     }
-    const variance = 1 / (1 / dynamicVariances[index] + curvature / pooledVariance);
+    const variance = 1 / (1 / dynamicVariances[index] + (weight * curvature) / pooledVariance);
     return {
-      mu: player.mu + (variance * gradient) / scale,
+      mu: player.mu + (weight * variance * gradient) / scale,
       sigma: Math.max(SIGMA_FLOOR, Math.sqrt(variance)),
     };
   });

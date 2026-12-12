@@ -13,6 +13,7 @@ import {
   CONSERVATIVE_SIGMAS,
   DEFAULT_MU,
   DEFAULT_SIGMA,
+  MAX_TABLE_WEIGHT,
   PERFORMANCE_NOISE,
   SIGMA_FLOOR,
   SKILL_DRIFT,
@@ -143,8 +144,9 @@ export default function RatingExplainerPage() {
         <ul className="space-y-4">
           <FactRow icon={<Gauge className="w-4 h-4" />} title="Finishing order decides it">
             In each round the scores put everyone in order. Higher or lower wins depending on the game.
-            Ties share a place. A win in a six-player round moves you about as far as a win over a single
-            opponent, so a bigger table does not inflate the swings.
+            Ties share a place. Beating more players counts for more, because at equal skill a win over a
+            bigger field is less likely to be luck, so a round&apos;s weight grows with the table size, up to{' '}
+            {MAX_TABLE_WEIGHT}x at {2 ** MAX_TABLE_WEIGHT} or more players.
           </FactRow>
           <FactRow icon={<Equal className="w-4 h-4" />} title="Ties share the result">
             Players who share a place are treated as equals for that round. Equal players who tie move the
@@ -253,8 +255,9 @@ export default function RatingExplainerPage() {
 {`drift²        = σ² + τ²            τ = ${SKILL_DRIFT.toFixed(3)}
 c²            = Σ (drift² + β²)    β = ${PERFORMANCE_NOISE.toFixed(3)}
 share(i, g)   = e^(μi/c) / Σ e^(μj/c) over players at or behind place g
-gradient      = (1 / tied(i) − Σ share(i, g)) / c      g: places at or ahead of i
-precision     = 1 / drift² + Σ share(i, g)·(1 − share(i, g)) / c²
+w             = table weight, log₂(players), between 1 and ${MAX_TABLE_WEIGHT}
+gradient      = w · (1 / tied(i) − Σ share(i, g)) / c      g: places at or ahead of i
+precision     = 1 / drift² + w · Σ share(i, g)·(1 − share(i, g)) / c²
 σ'²           = 1 / precision          (never below ${SIGMA_FLOOR}²)
 μ'            = μ + σ'² · gradient`}
           </pre>
