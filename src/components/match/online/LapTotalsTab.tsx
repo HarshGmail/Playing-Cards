@@ -10,6 +10,7 @@ import {
   moveQualityForRound,
   type IdealShowOpportunity,
 } from '@/lib/domain/moveQuality';
+import { isShownRound, type ShownRound } from '@/lib/domain/moveQualityStandings';
 import type { OnlineRoundHistory, PlayersById } from '@/types';
 
 const LapTotalsChart = dynamic(() => import('@/components/match/online/LapTotalsChart'), {
@@ -20,7 +21,6 @@ const LOADING_COPY = 'Loading laps...';
 const EMPTY_STATE_COPY = 'Lap charts appear after the first Show.';
 const NO_MOVE_HISTORY_COPY =
   "Move quality isn't available for this round because its move history wasn't recorded.";
-const SHOWN_OUTCOME = 'show';
 const UNKNOWN_PLAYER_NAME = 'Player';
 const ROUND_PICKER_CLASS =
   'rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white';
@@ -41,19 +41,11 @@ const SCOPES = [
 
 type QualityScope = (typeof SCOPES)[number]['value'];
 
-interface ShownRound extends OnlineRoundHistory {
-  show: { userId: string; correct: boolean };
-}
-
 interface LapTotalsTabProps {
   rounds: OnlineRoundHistory[] | undefined;
   playersById: PlayersById;
   height?: number;
   fillHeight?: boolean;
-}
-
-function isShownRound(round: OnlineRoundHistory): round is ShownRound {
-  return round.outcome === SHOWN_OUTCOME && round.show !== null;
 }
 
 function nameOf(userId: string, playersById: PlayersById): string {

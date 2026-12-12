@@ -14,6 +14,8 @@ import {
   type GameStreaksByPlayer,
 } from '@/components/match/rankEffects';
 import { formatWinChance } from '@/components/match/WinChancePanel';
+import LuckMeter from '@/components/match/online/LuckMeter';
+import type { StandingMoveQualityView } from '@/lib/domain/moveQualityStandings';
 import type { PlayersById } from '@/types';
 
 interface StandingsEntry {
@@ -35,6 +37,7 @@ interface StandingsTableProps {
   changes: RankChanges;
   gameStreaks?: GameStreaksByPlayer;
   winChanceById?: Map<string, number>;
+  moveQualityById?: Map<string, StandingMoveQualityView>;
   large?: boolean;
   dense?: boolean;
 }
@@ -103,6 +106,7 @@ export default function StandingsTable({
   changes,
   gameStreaks,
   winChanceById,
+  moveQualityById,
   large = false,
   dense = false,
 }: StandingsTableProps) {
@@ -151,6 +155,7 @@ export default function StandingsTable({
             POSITION_CLASSES[getPositionColor(entry.position, entry.isLast, entry.isDnf)];
           const change = changes.get(entry.playerId);
           const winChance = winChanceById?.get(entry.playerId);
+          const moveQuality = moveQualityById?.get(entry.playerId);
           const identity = playersById[entry.playerId];
 
           return (
@@ -192,6 +197,26 @@ export default function StandingsTable({
                   <p className="text-xs tabular-nums text-blue-700 dark:text-blue-300">
                     {formatWinChance(winChance)} to win
                   </p>
+                )}
+                {moveQuality !== undefined && (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs tabular-nums text-gray-600 dark:text-gray-300">
+                    <span title="Best move: share of put-downs that were a best move">
+                      Best move {moveQuality.bestMoveText}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5" title={moveQuality.luckTitle}>
+                      Luck
+                      {moveQuality.luckMeterPosition !== null && (
+                        <LuckMeter
+                          position={moveQuality.luckMeterPosition}
+                          label={`Luck ${moveQuality.luckText}`}
+                          title={moveQuality.luckTitle}
+                        />
+                      )}
+                      <span className="font-semibold text-gray-700 dark:text-gray-200">
+                        {moveQuality.luckText}
+                      </span>
+                    </span>
+                  </div>
                 )}
               </div>
               <p className="relative text-center font-semibold tabular-nums text-gray-700 dark:text-gray-200">

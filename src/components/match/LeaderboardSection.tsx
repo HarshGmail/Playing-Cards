@@ -11,6 +11,7 @@ import RecordsOnTheLine from '@/components/records/RecordsOnTheLine';
 import RoundMomentOverlay from '@/components/match/RoundMomentOverlay';
 import { useRoundMoment } from '@/components/match/useRoundMoment';
 import { useRankTransition } from '@/components/match/useRankTransition';
+import { useStandingMoveQuality } from '@/components/match/online/useStandingMoveQuality';
 import { gameRunsByPlayer } from '@/lib/domain/streaks';
 import { useIsInView } from '@/lib/hooks/useIsInView';
 import type { PlayersById, RosterEntry, WinForecast } from '@/types';
@@ -46,6 +47,7 @@ interface LeaderboardSectionProps {
   canAddRound?: boolean;
   fullscreen?: boolean;
   besideTable?: boolean;
+  showMoveQuality?: boolean;
 }
 
 function findBestSingleRound(
@@ -115,9 +117,11 @@ export default function LeaderboardSection({
   canAddRound = false,
   fullscreen = false,
   besideTable = false,
+  showMoveQuality = false,
 }: LeaderboardSectionProps) {
   const [chartsOpen, setChartsOpen] = useState(false);
   const { entries, changes } = useRankTransition(matchId, latestEntries);
+  const moveQualityById = useStandingMoveQuality(matchId, showMoveQuality);
   const { shown: roundMoment, dismiss: dismissRoundMoment } = useRoundMoment({
     rounds,
     roster: players,
@@ -197,6 +201,7 @@ export default function LeaderboardSection({
                 changes={changes}
                 gameStreaks={gameStreaks}
                 winChanceById={winChanceById}
+                moveQualityById={moveQualityById}
                 large={fullscreen}
               />
             </LayoutGroup>

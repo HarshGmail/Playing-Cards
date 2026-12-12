@@ -300,6 +300,7 @@ export default function MatchPage() {
           ended={showEndedLayout}
           forecast={match.targetRounds ? forecast ?? null : null}
           showdownPanel={roundEntry}
+          showMoveQuality={isOnline && isShowdown}
         />
         <Confetti active={celebrating} delayMs={CONFETTI_AFTER_CEREMONY_MS} />
         <MatchSpotlights
@@ -467,6 +468,7 @@ export default function MatchPage() {
                 roundEntry={roundEntry}
                 fullscreen={expandedLayout}
                 besideTable
+                showMoveQuality={isOnline && isShowdown}
               />
             </div>
           )}

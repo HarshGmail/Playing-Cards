@@ -2,10 +2,14 @@
 
 import PlayerNameLink from '@/components/common/PlayerNameLink';
 import type { PlayerMoveQuality } from '@/lib/domain/moveQuality';
+import {
+  EMPTY_VALUE_TEXT,
+  formatBestMovePct,
+  formatLuck,
+} from '@/lib/domain/moveQualityStandings';
 import type { PlayersById } from '@/types';
 
 const UNKNOWN_PLAYER_NAME = 'Player';
-const EMPTY_VALUE_TEXT = '—';
 const LUCK_TITLE = 'Negative means the closed draws beat the expected card';
 const EXPLANATION_COPY =
   'Best move = lowest expected hand total from what that player could see; unknown deck cards are averaged.';
@@ -20,17 +24,8 @@ interface MoveQualityTableProps {
   showIdealWins: boolean;
 }
 
-function formatPercent(value: number | null): string {
-  return value === null ? EMPTY_VALUE_TEXT : `${Math.round(value)}%`;
-}
-
 function formatRegret(value: number | null): string {
   return value === null ? EMPTY_VALUE_TEXT : value.toFixed(1);
-}
-
-function formatLuck(value: number | null): string {
-  if (value === null) return EMPTY_VALUE_TEXT;
-  return value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1);
 }
 
 export default function MoveQualityTable({
@@ -73,7 +68,7 @@ export default function MoveQualityTable({
                   </td>
                   <td className={NUMERIC_CELL_CLASS}>{row.roundsWon}</td>
                   <td className={NUMERIC_CELL_CLASS}>{row.wrongShows}</td>
-                  <td className={NUMERIC_CELL_CLASS}>{formatPercent(row.bestMovePct)}</td>
+                  <td className={NUMERIC_CELL_CLASS}>{formatBestMovePct(row.bestMovePct)}</td>
                   <td className={NUMERIC_CELL_CLASS}>{formatRegret(row.avgRegret)}</td>
                   <td className={NUMERIC_CELL_CLASS}>{row.missedWinningShows}</td>
                   <td className={NUMERIC_CELL_CLASS}>{formatLuck(row.luck)}</td>
