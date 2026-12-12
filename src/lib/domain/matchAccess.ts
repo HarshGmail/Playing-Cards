@@ -14,3 +14,12 @@ export function isFriendOfParticipant(match: MatchAccessFields, friendIds: strin
   const participants = new Set([match.creatorId, ...match.roster.map((entry) => entry.userId)]);
   return friendIds.some((friendId) => participants.has(friendId));
 }
+
+export function isVisibleToViewer(
+  match: MatchAccessFields,
+  viewerId: string,
+  viewerAndFriendIds: string[]
+): boolean {
+  if (isMatchParticipant(match, viewerId)) return true;
+  return isFriendOfParticipant(match, viewerAndFriendIds.filter((id) => id !== viewerId));
+}

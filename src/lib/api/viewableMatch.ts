@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { getMatches, Match } from '@/lib/db/collections';
-import { isFriendOfParticipant, isMatchParticipant, type MatchAccessFields } from '@/lib/domain/matchAccess';
+import { isMatchParticipant, isVisibleToViewer, type MatchAccessFields } from '@/lib/domain/matchAccess';
 import { viewerAndFriendIds } from '@/lib/stats/friends';
 
 export type ViewableMatchResult =
@@ -10,8 +10,7 @@ export type ViewableMatchResult =
 
 export async function canWatchMatch(match: MatchAccessFields, userId: string): Promise<boolean> {
   if (isMatchParticipant(match, userId)) return true;
-  const friendIds = (await viewerAndFriendIds(userId)).filter((id) => id !== userId);
-  return isFriendOfParticipant(match, friendIds);
+  return isVisibleToViewer(match, userId, await viewerAndFriendIds(userId));
 }
 
 export async function loadViewableMatch(matchId: string, userId: string): Promise<ViewableMatchResult> {

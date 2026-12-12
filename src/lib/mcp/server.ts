@@ -13,11 +13,15 @@ function errorMessage(err: unknown): string {
   return 'Internal error';
 }
 
+function toolText(result: unknown): string {
+  return typeof result === 'string' ? result : JSON.stringify(result);
+}
+
 async function runTool(tool: RegisteredTool, context: ToolContext, args: unknown) {
   try {
     const parsedArgs = z.object(tool.inputSchema).parse(args);
     const result = await tool.handler(context, parsedArgs);
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+    return { content: [{ type: 'text' as const, text: toolText(result) }] };
   } catch (err) {
     const expected = err instanceof McpToolError || err instanceof MatchServiceError || err instanceof ZodError;
     if (!expected) logError(crypto.randomUUID(), err);

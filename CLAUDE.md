@@ -17,6 +17,7 @@ Score tracker for card games (house variant: Least Count, see `docs/LEAST_COUNT.
 - Live win chances (`Match.targetRounds`, `/api/matches/[id]/forecast`, `domain/winProbability.ts`): see `docs/WIN_PROBABILITY.md`.
 - Online Least Showdown (`Match.playMode: 'online'`, `Match.deckCount`, `onlineShowdownGames` collection, `/api/matches/[id]/online`, `domain/onlineShowdown.ts`, `lib/cards/secureShuffle.ts`, `components/match/online/`): see `docs/ONLINE_PLAY.md`.
 - Live games (engine contract in `lib/live/engine.ts`, server and client registries, generic `/api/matches/[id]/live` route, `liveGames` collection, demo rounds, and how to add a game): see `docs/LIVE_GAMES.md`.
+- MCP endpoint `/api/mcp` and its tools (`lib/mcp/`), plus the CSV data export for connected assistants (`lib/csv/`, `lib/mcp/export/`): see `docs/MCP.md`.
 - `src/lib/events/matchEvents.ts` = `onRoundsChanged` / `onMatchEnded` hooks that recompute standings, stats and send notifications.
 - `src/lib/db/collections.ts` = DB doc types + collection getters. `src/types/index.ts` = client/API types.
 - `src/lib/queries/` = React Query hooks per area; all keys in `queries/keys.ts`.

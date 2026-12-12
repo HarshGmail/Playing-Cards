@@ -15,6 +15,7 @@ vi.mock('@/lib/matches/service', () => ({
   listUserMatches: vi.fn(),
   submitRound: (input: unknown) => submitRound(input),
 }));
+vi.mock('@/lib/mcp/export/exportData', () => ({ exportData: vi.fn() }));
 
 const { mcpTools, McpToolError } = await import('./tools');
 

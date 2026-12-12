@@ -11,6 +11,9 @@ vi.mock('@/lib/matches/service', () => ({
   submitRound: vi.fn(),
 }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
+vi.mock('@/lib/mcp/export/exportData', () => ({
+  exportData: vi.fn(async () => ({ csv: 'match_id\n', nextCursor: null, rows: 0 })),
+}));
 
 const { handleMcpRequest } = await import('./server');
 
@@ -21,6 +24,8 @@ const EXPECTED_TOOLS = [
   'get_standings',
   'list_my_matches',
   'end_match',
+  'describe_data',
+  'export_data',
 ];
 
 function rpc(method: string, params: Record<string, unknown> = {}): Request {
@@ -61,5 +66,24 @@ describe('MCP server', () => {
 
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toBe('Unknown username: ghost');
+  });
+
+  it('returns describe_data as plain CSV text, not a JSON string', async () => {
+    const response = await handleMcpRequest(rpc('tools/call', { name: 'describe_data', arguments: {} }), CONTEXT);
+    const body = await response.json();
+
+    expect(body.result.isError).toBeUndefined();
+    expect(body.result.content[0].text.startsWith('dataset,column,type,meaning\n')).toBe(true);
+  });
+
+  it('rejects an unknown export dataset before running the export', async () => {
+    const response = await handleMcpRequest(
+      rpc('tools/call', { name: 'export_data', arguments: { dataset: 'passwords' } }),
+      CONTEXT
+    );
+    const body = await response.json();
+
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('dataset');
   });
 });
