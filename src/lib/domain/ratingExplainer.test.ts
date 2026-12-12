@@ -2,12 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   tierRanges,
   formatTierRange,
-  winChanceByGap,
-  weightByRounds,
-  roundsAtMaxWeight,
   formatDelta,
+  formatRatingWithUncertainty,
 } from './ratingExplainer';
-import { roundsWeight, MAX_ROUNDS_WEIGHT } from './rating';
 
 describe('tierRanges', () => {
   it('covers every rating with contiguous, non-overlapping ranges', () => {
@@ -28,37 +25,17 @@ describe('tierRanges', () => {
   });
 });
 
-describe('winChanceByGap', () => {
-  it('is even for equal ratings and rises with the gap', () => {
-    const [even, small, large] = winChanceByGap([0, 100, 400]);
-    expect(even.chance).toBeCloseTo(0.5);
-    expect(small.chance).toBeGreaterThan(even.chance);
-    expect(large.chance).toBeGreaterThan(small.chance);
-  });
-});
-
-describe('weightByRounds', () => {
-  it('mirrors roundsWeight', () => {
-    expect(weightByRounds([3, 10])).toEqual([
-      { rounds: 3, weight: roundsWeight(3) },
-      { rounds: 10, weight: roundsWeight(10) },
-    ]);
-  });
-});
-
-describe('roundsAtMaxWeight', () => {
-  it('is the first round count that hits the cap', () => {
-    const cap = roundsAtMaxWeight();
-    expect(roundsWeight(cap)).toBeCloseTo(MAX_ROUNDS_WEIGHT);
-    expect(roundsWeight(cap - 1)).toBeLessThan(MAX_ROUNDS_WEIGHT);
-  });
-});
-
 describe('formatDelta', () => {
   it('signs and rounds', () => {
     expect(formatDelta(11.4)).toBe('+11');
     expect(formatDelta(-9.6)).toBe('-10');
     expect(formatDelta(0.3)).toBe('±0');
     expect(formatDelta(-0.3)).toBe('±0');
+  });
+});
+
+describe('formatRatingWithUncertainty', () => {
+  it('shows the rounded rating with a plus-minus range', () => {
+    expect(formatRatingWithUncertainty(1210.4, 39.6)).toBe('1210 ± 40');
   });
 });

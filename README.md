@@ -7,7 +7,7 @@ A real-time score tracker for card games, built around the house variant of Leas
 - Matches with live round-by-round scoring, tiebreakers, DNF handling and late joiners
 - Card picker with automatic round scoring for Least Count
 - Live leaderboard, podium and score charts per match
-- Elo-style player ratings, global and friends leaderboards, streaks and milestones
+- Skill ratings updated after every round, with a ± uncertainty, global and friends leaderboards, streaks and milestones
 - Friends, match invites, share links and join requests
 - In-app notifications and web push
 - Installable PWA with offline fallback, dark mode

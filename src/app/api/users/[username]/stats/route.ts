@@ -4,6 +4,7 @@ import { success, notFound, error } from '@/lib/api/respond';
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { requireAuth } from '@/lib/api/auth';
 import { emptyFormatRecord, emptyPlayerStreaks, ZERO_PLAYER_STATS } from '@/lib/domain/playerStats';
+import { displayUncertainty } from '@/lib/domain/rating';
 import { dayKey, liveDayStreak } from '@/lib/domain/streaks';
 import { PRIMARY_RATING_GAME } from '@/lib/games/catalog';
 import { countAheadInGame, hasRatedMatchesIn } from '@/lib/stats/ratingGames';
@@ -33,7 +34,10 @@ function toMilestonesSummary(doc: PlayerStats | null): PlayerStatsSummary['miles
 
 type RankedGameRating = GameRatingSummary & { globalRank: number | null };
 
-type GameRatingSource = Pick<PlayerStats, 'rating' | 'peakRating' | 'ratedMatches' | 'ratingsByGame'>;
+type GameRatingSource = Pick<
+  PlayerStats,
+  'rating' | 'peakRating' | 'ratedMatches' | 'ratedRounds' | 'sigma' | 'ratingsByGame'
+>;
 
 function formatRecordOf(gameRating: GameRating | undefined): GameRatingSummary['record'] {
   return { ...(gameRating?.record ?? emptyFormatRecord()) };
@@ -44,8 +48,10 @@ function primaryGameRating(source: GameRatingSource): GameRatingSummary {
     key: PRIMARY_RATING_GAME.key,
     name: PRIMARY_RATING_GAME.name,
     rating: source.rating,
+    ratingUncertainty: displayUncertainty(source.sigma),
     peakRating: source.peakRating,
     ratedMatches: source.ratedMatches,
+    ratedRounds: source.ratedRounds ?? 0,
     record: formatRecordOf(source.ratingsByGame?.[PRIMARY_RATING_GAME.key]),
   };
 }
@@ -57,8 +63,10 @@ function otherGameRatings(doc: PlayerStats | null): GameRatingSummary[] {
       key,
       name: gameRating.name,
       rating: gameRating.rating,
+      ratingUncertainty: displayUncertainty(gameRating.sigma),
       peakRating: gameRating.peakRating,
       ratedMatches: gameRating.ratedMatches,
+      ratedRounds: gameRating.ratedRounds ?? 0,
       record: formatRecordOf(gameRating),
     }))
     .sort((a, b) => b.ratedMatches - a.ratedMatches);
@@ -93,8 +101,10 @@ function toSummary(
   const source = doc ?? ZERO_PLAYER_STATS;
   return {
     rating: source.rating,
+    ratingUncertainty: displayUncertainty(source.sigma),
     peakRating: source.peakRating,
     ratedMatches: source.ratedMatches,
+    ratedRounds: source.ratedRounds ?? 0,
     ratingsByGame,
     matchesPlayed: source.matchesPlayed,
     matchWins: source.matchWins,

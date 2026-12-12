@@ -1,34 +1,31 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Swords, Zap, Timer, Flag, Equal, History, Crown, Percent, Gauge, Flame, Award, CalendarDays } from 'lucide-react';
+import { Users, Timer, ShieldCheck, Flag, Equal, History, Crown, Percent, Gauge, Flame, Award, CalendarDays } from 'lucide-react';
 import RatingPlayground from '@/components/rating/RatingPlayground';
-import { BASE_K, START_RATING, MAX_ROUNDS_WEIGHT } from '@/lib/domain/rating';
-import { TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
 import {
-  tierRanges,
-  formatTierRange,
-  winChanceByGap,
-  weightByRounds,
-  roundsAtMaxWeight,
-} from '@/lib/domain/ratingExplainer';
+  DISPLAY_SCALE,
+  START_RATING,
+  TYPICAL_RATING,
+  displayUncertainty,
+} from '@/lib/domain/rating';
+import {
+  CONSERVATIVE_SIGMAS,
+  DEFAULT_MU,
+  DEFAULT_SIGMA,
+  PERFORMANCE_NOISE,
+  SIGMA_FLOOR,
+  SKILL_DRIFT,
+  TYPICAL_ESTABLISHED_SIGMA,
+} from '@/lib/domain/ratingModel';
+import { TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
+import { tierRanges, formatTierRange } from '@/lib/domain/ratingExplainer';
 
 export const metadata: Metadata = {
   title: 'How Rating Works | Playing Cards',
   description:
-    'A chess-style rating for card nights: beat people, climb; upsets and long matches count for more.',
+    'A rating for card nights that learns from every round, weighs the whole table at once, and tells you how sure it is.',
 };
-
-const RATING_GAPS = [0, 50, 100, 200, 400];
-const SAMPLE_ROUND_COUNTS = [1, 3, 5, 10, 15, roundsAtMaxWeight()];
-
-function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
-function multiplier(value: number): string {
-  return `${value.toFixed(1)}×`;
-}
 
 function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
@@ -67,18 +64,9 @@ function FactRow({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
-function Bar({ fraction, className }: { fraction: number; className: string }) {
-  return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-      <div className={`h-full rounded-full ${className}`} style={{ width: `${fraction * 100}%` }} />
-    </div>
-  );
-}
-
 export default function RatingExplainerPage() {
-  const winChances = winChanceByGap(RATING_GAPS);
-  const roundWeights = weightByRounds(SAMPLE_ROUND_COUNTS);
   const tiers = tierRanges();
+  const typicalSpread = displayUncertainty(TYPICAL_ESTABLISHED_SIGMA);
 
   return (
     <article className="space-y-14">
@@ -89,102 +77,106 @@ export default function RatingExplainerPage() {
         <p className="text-sm font-semibold uppercase tracking-wider text-blue-100">Rating</p>
         <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold">One number for how well you play</h1>
         <p className="mt-3 max-w-xl text-blue-50/90 leading-relaxed">
-          Everyone starts at <strong className="text-white">{START_RATING}</strong>. Finish ahead of people
-          and it goes up; finish behind them and it goes down. It works like a chess rating, adapted for
-          tables of three, four or more players.
+          Your rating moves after every round, not only when a match ends. Each round is one ranking of
+          everyone at the table, and the number comes with a ± that says how sure we are of it.
         </p>
       </header>
 
       <section className="space-y-5">
         <SectionHeading eyebrow="The short version" title="Three ideas" />
         <div className="grid gap-4 sm:grid-cols-3">
-          <IdeaCard icon={<Swords className="w-5 h-5" />} title="Every opponent is a duel">
-            A four-player match counts as six head-to-heads. You win the duel against everyone you finished
-            above and lose it to everyone who finished above you.
+          <IdeaCard icon={<Users className="w-5 h-5" />} title="The whole table at once">
+            A round is one finishing order. Everyone who scored that round is ranked together, so
+            the round is judged against the whole field rather than as a string of one-on-one duels.
           </IdeaCard>
-          <IdeaCard icon={<Zap className="w-5 h-5" />} title="Upsets pay more">
-            Beating a higher-rated player earns more than beating a lower-rated one. Losing to someone the
-            rating expected you to beat costs more.
+          <IdeaCard icon={<Timer className="w-5 h-5" />} title="Every round counts">
+            Ratings move after each round, including rounds in matches that are still live. Finishing
+            a match is no longer what makes your rating move.
           </IdeaCard>
-          <IdeaCard icon={<Timer className="w-5 h-5" />} title="Long matches count more">
-            Winning a 10-round match proves more than winning a 3-round one, so a longer match moves ratings
-            further.
+          <IdeaCard icon={<ShieldCheck className="w-5 h-5" />} title="Cautious, with a ±">
+            The number you see is a cautious estimate, so one lucky streak cannot shoot you to the top.
+            The ± shows how unsure we are, and it shrinks the more you play.
           </IdeaCard>
         </div>
       </section>
 
       <section className="space-y-5">
-        <SectionHeading eyebrow="Upsets" title="What the rating expects" />
+        <SectionHeading eyebrow="Newcomers and regulars" title="How fast it moves" />
         <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-          Before each duel, the gap between two ratings sets how likely the higher-rated player is to win.
-          You gain points when you do better than expected and lose them when you do worse.
+          The model keeps a best guess of your strength and how unsure it is about that guess. A new
+          player&apos;s guess is wide, so early rounds move it a lot. After many rounds the guess settles
+          and each round nudges it less. Players who keep returning to the table always keep a little
+          room to change, so the rating can still follow a real improvement.
         </p>
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 space-y-3">
-          {winChances.map(({ gap, chance }) => (
-            <div key={gap} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 text-sm">
-              <span className="text-gray-600 dark:text-gray-400">
-                {gap === 0 ? 'Equal ratings' : `${gap} points ahead`}
-              </span>
-              <Bar fraction={chance} className="bg-gradient-to-r from-blue-500 to-indigo-500" />
-              <span className="text-right font-semibold tabular-nums text-gray-900 dark:text-white">
-                {percent(chance)}
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          So if you are 200 points ahead, beating that player is expected and earns little, while losing
-          to them costs a lot.
+        <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+          Everyone starts at about <strong className="text-gray-900 dark:text-white">{START_RATING}</strong>,
+          because a new player is still uncertain. A typical player with a settled record sits near{' '}
+          <strong className="text-gray-900 dark:text-white">{TYPICAL_RATING}</strong>, and the number climbs
+          as the uncertainty shrinks and the strength estimate rises.
         </p>
       </section>
 
       <section className="space-y-5">
-        <SectionHeading eyebrow="Match length" title="More rounds, bigger swings" />
-        <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-          Each match&apos;s rating change is multiplied by a weight that grows with the number of rounds,
-          up to {multiplier(MAX_ROUNDS_WEIGHT)} from {roundsAtMaxWeight()} rounds on. A lucky hand can win
-          a short match; a long one is harder to fluke.
-        </p>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-          {roundWeights.map(({ rounds, weight }) => (
-            <div
-              key={rounds}
-              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 text-center"
-            >
-              <p className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
-                {multiplier(weight)}
-              </p>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                {rounds} {rounds === 1 ? 'round' : 'rounds'}
-              </p>
-              <div className="mt-2">
-                <Bar fraction={weight / MAX_ROUNDS_WEIGHT} className="bg-amber-400" />
-              </div>
-            </div>
-          ))}
+        <SectionHeading eyebrow="The number and the ±" title="What you see on your profile" />
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+          <p>
+            The rating is a cautious read of your strength: your best estimate minus {CONSERVATIVE_SIGMAS}{' '}
+            times the uncertainty. Every point of that cautious estimate is worth{' '}
+            <strong className="text-gray-900 dark:text-white">{DISPLAY_SCALE}</strong> rating points, and{' '}
+            {TYPICAL_RATING} is a typical settled player.
+          </p>
+          <p>
+            The ± is the uncertainty on the same scale. A typical settled player with a ± of{' '}
+            <strong className="text-gray-900 dark:text-white">{typicalSpread}</strong> is somewhere near their
+            number, and the ± falls as they play more rounds. Two players with the same number but
+            different ± are not equally proven.
+          </p>
+          <p>
+            The leaderboard sorts by this cautious number, so a short hot streak climbs slowly. Your peak is
+            the highest the number has ever been.
+          </p>
         </div>
       </section>
 
-      <section>
+      <section className="space-y-5">
+        <SectionHeading eyebrow="Each round" title="How the round is scored" />
+        <ul className="space-y-4">
+          <FactRow icon={<Gauge className="w-4 h-4" />} title="Finishing order decides it">
+            In each round the scores put everyone in order. Higher or lower wins depending on the game.
+            Ties share a place. A win in a six-player round moves you about as far as a win over a single
+            opponent, so a bigger table does not inflate the swings.
+          </FactRow>
+          <FactRow icon={<Equal className="w-4 h-4" />} title="Ties share the result">
+            Players who share a place are treated as equals for that round. Equal players who tie move the
+            same amount.
+          </FactRow>
+          <FactRow icon={<Flag className="w-4 h-4" />} title="Dropping out ranks last">
+            A player who leaves a match (DNF) is placed below everyone still in that round. They are not in
+            the rounds after they left.
+          </FactRow>
+          <FactRow icon={<Users className="w-4 h-4" />} title="Rounds need two players">
+            A round with only one scored player teaches us nothing and is skipped.
+          </FactRow>
+        </ul>
+      </section>
+
+      <section className="space-y-5">
+        <SectionHeading eyebrow="Try it" title="Watch a round move the table" />
         <RatingPlayground />
       </section>
 
       <section className="space-y-5">
         <SectionHeading eyebrow="The fine print" title="What counts" />
         <ul className="space-y-4">
-          <FactRow icon={<Flag className="w-4 h-4" />} title="Only finished matches">
-            A match changes ratings when its creator ends it. Live matches show a leader but don&apos;t
-            move anyone&apos;s rating yet.
-          </FactRow>
-          <FactRow icon={<Equal className="w-4 h-4" />} title="Ties split the duel">
-            Two players who share a position each get half a win against each other.
-          </FactRow>
-          <FactRow icon={<Gauge className="w-4 h-4" />} title="Dropping out counts as last">
-            A player who leaves mid-match (DNF) is placed below everyone who finished.
+          <FactRow icon={<Timer className="w-4 h-4" />} title="Live matches count">
+            Each finished round changes ratings straight away, even before the match ends.
           </FactRow>
           <FactRow icon={<History className="w-4 h-4" />} title="Always rebuilt from history">
-            Ratings are replayed from every finished match in the order they ended, so correcting a
-            round&apos;s scores afterwards fixes everyone&apos;s rating too.
+            Ratings are replayed from every round in the order they were played, so correcting a round&apos;s
+            scores afterwards fixes everyone&apos;s rating too.
+          </FactRow>
+          <FactRow icon={<Crown className="w-4 h-4" />} title="Each game has its own ladder">
+            Rounds of different games are rated separately. Least Count is the headline rating.
           </FactRow>
         </ul>
       </section>
@@ -214,8 +206,7 @@ export default function RatingExplainerPage() {
         <SectionHeading eyebrow="Other numbers on your profile" title="Rating vs Match Win % vs match wins" />
         <div className="grid gap-4 sm:grid-cols-3">
           <IdeaCard icon={<Gauge className="w-5 h-5" />} title="Rating">
-            How strong you are, taking into account who you played and how long the matches were. Used to
-            rank the leaderboards.
+            How strong you are, with the ± showing how sure we are. Used to rank the leaderboards.
           </IdeaCard>
           <IdeaCard icon={<Percent className="w-5 h-5" />} title="Match Win %">
             Matches you won divided by matches you played. Game Strike Rate is the same idea for games: games you won divided by games you played.
@@ -248,21 +239,30 @@ export default function RatingExplainerPage() {
 
       <details className="group rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-5">
         <summary className="cursor-pointer list-none font-semibold text-gray-900 dark:text-white flex items-center justify-between">
-          The exact formula
+          The exact model
           <span className="text-gray-400 transition group-open:rotate-45 text-xl leading-none">+</span>
         </summary>
         <div className="mt-4 space-y-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-          <p>For every pair of players A and B in a finished match:</p>
+          <p>
+            Each player has a skill estimate μ and an uncertainty σ. A new player starts at μ = {DEFAULT_MU}, σ ={' '}
+            {DEFAULT_SIGMA.toFixed(2)}. Before each round, σ grows a little to allow for players changing over
+            time, then the round is applied with a Plackett–Luce ranking update in the style of Weng and Lin
+            (2011).
+          </p>
           <pre className="overflow-x-auto rounded-lg bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 p-3 text-xs text-gray-800 dark:text-gray-200">
-{`expected = 1 / (1 + 10^((ratingB − ratingA) / 400))
-actual   = 1 if A finished above B, ½ if tied, 0 if below
-K        = ${BASE_K} × roundsWeight / (players − 1)
-change   = K × (actual − expected)`}
+{`drift²        = σ² + τ²            τ = ${SKILL_DRIFT.toFixed(3)}
+c²            = Σ (drift² + β²)    β = ${PERFORMANCE_NOISE.toFixed(3)}
+share(i, g)   = e^(μi/c) / Σ e^(μj/c) over players at or behind place g
+gradient      = (1 / tied(i) − Σ share(i, g)) / c      g: places at or ahead of i
+precision     = 1 / drift² + Σ share(i, g)·(1 − share(i, g)) / c²
+σ'²           = 1 / precision          (never below ${SIGMA_FLOOR}²)
+μ'            = μ + σ'² · gradient`}
           </pre>
           <p>
-            A gains <code>change</code> and B loses the same amount, so points move between players rather
-            than appearing from nowhere. Dividing K by the number of opponents keeps a big table from
-            swinging ratings more than a small one.
+            The displayed rating is {TYPICAL_RATING} + {DISPLAY_SCALE} × (μ − {CONSERVATIVE_SIGMAS}σ − baseline),
+            rounded, where the baseline is the cautious skill of a typical settled player. The ± is{' '}
+            {DISPLAY_SCALE} × σ. Rounds with fewer than two players are skipped, and a player who quits after a
+            round is ranked last in that round.
           </p>
         </div>
       </details>
