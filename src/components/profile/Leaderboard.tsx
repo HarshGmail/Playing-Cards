@@ -9,6 +9,7 @@ import RatingHelpLink from '@/components/rating/RatingHelpLink';
 import { useLeaderboardQuery } from '@/lib/queries/leaderboard';
 import { formatWinPct, getRatingTier, TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
 import { RATING_UNCERTAINTY_TOOLTIP } from '@/lib/domain/ratingExplainer';
+import { needsMoreToRankText } from '@/lib/domain/leaderboardQualification';
 import { ALL_GAMES_KEY, PRIMARY_RATING_GAME } from '@/lib/games/catalog';
 import type { LeaderboardMetric, LeaderboardRow, LeaderboardScope } from '@/types';
 
@@ -29,6 +30,7 @@ const SCOPE_OPTIONS: { value: LeaderboardScope; label: string }[] = [
 const METRIC_OPTIONS: { value: LeaderboardMetric; label: string }[] = [
   { value: 'rating', label: 'Rating' },
   { value: 'winPct', label: 'Match Win %' },
+  { value: 'gameWinPct', label: 'Game win %' },
   { value: 'matchWins', label: 'Match wins' },
   { value: 'gamesWon', label: 'Game wins' },
 ];
@@ -48,6 +50,7 @@ const PODIUM_ROW_CLASSES: Record<number, string> = {
 };
 
 const DEFAULT_RANK_CLASSES = 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300';
+const UNRANKED_ROW_DIMMING = 'opacity-60';
 const DEFAULT_ROW_CLASSES = 'bg-gray-50 dark:bg-gray-800/60';
 const SELF_ROW_CLASSES =
   'ring-2 ring-blue-500/60 bg-blue-50 dark:bg-blue-900/30';
@@ -96,6 +99,17 @@ function MetricValue({ row, metric }: LeaderboardRowItemProps) {
     );
   }
 
+  if (metric === 'gameWinPct') {
+    return (
+      <>
+        <span className={valueClasses}>{formatWinPct(row.gameWinRate)}</span>
+        <span className={detailClasses}>
+          {row.gamesWon}/{row.gamesPlayed}
+        </span>
+      </>
+    );
+  }
+
   return (
     <>
       <span className={valueClasses}>{formatWinPct(row.matchWinRate)}</span>
@@ -106,11 +120,20 @@ function MetricValue({ row, metric }: LeaderboardRowItemProps) {
   );
 }
 
+function rowClassesFor(row: LeaderboardRow): string {
+  if (row.isSelf) return SELF_ROW_CLASSES;
+  if (row.rank === null) return DEFAULT_ROW_CLASSES;
+  return PODIUM_ROW_CLASSES[row.rank] ?? DEFAULT_ROW_CLASSES;
+}
+
 function LeaderboardRowItem({ row, metric }: LeaderboardRowItemProps) {
-  const rowClasses = row.isSelf
-    ? SELF_ROW_CLASSES
-    : PODIUM_ROW_CLASSES[row.rank] ?? DEFAULT_ROW_CLASSES;
-  const rankClasses = PODIUM_RANK_CLASSES[row.rank] ?? DEFAULT_RANK_CLASSES;
+  const isUnranked = row.rank === null;
+  const rowClasses = [rowClassesFor(row), isUnranked ? UNRANKED_ROW_DIMMING : '']
+    .filter(Boolean)
+    .join(' ');
+  const rankClasses = isUnranked
+    ? DEFAULT_RANK_CLASSES
+    : PODIUM_RANK_CLASSES[row.rank ?? 0] ?? DEFAULT_RANK_CLASSES;
   const isChampion = row.rank === 1;
 
   return (
@@ -119,7 +142,7 @@ function LeaderboardRowItem({ row, metric }: LeaderboardRowItemProps) {
         <div
           className={`w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${rankClasses}`}
         >
-          {isChampion ? <Crown className="w-4 h-4" aria-label="Rank 1" /> : row.rank}
+          {isChampion ? <Crown className="w-4 h-4" aria-label="Rank 1" /> : row.rank ?? '–'}
         </div>
         <div className="min-w-0 font-medium text-gray-900 dark:text-white truncate">
           <PlayerNameLink
@@ -137,6 +160,11 @@ function LeaderboardRowItem({ row, metric }: LeaderboardRowItemProps) {
             matchStreak={row.currentMatchStreak}
             className="ml-1.5 align-middle"
           />
+          {isUnranked && (
+            <p className="text-xs font-normal text-gray-500 dark:text-gray-400">
+              {needsMoreToRankText(metric, row.shortfallToRank)}
+            </p>
+          )}
         </div>
       </div>
 

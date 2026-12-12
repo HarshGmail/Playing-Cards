@@ -21,6 +21,10 @@ import {
 } from '@/lib/domain/ratingModel';
 import { TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
 import { tierRanges, formatTierRange } from '@/lib/domain/ratingExplainer';
+import {
+  MIN_MATCHES_FOR_MATCH_WIN_PERCENT,
+  MIN_ROUNDS_FOR_GAME_WIN_PERCENT,
+} from '@/lib/domain/leaderboardQualification';
 
 export const metadata: Metadata = {
   title: 'How Rating Works | Playing Cards',
@@ -211,7 +215,9 @@ export default function RatingExplainerPage() {
             How strong you are, with the ± showing how sure we are. Used to rank the leaderboards.
           </IdeaCard>
           <IdeaCard icon={<Percent className="w-5 h-5" />} title="Match Win %">
-            Matches you won divided by matches you played. Game Strike Rate is the same idea for games: games you won divided by games you played.
+            Matches you won divided by matches you played. Game win % is the same idea for games (rounds): games you won divided by games you played.
+            On the leaderboard, Match Win % ranks players with at least {MIN_MATCHES_FOR_MATCH_WIN_PERCENT} matches and Game win % ranks
+            players with at least {MIN_ROUNDS_FOR_GAME_WIN_PERCENT} games. Below that, you are listed without a rank until you reach the minimum.
           </IdeaCard>
           <IdeaCard icon={<Crown className="w-5 h-5" />} title="Match wins">
             Finished matches where you came first. Each one is a crown in your trophy cabinet.

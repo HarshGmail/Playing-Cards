@@ -17,6 +17,8 @@ import { viewerAndFriendIds } from '@/lib/stats/friends';
 import { loadRatedGames } from '@/lib/stats/ratingGames';
 import type { LeaderboardMetric, LeaderboardScope } from '@/types';
 
+const LEADERBOARD_METRICS = ['rating', 'winPct', 'gameWinPct', 'matchWins', 'gamesWon'] as const satisfies readonly LeaderboardMetric[];
+
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_LIMIT = 50;
@@ -30,7 +32,7 @@ const gameKeySchema = z
 
 const querySchema = z.object({
   scope: z.enum(['friends', 'global']).default('friends'),
-  metric: z.enum(['rating', 'winPct', 'matchWins', 'gamesWon']).default('rating'),
+  metric: z.enum(LEADERBOARD_METRICS).default('rating'),
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
   game: gameKeySchema,
 });
@@ -115,7 +117,7 @@ export async function GET(request: NextRequest) {
     if (!parsed.success) {
       logApiResponse(requestId, 400, Date.now() - startTime);
       return validationError(
-        `scope must be friends|global, metric rating|winPct|matchWins|gamesWon, limit 1-100, game a lowercase slug or ${ALL_GAMES_KEY}`
+        `scope must be friends|global, metric ${LEADERBOARD_METRICS.join('|')}, limit 1-100, game a lowercase slug or ${ALL_GAMES_KEY}`
       );
     }
     const { scope, metric, limit, game } = parsed.data;

@@ -1,5 +1,6 @@
 import type { LeaderboardMetric, LeaderboardRow, PodiumCounts } from '@/types';
-import { matchWinRate } from '@/lib/domain/winRates';
+import { matchWinRate, strikeRate } from '@/lib/domain/winRates';
+import { isRankable, shortfallToRank } from '@/lib/domain/leaderboardQualification';
 import { ALL_GAMES_KEY } from '@/lib/games/catalog';
 import { displayUncertainty } from '@/lib/domain/rating';
 
@@ -9,6 +10,7 @@ export interface RankableStats {
   ratingUncertainty: number;
   matchWinRate: number;
   matchWins: number;
+  gameWinRate: number;
   podiums: PodiumCounts;
   gamesWon: number;
   gamesPlayed: number;
@@ -27,11 +29,19 @@ export interface RankableIdentity {
   profilePicUrl: string | null;
 }
 
-type MetricKey = 'rating' | 'matchWins' | 'matchWinRate' | 'matchesPlayed' | 'gamesWon';
+type MetricKey =
+  | 'rating'
+  | 'matchWins'
+  | 'matchWinRate'
+  | 'matchesPlayed'
+  | 'gamesWon'
+  | 'gameWinRate'
+  | 'gamesPlayed';
 
 export const METRIC_SORT_KEYS: Record<LeaderboardMetric, [MetricKey, MetricKey]> = {
   rating: ['rating', 'matchWins'],
   winPct: ['matchWinRate', 'matchesPlayed'],
+  gameWinPct: ['gameWinRate', 'gamesPlayed'],
   matchWins: ['matchWins', 'rating'],
   gamesWon: ['gamesWon', 'matchWins'],
 };
@@ -56,6 +66,7 @@ export interface LeaderboardSource extends FormatTotals {
 }
 
 const EMPTY_TOTALS: FormatTotals = { matchesPlayed: 0, matchWins: 0, gamesWon: 0, gamesPlayed: 0 };
+const UNRANKED_SORT_POSITION = Number.POSITIVE_INFINITY;
 
 function toRankable(
   source: LeaderboardSource,
@@ -69,6 +80,7 @@ function toRankable(
     ratingUncertainty: displayUncertainty(sigma),
     matchWinRate: matchWinRate(totals.matchWins, totals.matchesPlayed),
     matchWins: totals.matchWins,
+    gameWinRate: strikeRate(totals.gamesWon, totals.gamesPlayed),
     podiums: source.podiums,
     gamesWon: totals.gamesWon,
     gamesPlayed: totals.gamesPlayed,
@@ -105,13 +117,15 @@ export function ratingAheadFilter(stats: Pick<RankableStats, 'rating' | 'matchWi
 }
 
 export function toLeaderboardRow(
-  rank: number,
+  rank: number | null,
+  shortfall: number,
   stats: RankableStats,
   identity: RankableIdentity,
   viewerId: string
 ): LeaderboardRow {
   return {
     rank,
+    shortfallToRank: shortfall,
     userId: stats.userId,
     name: identity.name,
     username: identity.username,
@@ -120,6 +134,7 @@ export function toLeaderboardRow(
     ratingUncertainty: stats.ratingUncertainty,
     matchWinRate: stats.matchWinRate,
     matchWins: stats.matchWins,
+    gameWinRate: stats.gameWinRate,
     podiums: stats.podiums,
     gamesWon: stats.gamesWon,
     gamesPlayed: stats.gamesPlayed,
@@ -130,10 +145,15 @@ export function toLeaderboardRow(
   };
 }
 
+function compareRows(metric: LeaderboardMetric, a: LeaderboardRow, b: LeaderboardRow): number {
+  const rankA = a.rank ?? UNRANKED_SORT_POSITION;
+  const rankB = b.rank ?? UNRANKED_SORT_POSITION;
+  if (rankA !== rankB) return rankA - rankB;
+  return compareByMetric(metric, a, b) || a.name.localeCompare(b.name);
+}
+
 export function sortRows(metric: LeaderboardMetric, rows: LeaderboardRow[]): LeaderboardRow[] {
-  return [...rows].sort(
-    (a, b) => a.rank - b.rank || compareByMetric(metric, a, b) || a.name.localeCompare(b.name)
-  );
+  return [...rows].sort((a, b) => compareRows(metric, a, b));
 }
 
 export function rankByMetric(
@@ -141,11 +161,17 @@ export function rankByMetric(
   entries: Array<{ stats: RankableStats; identity: RankableIdentity }>,
   viewerId: string
 ): LeaderboardRow[] {
-  const rows = entries.map(({ stats, identity }) => {
-    const ahead = entries.filter((other) => compareByMetric(metric, other.stats, stats) < 0);
-    return toLeaderboardRow(ahead.length + 1, stats, identity, viewerId);
+  const qualified = entries.filter(({ stats }) => isRankable(metric, stats));
+  const unqualified = entries.filter(({ stats }) => !isRankable(metric, stats));
+
+  const rankedRows = qualified.map(({ stats, identity }) => {
+    const ahead = qualified.filter((other) => compareByMetric(metric, other.stats, stats) < 0);
+    return toLeaderboardRow(ahead.length + 1, 0, stats, identity, viewerId);
   });
-  return sortRows(metric, rows);
+  const unrankedRows = unqualified.map(({ stats, identity }) =>
+    toLeaderboardRow(null, shortfallToRank(metric, stats), stats, identity, viewerId)
+  );
+  return sortRows(metric, [...rankedRows, ...unrankedRows]);
 }
 
 export interface LeaderboardResult {

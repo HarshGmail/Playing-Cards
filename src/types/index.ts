@@ -318,10 +318,11 @@ export type MatchCelebration =
   | (CelebrationBase & { type: 'record'; record: RecordCelebration });
 
 export type LeaderboardScope = 'friends' | 'global';
-export type LeaderboardMetric = 'rating' | 'winPct' | 'matchWins' | 'gamesWon';
+export type LeaderboardMetric = 'rating' | 'winPct' | 'gameWinPct' | 'matchWins' | 'gamesWon';
 
 export interface LeaderboardRow {
-  rank: number;
+  rank: number | null;
+  shortfallToRank: number;
   userId: string;
   name: string;
   username: string;
@@ -330,6 +331,7 @@ export interface LeaderboardRow {
   ratingUncertainty: number;
   matchWinRate: number;
   matchWins: number;
+  gameWinRate: number;
   podiums: PodiumCounts;
   gamesWon: number;
   gamesPlayed: number;
