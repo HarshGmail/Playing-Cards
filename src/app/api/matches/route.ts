@@ -5,7 +5,7 @@ import { success, validationError, error } from '@/lib/api/respond';
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { requireAuth } from '@/lib/api/auth';
 import { createMatch, MatchServiceError } from '@/lib/matches/service';
-import { isAppAdminUserId } from '@/lib/auth/adminAccess';
+import { canAddPlayersDirectly, NOT_FRIENDS_MESSAGE } from '@/lib/matches/directAdd';
 import { ObjectId } from 'mongodb';
 import { leaderOf } from '@/lib/domain/playerStats';
 import { toGameType } from '@/lib/games/catalog';
@@ -41,7 +41,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const canAddDirectly = parsed.data.addDirectly ? await isAppAdminUserId(userId) : false;
+    const { addDirectly, players } = parsed.data;
+    const canAddDirectly = addDirectly
+      ? await canAddPlayersDirectly({ requesterId: userId, creatorId: userId, candidateIds: players })
+      : false;
+    if (addDirectly && !canAddDirectly) {
+      logApiResponse(requestId, 403, Date.now() - startTime);
+      return error(NOT_FRIENDS_MESSAGE, 'NOT_FRIENDS', 403);
+    }
+
     const created = await createMatch(userId, parsed.data, { canAddDirectly });
 
     logApiResponse(requestId, 201, Date.now() - startTime);

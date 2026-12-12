@@ -113,6 +113,7 @@ describe('forceAddPlayerToMatch', () => {
       userId: PLAYER_ID,
       status: 'pending',
     });
+    expect(notifyUser).toHaveBeenCalledTimes(1);
     expect(notifyUser).toHaveBeenCalledWith(PLAYER_ID, 'added-to-match', {
       matchId: MATCH_ID,
       matchName: 'Friday night',

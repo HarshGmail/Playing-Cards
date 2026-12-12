@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Search, Share } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
 import { useUserSearchQuery } from '@/lib/queries/users';
+import { useFriendsQuery } from '@/lib/queries/friends';
 import { useAddToMatchMutation } from '@/lib/queries/matchDetail';
 import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 
@@ -32,6 +33,7 @@ export default function ShareMatchButton({ matchId, canForceAdd = false }: Share
   const { data: searchResults = [], isFetching: searching } =
     useUserSearchQuery(debouncedSearchTerm);
   const addToMatchMutation = useAddToMatchMutation(matchId);
+  const { data: friends = [] } = useFriendsQuery();
 
   useEffect(() => {
     if (!open) return;
@@ -103,6 +105,15 @@ export default function ShareMatchButton({ matchId, canForceAdd = false }: Share
   const forceAddSelected = canForceAdd && role === 'player' && addDirectly;
   const addActionLabel = role === 'player' && !forceAddSelected ? 'Invite' : 'Add';
   const addedLabel = role === 'player' && !forceAddSelected ? 'Invited' : 'Added';
+  const normalizedSearchTerm = debouncedSearchTerm.toLowerCase();
+  const friendMatches = friends.filter(
+    (friend) =>
+      friend.name.toLowerCase().includes(normalizedSearchTerm) ||
+      friend.username.toLowerCase().includes(normalizedSearchTerm)
+  );
+  const pickerResults = forceAddSelected ? friendMatches : searchResults;
+  const pickerSearching = !forceAddSelected && searching;
+  const showPicker = forceAddSelected || debouncedSearchTerm !== '';
 
   return (
     <div className="relative shrink-0" ref={containerRef}>
@@ -152,8 +163,14 @@ export default function ShareMatchButton({ matchId, canForceAdd = false }: Share
                 onChange={(e) => setAddDirectly(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600"
               />
-              <span>Add directly, skipping the invite</span>
+              <span>Add players directly</span>
             </label>
+          )}
+
+          {forceAddSelected && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Friends are added straight away. Others get an invite.
+            </p>
           )}
 
           <div className="space-y-2">
@@ -168,15 +185,17 @@ export default function ShareMatchButton({ matchId, canForceAdd = false }: Share
                 className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
             </div>
-            {debouncedSearchTerm && (
+            {showPicker && (
               <div className="max-h-48 overflow-y-auto space-y-1">
-                {searching && searchResults.length === 0 && (
+                {pickerSearching && pickerResults.length === 0 && (
                   <p className="text-sm text-gray-500 dark:text-gray-400">Searching...</p>
                 )}
-                {!searching && searchResults.length === 0 && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">No users found.</p>
+                {!pickerSearching && pickerResults.length === 0 && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    {forceAddSelected ? 'No friends match.' : 'No users found.'}
+                  </p>
                 )}
-                {searchResults.map((result) => {
+                {pickerResults.map((result) => {
                   const added = addedUserIds.has(result.id);
                   return (
                     <div
