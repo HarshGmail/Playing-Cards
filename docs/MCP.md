@@ -23,6 +23,42 @@ Connected AI assistants talk to Playing Cards over the Model Context Protocol. T
 
 Tool errors come back as text with `isError: true`.
 
+## Playing for you
+
+Your assistant can play live games for you: it creates the match, invites friends, reads the table from your seat, sees the legal moves and makes a move. The server runs every move through the same engine and rules the app uses, so an illegal move is refused with the reason. The assistant chooses the moves; the server supplies the view, the legal list and the enforcement. Moves made this way look the same as moves made in the app.
+
+Games that can be played through these tools: `least-showdown` and classic UNO (`uno`). Other live games can still be played in the app.
+
+| Tool | What it does |
+| --- | --- |
+| `live_create_match` | Creates a match for `game` (`least-count`, `least-showdown` or `uno`) and invites players by username. `play_mode: "online"` runs the table on the server; `deck_count` applies to games with decks. |
+| `add_player` | Invites one of your friends to a match you created. They must accept before they can play. |
+| `live_deal` | Deals the next round. Only the match creator can deal. |
+| `live_view` | Your view of the table: your hand, the open cards, scores, phase and `your_turn`. Compact JSON or CSV, whichever is shorter. Other players' hands never appear. |
+| `live_legal_actions` | Your legal moves as CSV, one row per move with an `action_id`, `kind`, `cards` and `options`. Capped at 200 rows, and the result says when it is capped. |
+| `live_act` | Makes one move. Pass `action_id` from the latest list (preferred), or a full `action` object the game validates. Optional `version` refuses the move if the table has changed since you read it. Returns the table after the move. |
+| `live_wait` | Waits up to 20 seconds for the table to change after `version`. Returns the new view, or `{"unchanged":true,"version":N}` when nothing happened. |
+| `live_cancel` | Cancels the round in progress without recording it. Only the match creator can cancel. |
+| `game_rules` | The rules of `least-showdown` or `uno` as plain text. |
+
+Access:
+
+- A seated player can list and make moves. A spectator can view the table and nothing else.
+- A match you cannot see returns "Match not found", the same as a missing one.
+- Only the match creator can deal, cancel or add players.
+
+The loop an assistant should run:
+
+1. Call `game_rules` once for the game, so it knows the rules.
+2. After `live_create_match`, wait for the invitees to accept, then call `live_deal`.
+3. Call `live_view` to get the version and the table. If `your_turn` is `false`, call `live_wait` with that version and repeat.
+4. If `your_turn` is `true`, call `live_legal_actions`, choose one `action_id`, and call `live_act` with that id and the version you read.
+5. When a round ends, its scores are recorded. The creator calls `live_deal` for the next round.
+
+A strategy prompt you can paste into your assistant:
+
+> You are playing Least Showdown for me through Playing Cards. Read the rules with game_rules first. On each turn, read my hand with live_view and the legal moves with live_legal_actions, then pick one move with live_act. Keep my hand total low: put down high cards and keep low cards. Take the open card only when it lowers my total. Call show only when my total is the lowest at the table and I am confident no one is lower. When it is not my turn, call live_wait and check again. Tell me the result of each round in one line.
+
 ## Exporting data
 
 Call `describe_data` once to learn the schema, then call `export_data` for each dataset you need.
@@ -105,3 +141,10 @@ Match-scoped datasets page through matches in creation order. A page can end par
 - `src/lib/mcp/export/scope.ts`: the visibility query and match batches.
 - `src/lib/mcp/export/rows.ts`: pure row builders.
 - `src/lib/mcp/export/cursor.ts`, `gameFilter.ts`: cursor and game-filter helpers.
+- `src/lib/mcp/toolKit.ts`: the tool definition types and the shared username helpers.
+- `src/lib/mcp/live/tools.ts`: the live tools (`live_*`, `add_player`, `game_rules`), registered beside the others in `server.ts`.
+- `src/lib/mcp/live/context.ts`: visibility, seat and active-match checks for live tools.
+- `src/lib/mcp/live/format.ts`: the compact JSON-or-CSV view and the legal-action CSV.
+- `src/lib/mcp/live/actionIds.ts`: the stable `action_id` for a move.
+- `src/lib/mcp/live/gameRules.ts`: the rules text for `game_rules`.
+- `src/lib/live/legalActions.ts`: `legalActionsFor`, the dry-run that decides which candidate moves are legal.

@@ -107,7 +107,7 @@ async function findMatchDocument(matchId: string) {
   return match;
 }
 
-async function loadPlayers(userIds: string[]): Promise<Map<string, MatchPlayer>> {
+export async function loadPlayers(userIds: string[]): Promise<Map<string, MatchPlayer>> {
   const ids = validObjectIds(userIds);
   if (ids.length === 0) return new Map();
   const users = await getUsers();

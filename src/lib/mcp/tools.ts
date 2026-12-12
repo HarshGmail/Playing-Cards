@@ -8,7 +8,6 @@ import {
   getMatchStandings,
   listFriends,
   listUserMatches,
-  MatchPlayer,
   MatchStandingsView,
   StandingRow,
   submitRound,
@@ -17,32 +16,21 @@ import { describeDataCsv } from './export/describeData';
 import { DATASET_KEYS } from './export/dictionary';
 import { ALL_GAMES_FILTER, isValidGameFilter } from './export/gameFilter';
 import { exportData } from './export/exportData';
-import { McpToolError } from './errors';
+import {
+  defineTool,
+  defaultMatchName,
+  LEAST_COUNT_TIEBREAKERS,
+  matchIdParam,
+  McpToolError,
+  normaliseUsername,
+  playerJson,
+  requireKnownUsernames,
+  usernameParam,
+} from './toolKit';
 
 export { McpToolError };
+export type { RegisteredTool, ToolContext } from './toolKit';
 
-export interface ToolContext {
-  userId: string;
-  origin: string;
-}
-
-export interface RegisteredTool {
-  description: string;
-  inputSchema: z.ZodRawShape;
-  handler(context: ToolContext, args: unknown): Promise<unknown>;
-}
-
-interface ToolDefinition<Shape extends z.ZodRawShape> {
-  description: string;
-  inputSchema: Shape;
-  handler: (context: ToolContext, args: z.infer<z.ZodObject<Shape>>) => Promise<unknown>;
-}
-
-function defineTool<Shape extends z.ZodRawShape>(definition: ToolDefinition<Shape>): ToolDefinition<Shape> {
-  return definition;
-}
-
-const LEAST_COUNT_TIEBREAKERS = ['more-consistent', 'lower-average', 'less-consistent'];
 const MAX_MATCH_PLAYERS = 20;
 const MAX_ROUND_SCORE = 99999;
 const DEFAULT_MATCH_LIST_LIMIT = 10;
@@ -50,29 +38,6 @@ const MAX_MATCH_LIST_LIMIT = 50;
 const DEFAULT_EXPORT_LIMIT = 500;
 const MAX_EXPORT_LIMIT = 1000;
 const MAX_EXPORT_CURSOR_LENGTH = 4096;
-
-const usernameParam = z.string().trim().min(1).max(50).describe('Playing Cards username, as listed by list_friends');
-const matchIdParam = z.string().min(1).describe('Match id, from create_match or list_my_matches');
-
-function normaliseUsername(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function requireKnownUsernames(requested: string[], found: MatchPlayer[]): void {
-  const known = new Set(found.map((player) => player.username));
-  const unknown = requested.filter((username) => !known.has(username));
-  if (unknown.length > 0) {
-    throw new McpToolError(`Unknown username: ${unknown.join(', ')}`);
-  }
-}
-
-function defaultMatchName(): string {
-  return `Card night ${new Date().toISOString().slice(0, 10)}`;
-}
-
-function playerJson(player: MatchPlayer) {
-  return { username: player.username, name: player.name };
-}
 
 function standingJson(row: StandingRow) {
   return {

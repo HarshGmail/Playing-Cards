@@ -19,6 +19,7 @@ import {
   type LiveGameEngine,
   type LiveRoundStart,
 } from '../engine';
+import { leastShowdownCandidates } from './candidates';
 import { leastShowdownDemoScenario } from './demoScenario';
 import { LEAST_SHOWDOWN_LIVE_OPTIONS } from './options';
 
@@ -105,4 +106,5 @@ export const leastShowdownEngine: LiveGameEngine<
   },
   activeCoachTriggers: coachTriggersOf,
   demoScenario: leastShowdownDemoScenario,
+  candidateActions: leastShowdownCandidates,
 };

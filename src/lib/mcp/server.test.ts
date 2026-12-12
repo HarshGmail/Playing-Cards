@@ -11,6 +11,17 @@ vi.mock('@/lib/matches/service', () => ({
   submitRound: vi.fn(),
 }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
+vi.mock('@/lib/db/collections', () => ({
+  getMatches: vi.fn(),
+  getUsers: vi.fn(),
+  getLiveGames: vi.fn(),
+  getOnlineShowdownGames: vi.fn(),
+}));
+vi.mock('@/lib/matches/onlineShowdownHistory', () => ({ saveRoundHistory: vi.fn() }));
+vi.mock('@/lib/api/viewableMatch', () => ({ canWatchMatch: vi.fn(async () => false) }));
+vi.mock('@/lib/domain/matchInvites', () => ({ invitePlayersToMatch: vi.fn(), forceAddPlayerToMatch: vi.fn() }));
+vi.mock('../../../docs/LEAST_SHOWDOWN.md', () => ({ default: '' }));
+vi.mock('../../../docs/UNO.md', () => ({ default: '' }));
 vi.mock('@/lib/mcp/export/exportData', () => ({
   exportData: vi.fn(async () => ({ csv: 'match_id\n', nextCursor: null, rows: 0 })),
 }));
@@ -26,6 +37,15 @@ const EXPECTED_TOOLS = [
   'end_match',
   'describe_data',
   'export_data',
+  'live_view',
+  'live_legal_actions',
+  'live_act',
+  'live_wait',
+  'live_deal',
+  'live_cancel',
+  'live_create_match',
+  'add_player',
+  'game_rules',
 ];
 
 function rpc(method: string, params: Record<string, unknown> = {}): Request {
