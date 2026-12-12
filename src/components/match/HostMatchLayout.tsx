@@ -10,6 +10,7 @@ import WinChancePanel from '@/components/match/WinChancePanel';
 import { useRankTransition } from '@/components/match/useRankTransition';
 import { useRoundMoment } from '@/components/match/useRoundMoment';
 import { decksLabel } from '@/components/match/online/OnlineTable';
+import { useStandingMoveQuality } from '@/components/match/online/useStandingMoveQuality';
 import LiveGameTable from '@/components/match/live/LiveGameTable';
 import RecordsOnTheLine from '@/components/records/RecordsOnTheLine';
 import { gameRunsByPlayer } from '@/lib/domain/streaks';
@@ -40,6 +41,7 @@ interface HostMatchLayoutProps {
   ended: boolean;
   forecast: WinForecast | null;
   showdownPanel: ReactNode | null;
+  showMoveQuality?: boolean;
 }
 
 const PANEL_TAB_BUTTON =
@@ -69,8 +71,10 @@ export default function HostMatchLayout({
   ended,
   forecast,
   showdownPanel,
+  showMoveQuality = false,
 }: HostMatchLayoutProps) {
   const { data: game } = useOnlineGameQuery(matchId, matchActive);
+  const moveQualityById = useStandingMoveQuality(matchId, showMoveQuality);
   const table = game?.table ?? null;
   const phase = game?.phase ?? 'idle';
   const turnName = table?.turnPlayerId ? (playersById[table.turnPlayerId]?.name ?? 'Player') : null;
@@ -197,6 +201,7 @@ export default function HostMatchLayout({
                       changes={changes}
                       gameStreaks={gameStreaks}
                       winChanceById={winChanceById}
+                      moveQualityById={moveQualityById}
                       dense
                     />
                   </LayoutGroup>
