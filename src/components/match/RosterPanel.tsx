@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Avatar from '@/components/common/Avatar';
+import { useFriendsQuery } from '@/lib/queries/friends';
 import { useAddToMatchMutation } from '@/lib/queries/matchDetail';
 import type { PendingInvite } from '@/types';
 
@@ -34,6 +35,8 @@ export default function RosterPanel({
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const addToMatchMutation = useAddToMatchMutation(matchId);
+  const { data: friends = [] } = useFriendsQuery();
+  const friendIds = new Set(friends.map((friend) => friend.id));
 
   const handleAddDirectly = async (userId: string) => {
     setPendingUserId(userId);
@@ -139,7 +142,7 @@ export default function RosterPanel({
                   <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300">
                     Awaiting reply
                   </span>
-                  {canForceAdd && (
+                  {canForceAdd && friendIds.has(invite.userId) && (
                     <button
                       type="button"
                       disabled={pendingUserId === invite.userId}

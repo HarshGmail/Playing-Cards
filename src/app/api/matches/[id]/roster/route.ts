@@ -5,7 +5,7 @@ import { success, notFound, unauthorized, error, forbidden, validationError, con
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { forceAddPlayerToMatch, invitePlayersToMatch } from '@/lib/domain/matchInvites';
 import { decideDirectAdd } from '@/lib/domain/rosterEntry';
-import { isAppAdminUserId } from '@/lib/auth/adminAccess';
+import { canAddPlayersDirectly, NOT_FRIENDS_MESSAGE } from '@/lib/matches/directAdd';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
 
@@ -71,11 +71,6 @@ export async function POST(
       return notFound();
     }
 
-    if (parsed.data.force && !(await isAppAdminUserId(userId))) {
-      logApiResponse(requestId, 403, Date.now() - startTime);
-      return forbidden();
-    }
-
     // Only creator can add players
     if (match.creatorId !== userId) {
       logApiResponse(requestId, 403, Date.now() - startTime);
@@ -87,6 +82,18 @@ export async function POST(
     if (!ObjectId.isValid(newUserId)) {
       logApiResponse(requestId, 404, Date.now() - startTime);
       return error('User not found', 'USER_NOT_FOUND', 404);
+    }
+
+    if (
+      parsed.data.force &&
+      !(await canAddPlayersDirectly({
+        requesterId: userId,
+        creatorId: match.creatorId,
+        candidateIds: [newUserId],
+      }))
+    ) {
+      logApiResponse(requestId, 403, Date.now() - startTime);
+      return error(NOT_FRIENDS_MESSAGE, 'NOT_FRIENDS', 403);
     }
 
     const decision = decideDirectAdd(match, newUserId);

@@ -359,7 +359,7 @@ export default function MatchPage() {
             {isCreator && (
               <ShareMatchButton
                 matchId={matchId}
-                canForceAdd={!!user?.isAdmin && match.status === 'active'}
+                canForceAdd={match.status === 'active'}
               />
             )}
             {isCreator && (
@@ -512,7 +512,7 @@ export default function MatchPage() {
               roster={match.roster}
               pendingInvites={pendingInvites}
               isCreator={isCreator}
-              canForceAdd={isCreator && !!user?.isAdmin && match.status === 'active'}
+              canForceAdd={isCreator && match.status === 'active'}
               onChange={handleRosterChange}
             />
           )}

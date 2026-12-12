@@ -118,6 +118,15 @@ describe('createMatch', () => {
     );
   });
 
+  it('sends exactly one added-to-match notification to each directly added player', async () => {
+    await createMatch(CREATOR.toString(), input({ addDirectly: true }), { canAddDirectly: true });
+
+    const playerRecipients = notifyUsers.mock.calls
+      .filter(([, type, payload]) => type === 'added-to-match' && payload.role === 'player')
+      .flatMap(([recipients]) => recipients);
+    expect([...playerRecipients].sort()).toEqual([FRIEND.toString(), SECOND_FRIEND.toString()].sort());
+  });
+
   it('defaults addDirectly to false when the client omits it', () => {
     expect(input().addDirectly).toBe(false);
   });
