@@ -1,4 +1,5 @@
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
+import FeedbackSettings from '@/components/settings/FeedbackSettings';
 import InstallSettings from '@/components/settings/InstallSettings';
 import IntegrationsSettings from '@/components/settings/IntegrationsSettings';
 import NotificationsSettings from '@/components/settings/NotificationsSettings';
@@ -20,6 +21,14 @@ export default function SettingsPage() {
           description="Connect outside assistants to your Playing Cards account."
         >
           <IntegrationsSettings toolSummaries={mcpToolSummaries} />
+        </SettingsSection>
+
+        <SettingsSection
+          id="settings-feedback"
+          title="Feedback"
+          description="Tell us what is broken or what you would like to see."
+        >
+          <FeedbackSettings />
         </SettingsSection>
 
         <SettingsSection
