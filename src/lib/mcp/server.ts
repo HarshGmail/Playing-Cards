@@ -5,6 +5,7 @@ import { logError } from '@/lib/logger';
 import { MatchServiceError } from '@/lib/matches/service';
 import { McpToolError, mcpTools, RegisteredTool, ToolContext } from './tools';
 import { liveMcpTools } from './live/tools';
+import { analysisMcpTools } from './analysis/tools';
 
 const SERVER_INFO = { name: 'playing-cards', version: '1.0.0' };
 
@@ -32,7 +33,11 @@ async function runTool(tool: RegisteredTool, context: ToolContext, args: unknown
 
 function buildServer(context: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO);
-  const allTools: Record<string, RegisteredTool> = { ...mcpTools, ...liveMcpTools };
+  const allTools: Record<string, RegisteredTool> = {
+    ...mcpTools,
+    ...liveMcpTools,
+    ...analysisMcpTools,
+  };
   for (const [name, tool] of Object.entries(allTools)) {
     server.registerTool(
       name,

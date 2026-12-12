@@ -14,6 +14,7 @@ import {
   idealShows,
   matchMoveQuality,
   moveQualityForRound,
+  showOpportunities,
   type MatchMoveQualityRound,
   type MoveQualityRound,
   type PlayerMoveQuality,
@@ -154,6 +155,21 @@ function entryFor(entries: PlayerMoveQuality[], userId: string): PlayerMoveQuali
 function withoutRoundResults(entry: PlayerMoveQuality): PlayerMoveQuality {
   return { ...entry, roundsWon: 0, wrongShows: 0 };
 }
+
+describe('showOpportunities', () => {
+  it('lists every turn a seat was strictly lowest, with the lowest rival total and whether it showed', () => {
+    const opportunities = showOpportunities(mainRoundDoc());
+
+    expect(opportunities.map((entry) => [entry.seat, entry.turnIndex, entry.showed])).toEqual([
+      [0, 0, false],
+      [0, 2, false],
+      [0, 4, true],
+    ]);
+    for (const entry of opportunities) {
+      expect(entry.lowestOtherTotal).toBeGreaterThan(entry.total);
+    }
+  });
+});
 
 describe('idealShows', () => {
   it('finds the earliest turn where a seat could show and win, and counts the missed chances', () => {

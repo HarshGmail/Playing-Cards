@@ -46,6 +46,7 @@ const EXPECTED_TOOLS = [
   'live_create_match',
   'add_player',
   'game_rules',
+  'showdown_review',
 ];
 
 function rpc(method: string, params: Record<string, unknown> = {}): Request {
