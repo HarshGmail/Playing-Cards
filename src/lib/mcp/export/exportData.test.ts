@@ -447,6 +447,13 @@ describe('exportData privacy and scope', () => {
     expect(page.csv).not.toContain('1700');
   });
 
+  it('ends the player_stats header with the rating uncertainty and rated rounds columns', async () => {
+    const page = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'player_stats' });
+    const header = csvLines(page.csv)[0].split(',');
+
+    expect(header.slice(-2)).toEqual(['rating_uncertainty', 'rated_rounds']);
+  });
+
   it('keeps the online deal columns free of hand contents', async () => {
     const page = await exportData({ ...BASE_EXPORT, viewerId: VIEWER, dataset: 'online_deals' });
     const header = csvLines(page.csv)[0];

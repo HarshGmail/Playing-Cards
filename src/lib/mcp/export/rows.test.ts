@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_MILESTONES } from '@/lib/domain/milestones';
-import { START_RATING } from '@/lib/domain/rating';
+import { displayUncertainty, START_RATING } from '@/lib/domain/rating';
 import { milestoneRows, playerStatsRows, viewerRoleOf } from './rows';
 
 const NOW = new Date('2026-04-10T12:00:00Z');
@@ -76,6 +76,26 @@ describe('playerStatsRows', () => {
     expect(rows[1].win_pct).toBe(0.38);
   });
 
+  it('reports rating uncertainty and rated rounds for the overall and per-game rows', () => {
+    const doc = {
+      ...statsDoc({ 'least-count': gameRating({ sigma: 2.5, ratedRounds: 12 }) }),
+      sigma: 3.5,
+      ratedRounds: 20,
+    } as unknown as Parameters<typeof playerStatsRows>[0];
+    const [overall, perGame] = playerStatsRows(doc, 'all', NOW);
+
+    expect(overall).toMatchObject({ rating_uncertainty: 42, rated_rounds: 20 });
+    expect(perGame).toMatchObject({ rating_uncertainty: 30, rated_rounds: 12 });
+  });
+
+  it('defaults uncertainty to the app default and rated rounds to zero when missing', () => {
+    const rows = playerStatsRows(statsDoc({ 'least-count': gameRating() }), 'all', NOW);
+
+    expect(rows[0]).toMatchObject({ rated_rounds: 0 });
+    expect(rows[0].rating_uncertainty).toBe(displayUncertainty());
+    expect(rows[1]).toMatchObject({ rated_rounds: 0 });
+  });
+
   it('keeps only the named game and drops the overall row', () => {
     const rows = playerStatsRows(
       statsDoc({ 'least-count': gameRating(), uno: gameRating({ name: 'UNO' }) }),
@@ -95,6 +115,7 @@ describe('playerStatsRows', () => {
       rating: START_RATING,
       matches: 0,
       milestones_unlocked: 0,
+      rated_rounds: 0,
     });
   });
 });

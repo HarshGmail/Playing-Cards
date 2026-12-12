@@ -129,6 +129,8 @@ export const DATASET_COLUMNS: Record<DatasetKey, ColumnDefinition[]> = {
     column('current_match_streak', 'integer', 'Current match-win streak; all row only'),
     column('current_day_streak', 'integer', 'Consecutive days played; all row only'),
     column('milestones_unlocked', 'integer', 'Milestones unlocked; all row only'),
+    column('rating_uncertainty', 'integer', 'Rating uncertainty, the ± shown beside the rating'),
+    column('rated_rounds', 'integer', 'Rounds counted toward rating'),
   ],
   records: [
     column('game', 'text', 'Game key the record belongs to'),
