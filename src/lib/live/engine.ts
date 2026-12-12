@@ -65,6 +65,7 @@ export interface LiveGameEngine<TTable, TAction, TView> {
   roundScores(table: TTable): LiveRoundScores | null;
   activeCoachTriggers?(table: TTable): LiveCoachTrigger[];
   demoScenario?(playerIds: string[]): LiveDemoScenario | null;
+  candidateActions?(table: TTable, viewerId: string): TAction[];
 }
 
 export type AnyLiveGameEngine = LiveGameEngine<unknown, unknown, unknown>;

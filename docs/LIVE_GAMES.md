@@ -46,8 +46,16 @@ interface LiveGameEngine<TTable, TAction, TView> {
   roundScores(table: TTable): LiveRoundScores | null;
   activeCoachTriggers?(table: TTable): LiveCoachTrigger[];
   demoScenario?(playerIds: string[]): LiveDemoScenario | null;
+  candidateActions?(table: TTable, viewerId: string): TAction[];
 }
 ```
+
+`candidateActions` lists the moves a seated viewer might make, as a superset of the legal ones. It is
+bounded at 200 candidates and needs no legality check of its own. `legalActionsFor` (in
+`lib/live/legalActions.ts`) dry-runs each candidate through `applyAction` on a clone of the table and
+keeps the ones that do not throw, so the same rules decide what is legal in the app and over MCP. The
+MCP `live_legal_actions` and `live_act` tools use it. Least Showdown and the UNO core (classic, and any
+variant built with `createUnoEngine`) provide it. Engines without it expose no legal moves to MCP.
 
 - `key` is the rating game key (`ratingGameFor(...).key` in `lib/games/catalog.ts`), so a named
   variant needs an entry in `NAMED_VARIANTS` whose key matches. Least Showdown is

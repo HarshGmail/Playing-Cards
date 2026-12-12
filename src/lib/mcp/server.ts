@@ -3,7 +3,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z, ZodError } from 'zod';
 import { logError } from '@/lib/logger';
 import { MatchServiceError } from '@/lib/matches/service';
-import { McpToolError, mcpTools, McpToolName, RegisteredTool, ToolContext } from './tools';
+import { McpToolError, mcpTools, RegisteredTool, ToolContext } from './tools';
+import { liveMcpTools } from './live/tools';
 
 const SERVER_INFO = { name: 'playing-cards', version: '1.0.0' };
 
@@ -31,8 +32,8 @@ async function runTool(tool: RegisteredTool, context: ToolContext, args: unknown
 
 function buildServer(context: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO);
-  for (const name of Object.keys(mcpTools) as McpToolName[]) {
-    const tool: RegisteredTool = mcpTools[name];
+  const allTools: Record<string, RegisteredTool> = { ...mcpTools, ...liveMcpTools };
+  for (const [name, tool] of Object.entries(allTools)) {
     server.registerTool(
       name,
       { description: tool.description, inputSchema: tool.inputSchema },

@@ -52,6 +52,7 @@ export interface LivePollInput {
   userId: string;
   knownVersion: number | null;
   wait?: boolean;
+  timeoutMs?: number;
 }
 
 export type LivePollResult =
@@ -97,7 +98,7 @@ async function loadMatch(matchId: string): Promise<Match> {
   return match;
 }
 
-async function loadDoc(store: LiveGameStore, matchId: string): Promise<LiveGameDoc | null> {
+export async function loadDoc(store: LiveGameStore, matchId: string): Promise<LiveGameDoc | null> {
   const games = await store.collection();
   return games.findOne({ _id: matchId });
 }
@@ -256,14 +257,15 @@ async function longPollGame(
   store: LiveGameStore,
   matchId: string,
   userId: string,
-  knownVersion: number
+  knownVersion: number,
+  timeoutMs: number
 ): Promise<LivePollResult> {
   await assertCanWatch(await loadMatch(matchId), userId);
   const outcome = await waitForTableChange({
     knownVersion,
     readVersion: () => readStoredVersion(store, matchId),
     subscribe: (handlers) => watchTableChanges(matchId, handlers, store.collection),
-    timeoutMs: LONG_POLL_TIMEOUT_MS,
+    timeoutMs,
   });
   if (outcome === 'timeout') return { unchanged: true, version: knownVersion };
   return { unchanged: false, game: viewOf(store, await loadDoc(store, matchId), userId) };
@@ -271,10 +273,10 @@ async function longPollGame(
 
 export async function pollLiveGame(
   store: LiveGameStore,
-  { matchId, userId, knownVersion, wait = false }: LivePollInput
+  { matchId, userId, knownVersion, wait = false, timeoutMs = LONG_POLL_TIMEOUT_MS }: LivePollInput
 ): Promise<LivePollResult> {
   if (!ObjectId.isValid(matchId)) throw NOT_FOUND();
-  if (knownVersion !== null && wait) return longPollGame(store, matchId, userId, knownVersion);
+  if (knownVersion !== null && wait) return longPollGame(store, matchId, userId, knownVersion, timeoutMs);
   const games = await store.collection();
   if (knownVersion !== null) {
     const changed = await games.findOne({ _id: matchId, version: { $ne: knownVersion } });
@@ -284,6 +286,15 @@ export async function pollLiveGame(
   }
   await assertCanWatch(await loadMatch(matchId), userId);
   return { unchanged: false, game: viewOf(store, await loadDoc(store, matchId), userId) };
+}
+
+export async function readLiveGame(
+  store: LiveGameStore,
+  { matchId, userId }: { matchId: string; userId: string }
+): Promise<LiveGameView<unknown>> {
+  if (!ObjectId.isValid(matchId)) throw NOT_FOUND();
+  await assertCanWatch(await loadMatch(matchId), userId);
+  return viewOf(store, await loadDoc(store, matchId), userId);
 }
 
 async function notifyRoundEnded(

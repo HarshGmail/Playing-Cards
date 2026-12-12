@@ -5,6 +5,7 @@ import type {
 } from '../../engine';
 import { cardPoints, type UnoCard } from './cards';
 import { applyUnoAction } from './actions';
+import { unoCandidates } from './candidates';
 import type { UnoSide } from './faces';
 import { activeCardsOf, sideOf } from './table';
 import { unoActionSchema } from './schema';
@@ -56,5 +57,6 @@ export function createUnoEngine(
     roundScores: (table) => roundScoresFor(rules, table),
     activeCoachTriggers: coachTriggersOf,
     demoScenario: (playerIds) => rules.demoScenario(playerIds),
+    candidateActions: unoCandidates,
   };
 }
