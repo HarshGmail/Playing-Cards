@@ -116,7 +116,7 @@ sent until the pick is chosen, so a half-finished turn never exists on the serve
 - Legal put-downs (`classifyDiscard`): one card; three Js, Qs or Ks; three consecutive cards of
   one suit (ace low only, no wrap, no printed jokers); an identical pair (same rank and suit
   from two decks, not printed jokers).
-- If any put-down card has the open card's rank, the pick is optional: `pick: null` ends the
+- If the put-down matches the open card (`discardMatchesOpenCard`), the pick is optional: `pick: null` ends the
   turn, and a pick of the open card or the closed deck is also accepted. Otherwise a pick is
   required, unless nothing at all can be picked.
 - Only the top card of the open pile can be picked; 7♥ never can. Jokers can.
@@ -334,8 +334,9 @@ existing Scoreboard, Rounds and Roster tabs.
   jokers are always worth 0.
 - The first open card has no effect even if it is a J or the 7♥ (nobody put it down), but a 7♥
   there still cannot be picked up.
-- "Matching the open card" means any card of the put-down has the open card's rank; a printed
-  joker matches a printed joker.
+- "Matching the open card" means any card of a single, identical pair or three of a kind has the
+  open card's rank, and a sequence matches only on its lowest card (open 8 with `8-9-10` matches;
+  open 9 or 10 does not). A printed joker matches a printed joker.
 - After a matching put-down the player may end the turn with no pick, or pick the previous open card (not 7♥) or a closed card as usual.
 - Sequences are exactly three cards, ace low only (`A 2 3` yes, `Q K A` no), natural cards only.
   Jokers never stand in for missing cards in a set.

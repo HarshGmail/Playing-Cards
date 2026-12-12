@@ -56,7 +56,7 @@ function coachStepsFor(firstPlayerId: string): LiveCoachStep[] {
       id: 'matching',
       trigger: 'event:matched',
       title: 'Matching the open card',
-      body: 'When your put-down has the same rank as the open card, you can end your turn without picking up.',
+      body: 'When your put-down has the same rank as the open card, or a sequence starts at that rank, you can end your turn without picking up.',
     },
     {
       id: 'pick-two',

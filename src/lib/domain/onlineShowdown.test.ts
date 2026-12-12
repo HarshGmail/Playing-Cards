@@ -309,7 +309,7 @@ describe('a turn', () => {
     expect(put(table, A, { discard: ['7C.0'], pick: null }).hands[A]).toEqual(['2D.0']);
   });
 
-  it('treats a sequence containing the open rank as a match', () => {
+  it('ends the turn on a sequence whose lowest card matches the open card', () => {
     const table = tableWith({
       openPile: ['7C.0'],
       hands: { [A]: ['7D.0', '8D.0', '9D.0'], [B]: [], [C]: [] },
@@ -317,6 +317,63 @@ describe('a turn', () => {
     const next = put(table, A, { discard: ['7D.0', '8D.0', '9D.0'], pick: null });
     expect(next.hands[A]).toEqual([]);
     expect(next.topSet).toEqual(['7D.0', '8D.0', '9D.0']);
+    expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
+  });
+
+  it('ends the turn on 8-9-10 when the open card is the 8', () => {
+    const table = tableWith({
+      openPile: ['8C.0'],
+      hands: { [A]: ['8S.0', '9S.0', 'TS.0'], [B]: [], [C]: [] },
+    });
+    const next = put(table, A, { discard: ['8S.0', '9S.0', 'TS.0'], pick: null });
+    expect(next.hands[A]).toEqual([]);
+    expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
+    expect(next.seats[next.turnSeat]).toBe(B);
+  });
+
+  it('does not end the turn on 8-9-10 when the open card is the 9 or the 10', () => {
+    for (const openCard of ['9C.0', 'TC.0']) {
+      const table = tableWith({
+        openPile: [openCard],
+        hands: { [A]: ['8S.0', '9S.0', 'TS.0'], [B]: [], [C]: [] },
+      });
+      expect(
+        errorCodeOf(() => put(table, A, { discard: ['8S.0', '9S.0', 'TS.0'], pick: null }))
+      ).toBe('PICK_REQUIRED');
+      const next = put(table, A, { discard: ['8S.0', '9S.0', 'TS.0'], pick: 'closed' });
+      expect(next.log.at(-1)?.matchedOpenCard).toBe(false);
+      expect(next.seats[next.turnSeat]).toBe(B);
+    }
+  });
+
+  it('does not let the player after end the turn on 8-9-10 when the open card is a 9', () => {
+    const table = tableWith({
+      openPile: ['4S.0'],
+      hands: { [A]: ['9H.0', '2D.0'], [B]: ['8S.0', '9S.0', 'TS.0'], [C]: [] },
+    });
+    const afterA = put(table, A, { discard: ['9H.0'], pick: 'closed' });
+    expect(afterA.seats[afterA.turnSeat]).toBe(B);
+    expect(
+      errorCodeOf(() => put(afterA, B, { discard: ['8S.0', '9S.0', 'TS.0'], pick: null }))
+    ).toBe('PICK_REQUIRED');
+  });
+
+  it('matches an ace-low sequence on its ace only', () => {
+    const aceLow = ['AS.0', '2S.0', '3S.0'];
+    const onAce = tableWith({ openPile: ['AC.0'], hands: { [A]: [...aceLow], [B]: [], [C]: [] } });
+    expect(put(onAce, A, { discard: aceLow, pick: null }).log.at(-1)?.matchedOpenCard).toBe(true);
+    const onTwo = tableWith({ openPile: ['2C.0'], hands: { [A]: [...aceLow], [B]: [], [C]: [] } });
+    expect(errorCodeOf(() => put(onTwo, A, { discard: aceLow, pick: null }))).toBe('PICK_REQUIRED');
+  });
+
+  it('ends the turn on a three of a kind on any matching rank', () => {
+    const table = tableWith({
+      openPile: ['QC.0'],
+      hands: { [A]: ['QS.0', 'QH.0', 'QD.0'], [B]: [], [C]: [] },
+    });
+    const next = put(table, A, { discard: ['QS.0', 'QH.0', 'QD.0'], pick: null });
+    expect(next.hands[A]).toEqual([]);
+    expect(next.log.at(-1)?.matchedOpenCard).toBe(true);
   });
 
   it('lets the next player pick only the top card of a set', () => {
