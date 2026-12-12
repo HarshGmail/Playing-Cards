@@ -16,10 +16,11 @@ import { emptyFormatRecord, emptyPlayerStreaks, ZERO_PLAYER_STATS } from '@/lib/
 import { displayUncertainty } from '@/lib/domain/rating';
 import { dayKey, liveDayStreak } from '@/lib/domain/streaks';
 import type { PlayerIdentity } from '@/lib/stats/identities';
-import { ALL_GAMES_FILTER, gameKeyMatchesFilter } from './gameFilter';
+import { ALL_GAMES_FILTER, gameKeyMatchesAny, includesAllGames } from './gameFilter';
 
 export type CsvRow = Record<string, CsvCell>;
 export type IdentityMap = Map<string, PlayerIdentity>;
+export type StandingRow = NonNullable<Match['standings']>[number];
 
 type StatsSource = Omit<PlayerStats, 'userId' | '_id' | 'updatedAt' | 'milestones'> & {
   milestones?: AchievedMilestoneDoc[];
@@ -76,18 +77,20 @@ export function matchRow(match: Match, viewerId: string): CsvRow {
   };
 }
 
-export function standingRows(match: Match, identities: IdentityMap): CsvRow[] {
-  return [...(match.standings ?? [])]
-    .sort((a, b) => a.position - b.position)
-    .map((row) => ({
-      match_id: idOf(match),
-      position: row.position,
-      player_username: usernameOf(identities, row.playerId),
-      total: row.total,
-      games_won: row.gamesWon,
-      rounds_played: row.roundsPlayed,
-      is_dnf: row.isDnf,
-    }));
+export function sortedStandingsOf(match: Match): StandingRow[] {
+  return [...(match.standings ?? [])].sort((a, b) => a.position - b.position);
+}
+
+export function standingRow(matchId: string, row: StandingRow, identities: IdentityMap): CsvRow {
+  return {
+    match_id: matchId,
+    position: row.position,
+    player_username: usernameOf(identities, row.playerId),
+    total: row.total,
+    games_won: row.gamesWon,
+    rounds_played: row.roundsPlayed,
+    is_dnf: row.isDnf,
+  };
 }
 
 export function roundScoreRow(score: Score, identities: IdentityMap): CsvRow {
@@ -121,33 +124,41 @@ export function onlineDealRow(round: OnlineShowdownRound, identities: IdentityMa
   };
 }
 
-export function onlineMoveRows(round: OnlineShowdownRound, identities: IdentityMap): CsvRow[] {
-  const usernameAtSeat = (seat: number): string => {
-    const player = round.players.find((entry) => entry.seat === seat);
-    return player ? usernameOf(identities, player.userId) : '';
-  };
-  return round.moves.map((move, moveIndex) => {
-    const parsed = parseMove(move);
-    return {
-      match_id: round.matchId,
-      deal_number: round.dealNumber,
-      move_index: moveIndex,
-      seat_username: usernameAtSeat(parsed.seat),
-      put_down: parsed.down,
-      pick: parsed.pick,
-      got: parsed.got ?? '',
-      penalty_target_username: parsed.penalty ? usernameAtSeat(parsed.penalty.seat) : '',
-      penalty_cards: parsed.penalty?.cards ?? '',
-    };
-  });
+function usernameAtSeat(round: OnlineShowdownRound, identities: IdentityMap, seat: number): string {
+  const player = round.players.find((entry) => entry.seat === seat);
+  return player ? usernameOf(identities, player.userId) : '';
 }
 
-export function moveQualityRows(
+export function onlineMoveRow(
+  round: OnlineShowdownRound,
+  move: string,
+  moveIndex: number,
+  identities: IdentityMap,
+  regret?: number | null
+): CsvRow {
+  const parsed = parseMove(move);
+  const row: CsvRow = {
+    match_id: round.matchId,
+    deal_number: round.dealNumber,
+    move_index: moveIndex,
+    seat_username: usernameAtSeat(round, identities, parsed.seat),
+    put_down: parsed.down,
+    pick: parsed.pick,
+    got: parsed.got ?? '',
+    penalty_target_username: parsed.penalty
+      ? usernameAtSeat(round, identities, parsed.penalty.seat)
+      : '',
+    penalty_cards: parsed.penalty?.cards ?? '',
+  };
+  return regret === undefined ? row : { ...row, regret: decimalOrBlank(regret) };
+}
+
+export function moveQualityRow(
   matchId: string,
-  qualities: PlayerMoveQuality[],
+  quality: PlayerMoveQuality,
   identities: IdentityMap
-): CsvRow[] {
-  return qualities.map((quality) => ({
+): CsvRow {
+  return {
     match_id: matchId,
     player_username: usernameOf(identities, quality.userId),
     rounds_won: quality.roundsWon,
@@ -157,7 +168,7 @@ export function moveQualityRows(
     missed_wins: quality.missedWinningShows,
     luck: decimalOrBlank(quality.luck),
     ideal_wins: quality.idealShowWins,
-  }));
+  };
 }
 
 function overallStatsRow(source: StatsSource, now: Date): CsvRow {
@@ -200,13 +211,14 @@ function gameStatsRow(gameKey: string, rating: GameRating): CsvRow {
 
 export function playerStatsRows(
   stats: PlayerStats | null,
-  gameFilter: string,
+  gameFilter: string | string[],
   now: Date
 ): CsvRow[] {
+  const filters = typeof gameFilter === 'string' ? [gameFilter] : gameFilter;
   const source: StatsSource = stats ?? ZERO_PLAYER_STATS;
-  const overall = gameFilter === ALL_GAMES_FILTER ? [overallStatsRow(source, now)] : [];
+  const overall = includesAllGames(filters) ? [overallStatsRow(source, now)] : [];
   const perGame = Object.entries(source.ratingsByGame ?? {})
-    .filter(([gameKey]) => gameKeyMatchesFilter(gameKey, gameFilter))
+    .filter(([gameKey]) => gameKeyMatchesAny(gameKey, filters))
     .map(([gameKey, rating]) => gameStatsRow(gameKey, rating));
   return [...overall, ...perGame];
 }
@@ -227,13 +239,13 @@ export function milestoneRows(achieved: AchievedMilestoneDoc[]): CsvRow[] {
   });
 }
 
-export function recordRows(
+export function recordRow(
   gameKey: string,
   kind: RecordKind,
-  records: FastestRecord[],
+  record: FastestRecord,
   identities: IdentityMap
-): CsvRow[] {
-  return records.map((record) => ({
+): CsvRow {
+  return {
     game: gameKey,
     kind,
     threshold: record.threshold,
@@ -241,5 +253,5 @@ export function recordRows(
     count: record.holder.count,
     achieved_at: isoOf(record.holder.at),
     match_id: record.holder.matchId,
-  }));
+  };
 }

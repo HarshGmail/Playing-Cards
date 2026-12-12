@@ -19,7 +19,8 @@ Connected AI assistants talk to Playing Cards over the Model Context Protocol. T
 | `list_my_matches` | Lists your matches, newest first, active or ended. |
 | `end_match` | Ends a match you created and returns the final standings. |
 | `describe_data` | Returns the export dictionary as CSV: one row per column with dataset, column, type and meaning. |
-| `export_data` | Returns one page of a dataset as CSV, with a cursor for the next page. |
+| `describe_filters` | Returns, per dataset, the filters, outcomes and optional columns `export_data` accepts, as CSV. |
+| `export_data` | Returns one page of a dataset as CSV, with a cursor for the next page. Can filter, project, sort and aggregate. |
 | `showdown_review` | Reviews your Least Showdown play as compact JSON: summary rates, strengths, weaknesses, the worst moves and missed winning Shows. See [Showdown review](#showdown-review). |
 
 Tool errors come back as text with `isError: true`.
@@ -62,14 +63,23 @@ A strategy prompt you can paste into your assistant:
 
 ## Exporting data
 
-Call `describe_data` once to learn the schema, then call `export_data` for each dataset you need.
+Call `describe_data` once to learn the columns, and `describe_filters` to learn which filters each dataset takes. Then call `export_data` for each dataset you need. Ask for exactly the rows and columns you need: filters, `fields`, `orderBy` and `groupBy` are applied on the server.
 
 `export_data` inputs:
 
 - `dataset` (required): one of the datasets below.
-- `game`: a game key such as `least-count`, `least-showdown`, `uno`, `uno-no-mercy`, `liar-s-uno` or `uno-flip`. `other` means games outside that list. `all` (the default) means every game.
+- `game`: a game key such as `least-count`, `least-showdown`, `uno`, `uno-no-mercy`, `liar-s-uno` or `uno-flip`, or a list of up to 10 of them. `other` means games outside that list. `all` (the default) means every game.
 - `matchId`: restrict to one match. A match you cannot view gets the same "not found" answer as a missing one.
+- `matchIds`: a list of up to 50 match ids. Matches you cannot view are skipped.
 - `since`: an ISO date. Only matches created on or after it.
+- `until`: an ISO date or time. Only matches created before it. A bare date includes that whole day.
+- `player`, `opponent`: usernames. See the filters table.
+- `dealFrom`, `dealTo`, `roundFrom`, `roundTo`: number ranges, starting at 1.
+- `outcome`: one value from the outcomes list for the dataset.
+- `minRegret`, `maxRegret`: regret ranges.
+- `fields`: the columns to return, in this order. Default: every default column.
+- `orderBy`, `order`: sort by a column, `asc` (default) or `desc`.
+- `groupBy`, `aggregate`: summarise instead of listing rows. See Aggregates below.
 - `limit`: rows per page, 1 to 1000, default 500.
 - `cursor`: the `nextCursor` from the previous page. Omit it for the first page.
 
@@ -99,6 +109,66 @@ Result, as JSON text:
 
 Records are worked out from the matches you can view, so they can differ from the public records page, which uses all matches or your friends.
 
+### Filters
+
+All filters combine with AND. Filters can only narrow what you can already see.
+
+| Filter | Meaning | Datasets |
+| --- | --- | --- |
+| `game` | One game key or a list of up to 10. | all except `milestones` |
+| `matchId`, `since` | As above. | match datasets, `records` |
+| `matchIds` | Up to 50 match ids. | match datasets, `records` |
+| `until` | Matches created before this ISO date or time. | match datasets, `records` |
+| `player` | A username. Keeps rows where that player is involved: on matches, the player is in the roster; on rounds, standings and move_quality, the player's own rows; on deals, the player was seated; on moves, the player acted. On `records`, the record holder. | match datasets, `records` |
+| `opponent` | A username. Keeps matches where the player (default you) and the opponent both played. | match datasets |
+| `outcome` | One value from the table below, read for the player (default you). Deal show outcomes count only shows the player called when `player` is set. | `matches`, `online_deals`, `online_moves` |
+| `dealFrom`, `dealTo` | Deal number range. | `online_deals`, `online_moves` |
+| `roundFrom`, `roundTo` | Round number range. | `rounds`, `online_deals` |
+| `minRegret`, `maxRegret` | Regret range. Players' average regret on `move_quality`; points lost per move on `online_moves`. | `move_quality`, `online_moves` |
+
+Outcomes:
+
+| Dataset | Values |
+| --- | --- |
+| `matches` | `won` (first in an ended match), `lost` (ended, not first), `dnf` |
+| `online_deals` | `show_correct`, `show_wrong`, `no_show` (cancelled) |
+| `online_moves` | `show`, `pick_open`, `pick_closed`, `no_pick` |
+
+A filter that does not apply to a dataset is an error that names the filters the dataset accepts. An unknown username returns no rows, the same as a player you share no match with.
+
+### Projection and optional columns
+
+`fields` picks columns and sets their order. Unknown names are an error that lists the valid columns. Two columns are optional: they are not in the default output but can be named in `fields`, `orderBy`, `groupBy` or `aggregate`:
+
+- `rounds.game`: the game key of the match the score belongs to.
+- `online_moves.regret`: points lost against the best move. Blank for a Show.
+
+`describe_filters` lists them per dataset.
+
+### Sorting and paging
+
+`orderBy` sorts the rows before paging. Blank values sort last in both directions, and ties keep a stable order by match and row. `nextCursor` then encodes the last row's sort value and position, not an offset, so the next page starts just after it. A cursor only works with the same `dataset`, `orderBy` and `order` it came from.
+
+Without `orderBy`, match-scoped datasets page through matches in creation order. A page can end partway through a match, and the cursor records where to resume. Other datasets page by offset. Concatenating every page gives the same rows as one large page.
+
+### Aggregates
+
+`groupBy` is a list of up to 5 column names. `aggregate` is a list of up to 10 `{column, fn}` objects, where `fn` is one of:
+
+- `count`: rows where the column is not blank. Works on any column.
+- `sum`, `avg`, `min`, `max`: numeric columns only (integer and decimal). Blank values are skipped. Results are rounded to two decimals.
+
+The output is a CSV with the group columns first and then one column per aggregate, named `fn_column`, for example `avg_score`. With no `groupBy` the result is one row. An aggregate over no rows gives one row, with a count of 0 and blank averages.
+
+Aggregate queries ignore `limit` and `cursor`, and cannot be combined with `fields`, `orderBy` or `order`. They read every matching row, so a query that would read more than 20,000 rows is refused with a message to narrow it using `matchIds`, `since`, `until`, `game` or `player`.
+
+### CSV format
+
+- RFC 4180: UTF-8, `\n` line endings, a header row, and fields containing commas, quotes or line breaks wrapped in double quotes with inner quotes doubled.
+- A blank cell means no value. Booleans are `true` or `false`.
+- Timestamps are UTC ISO 8601. Cards use the compact two-character codes, such as `9D`, `TS`, `X1`.
+- Usernames stand in for seat numbers and user ids.
+
 ### player_stats example
 
 `player_stats` has one `all` row (only when `game` is `all`) and one row per game you have rated. `rating_uncertainty` is the ± shown beside the rating in the app, and `rated_rounds` counts the rounds that moved the rating. The streak and milestone columns are blank on game rows. Example, with illustrative values:
@@ -109,18 +179,41 @@ all,1210,1230,4,4,2,0.38,8,3,1,0,0,1,42,20
 least-count,1210,1230,4,4,2,0.38,8,3,,,,,30,12
 ```
 
-### CSV format
+### Examples
 
-- RFC 4180: UTF-8, `\n` line endings, a header row, and fields containing commas, quotes or line breaks wrapped in double quotes with inner quotes doubled.
-- A blank cell means no value. Booleans are `true` or `false`.
-- Timestamps are UTC ISO 8601. Cards use the compact two-character codes, such as `9D`, `TS`, `X1`.
-- Usernames stand in for seat numbers and user ids.
+Each example is the `arguments` of a `tools/call` request for `export_data`. Replace `your_username`, `fred` and the match id with real values.
 
-### Paging
+1. My average score per game over the last 30 days:
 
-Match-scoped datasets page through matches in creation order. A page can end partway through a match, and the cursor records where to resume. Other datasets page by offset. Concatenating every page gives the same rows as one large page.
+   ```json
+   {"dataset":"rounds","player":"your_username","since":"2026-11-12","groupBy":["game"],"aggregate":[{"column":"score","fn":"avg"}]}
+   ```
 
-### Example
+   Returns `game,avg_score` with one row per game.
+
+2. My show outcomes against one opponent:
+
+   ```json
+   {"dataset":"online_deals","player":"your_username","opponent":"fred","outcome":"show_correct","aggregate":[{"column":"match_id","fn":"count"}]}
+   ```
+
+   Returns `count_match_id`. Change `outcome` to `show_wrong` for the wrong shows.
+
+3. The 10 biggest regret moves in my online games:
+
+   ```json
+   {"dataset":"online_moves","player":"your_username","orderBy":"regret","order":"desc","limit":10,"fields":["match_id","deal_number","move_index","put_down","pick","regret"]}
+   ```
+
+4. A single deal's moves:
+
+   ```json
+   {"dataset":"online_moves","matchId":"<match id>","dealFrom":3,"dealTo":3,"fields":["move_index","seat_username","put_down","pick","got"]}
+   ```
+
+A plain call, such as `{"dataset":"rounds","limit":200}`, returns the same CSV it always did.
+
+### Example JSON-RPC call
 
 ```json
 {
@@ -200,6 +293,7 @@ Regret is measured in points against the best legal move, with the unknown deck 
 ## Privacy
 
 - A match is visible when you created it, play in it, spectate it, or a friend of its creator or a player is in it. This is `isVisibleToViewer` in `src/lib/domain/matchAccess.ts`, the same rule as `canWatchMatch` in `src/lib/api/viewableMatch.ts`. The export checks every match against it in code, not only in the database query.
+- Filters narrow the matches after this check. A `player`, `opponent` or `matchIds` filter cannot reach a match you cannot view, and an unknown username gives the same empty answer as a stranger's.
 - Co-players' usernames and names can appear in matches you can view, because the app already shows them.
 - Never exported: emails, password hashes, API token hashes, push subscriptions, notifications, raw user documents.
 - Live tables are never read. The live game stores hold hidden hands and draw piles, and no export reads them. Past online deals are included after they end, because the app reveals them then.
@@ -209,10 +303,17 @@ Regret is measured in points against the best legal move, with the unknown deck 
 ## Code map
 
 - `src/lib/csv/encode.ts`: the RFC 4180 encoder.
-- `src/lib/mcp/export/dictionary.ts`: the dataset and column definitions, which are also the CSV headers.
+- `src/lib/mcp/export/dictionary.ts`: the dataset and column definitions, the filters each dataset accepts, and the outcomes.
 - `src/lib/mcp/export/describeData.ts`: builds the `describe_data` output.
-- `src/lib/mcp/export/exportData.ts`: paging and the per-dataset loaders.
-- `src/lib/mcp/export/scope.ts`: the visibility query and match batches.
+- `src/lib/mcp/export/describeFilters.ts`: builds the `describe_filters` output.
+- `src/lib/mcp/export/query.ts`: validates an export request into a plan, and resolves usernames.
+- `src/lib/mcp/export/queryInput.ts`: the small input helpers the tool layer uses.
+- `src/lib/mcp/export/exportData.ts`: paging, sorting, aggregates and the per-dataset loaders.
+- `src/lib/mcp/export/records.ts`: builds each row with its participants, shower and outcome, for filters.
+- `src/lib/mcp/export/filters.ts`: the per-row filter check.
+- `src/lib/mcp/export/sortPage.ts`: sort order and the position after a cursor.
+- `src/lib/mcp/export/aggregate.ts`: groupBy and aggregate functions.
+- `src/lib/mcp/export/scope.ts`: the visibility query, match batches and username lookup.
 - `src/lib/mcp/export/rows.ts`: pure row builders.
 - `src/lib/mcp/export/cursor.ts`, `gameFilter.ts`: cursor and game-filter helpers.
 - `src/lib/mcp/toolKit.ts`: the tool definition types and the shared username helpers.

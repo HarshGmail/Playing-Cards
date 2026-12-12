@@ -12,46 +12,51 @@ import { matchMoveQuality } from '@/lib/domain/moveQuality';
 import { loadRecordBooksByGame } from '@/lib/stats/fastestRecords';
 import { loadIdentities } from '@/lib/stats/identities';
 import { McpToolError } from '@/lib/mcp/errors';
-import { decodeCursor, encodeCursor, type PageCursor } from './cursor';
+import { aggregateHeaders, aggregateRows } from './aggregate';
+import { decodeCursor, decodeSortCursor, encodeCursor, encodeSortCursor, type PageCursor } from './cursor';
 import {
   DatasetKey,
-  headersOf,
   MATCH_FILTERABLE_DATASETS,
   MATCH_SCOPED_DATASETS,
+  ONLINE_MOVE_REGRET_COLUMN,
 } from './dictionary';
-import { gameKeyMatchesFilter } from './gameFilter';
+import { recordPasses } from './filters';
 import {
   buildExportScope,
   fetchMatchBatch,
   fetchScopedMatches,
-  matchIsInScope,
   matchGameKey,
+  matchIsInScope,
   type ExportScope,
 } from './scope';
 import {
-  CsvRow,
-  IdentityMap,
-  idOf,
-  matchRow,
-  milestoneRows,
-  moveQualityRows,
-  onlineDealRow,
-  onlineMoveRows,
-  playerStatsRows,
-  recordRows,
-  roundScoreRow,
-  standingRows,
-} from './rows';
+  matchDraft,
+  moveDrafts,
+  moveQualityDrafts,
+  ownRowDrafts,
+  dealDraft,
+  fastestRecordDrafts,
+  positioned,
+  regretByTurnOf,
+  scoreDraft,
+  standingDrafts,
+  WHOLE_ROWS_MATCH_ID,
+  type ExportRecord,
+  type RecordDraft,
+} from './records';
+import {
+  gamesOf,
+  MATCH_NOT_FOUND_MESSAGE,
+  MAX_SCAN_ROWS,
+  planExport,
+  scanLimitMessage,
+  type ExportPlan,
+  type ExportRequest,
+} from './query';
+import { recordsAfter, sortCursorOf, sortRecords, type SortPlan } from './sortPage';
+import { idOf, milestoneRows, playerStatsRows, type CsvRow, type IdentityMap } from './rows';
 
-export interface ExportRequest {
-  viewerId: string;
-  dataset: DatasetKey;
-  game: string;
-  matchId: string | null;
-  since: Date | null;
-  limit: number;
-  cursor: string | null;
-}
+export type { ExportRequest } from './query';
 
 export interface ExportPage {
   csv: string;
@@ -59,19 +64,45 @@ export interface ExportPage {
   rows: number;
 }
 
-interface RowsPage {
-  rows: CsvRow[];
+interface RecordsPage {
+  records: ExportRecord[];
   nextCursor: string | null;
 }
 
-const MATCH_BATCH_SIZE = 20;
-const MATCH_NOT_FOUND_MESSAGE = 'Match not found, or you cannot view it.';
-
-function appendRows(rowsByMatch: Map<string, CsvRow[]>, matchId: string, rows: CsvRow[]): void {
-  rowsByMatch.set(matchId, [...(rowsByMatch.get(matchId) ?? []), ...rows]);
+interface RecordLoading {
+  viewerId: string;
+  subjectId: string;
+  withRegret: boolean;
 }
 
-async function loadScoresForMatches(matchIds: string[]): Promise<Score[]> {
+type OnlineDataset = 'online_deals' | 'online_moves' | 'move_quality';
+
+const MATCH_BATCH_SIZE = 20;
+
+function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const bucket = grouped.get(key);
+    if (bucket) bucket.push(item);
+    else grouped.set(key, [item]);
+  }
+  return grouped;
+}
+
+function recordsByMatch(
+  matches: Match[],
+  draftsOf: (match: Match) => RecordDraft[]
+): Map<string, ExportRecord[]> {
+  return new Map(
+    matches.map((match): [string, ExportRecord[]] => [
+      idOf(match),
+      positioned(idOf(match), draftsOf(match)),
+    ])
+  );
+}
+
+async function loadScores(matchIds: string[]): Promise<Score[]> {
   if (matchIds.length === 0) return [];
   const scoresCol = await getScores();
   return scoresCol
@@ -80,7 +111,7 @@ async function loadScoresForMatches(matchIds: string[]): Promise<Score[]> {
     .toArray();
 }
 
-async function loadOnlineRoundsForMatches(matchIds: string[]): Promise<OnlineShowdownRound[]> {
+async function loadOnlineRounds(matchIds: string[]): Promise<OnlineShowdownRound[]> {
   if (matchIds.length === 0) return [];
   const roundsCol = await getOnlineShowdownRounds();
   return roundsCol
@@ -89,141 +120,240 @@ async function loadOnlineRoundsForMatches(matchIds: string[]): Promise<OnlineSho
     .toArray();
 }
 
-function groupRoundsByMatch(rounds: OnlineShowdownRound[]): Map<string, OnlineShowdownRound[]> {
-  const grouped = new Map<string, OnlineShowdownRound[]>();
-  for (const round of rounds)
-    grouped.set(round.matchId, [...(grouped.get(round.matchId) ?? []), round]);
-  return grouped;
+async function roundRecordsByMatch(matches: Match[]): Promise<Map<string, ExportRecord[]>> {
+  const scores = await loadScores(matches.map(idOf));
+  const identities = await loadIdentities(scores.map((score) => score.playerId));
+  const scoresByMatch = groupBy(scores, (score) => score.matchId);
+  return recordsByMatch(matches, (match) =>
+    (scoresByMatch.get(idOf(match)) ?? []).map((score) =>
+      scoreDraft(score, identities, matchGameKey(match))
+    )
+  );
 }
 
-async function standingsRowsByMatch(matches: Match[]): Promise<Map<string, CsvRow[]>> {
+async function standingRecordsByMatch(matches: Match[]): Promise<Map<string, ExportRecord[]>> {
   const identities = await loadIdentities(
     matches.flatMap((match) => (match.standings ?? []).map((row) => row.playerId))
   );
-  return new Map(matches.map((match) => [idOf(match), standingRows(match, identities)]));
+  return recordsByMatch(matches, (match) => standingDrafts(match, identities));
 }
 
-async function roundRowsByMatch(matchIds: string[]): Promise<Map<string, CsvRow[]>> {
-  const scores = await loadScoresForMatches(matchIds);
-  const identities = await loadIdentities(scores.map((score) => score.playerId));
-  const rowsByMatch = new Map<string, CsvRow[]>();
-  for (const score of scores)
-    appendRows(rowsByMatch, score.matchId, [roundScoreRow(score, identities)]);
-  return rowsByMatch;
-}
-
-async function onlineRowsByMatch(
-  dataset: 'online_deals' | 'online_moves' | 'move_quality',
-  matches: Match[]
-): Promise<Map<string, CsvRow[]>> {
-  const rounds = await loadOnlineRoundsForMatches(matches.map(idOf));
+async function onlineRecordsByMatch(
+  dataset: OnlineDataset,
+  matches: Match[],
+  withRegret: boolean
+): Promise<Map<string, ExportRecord[]>> {
+  const rounds = await loadOnlineRounds(matches.map(idOf));
   const identities = await loadIdentities(
     rounds.flatMap((round) => round.players.map((player) => player.userId))
   );
-  const rowsByMatch = new Map<string, CsvRow[]>();
-  if (dataset === 'online_deals') {
-    for (const round of rounds)
-      appendRows(rowsByMatch, round.matchId, [onlineDealRow(round, identities)]);
-  }
-  if (dataset === 'online_moves') {
-    for (const round of rounds)
-      appendRows(rowsByMatch, round.matchId, onlineMoveRows(round, identities));
-  }
-  if (dataset === 'move_quality') {
-    const roundsByMatch = groupRoundsByMatch(rounds);
-    for (const match of matches) {
-      const matchId = idOf(match);
-      const qualities = matchMoveQuality(roundsByMatch.get(matchId) ?? []);
-      rowsByMatch.set(matchId, moveQualityRows(matchId, qualities, identities));
+  const roundsByMatch = groupBy(rounds, (round) => round.matchId);
+  return recordsByMatch(matches, (match) => {
+    const matchId = idOf(match);
+    const matchRounds = roundsByMatch.get(matchId) ?? [];
+    if (dataset === 'move_quality') {
+      return moveQualityDrafts(matchId, matchMoveQuality(matchRounds), identities);
     }
-  }
-  return rowsByMatch;
+    if (dataset === 'online_deals') return matchRounds.map((round) => dealDraft(round, identities));
+    return matchRounds.flatMap((round) =>
+      moveDrafts(round, identities, withRegret ? regretByTurnOf(round) : null)
+    );
+  });
 }
 
-async function matchRowsFor(
+async function recordsForMatches(
   dataset: DatasetKey,
   matches: Match[],
-  viewerId: string
-): Promise<Map<string, CsvRow[]>> {
+  loading: RecordLoading
+): Promise<Map<string, ExportRecord[]>> {
   switch (dataset) {
     case 'matches':
-      return new Map(matches.map((match) => [idOf(match), [matchRow(match, viewerId)]]));
+      return recordsByMatch(matches, (match) => [
+        matchDraft(match, loading.viewerId, loading.subjectId),
+      ]);
     case 'standings':
-      return standingsRowsByMatch(matches);
+      return standingRecordsByMatch(matches);
     case 'rounds':
-      return roundRowsByMatch(matches.map(idOf));
+      return roundRecordsByMatch(matches);
     case 'online_deals':
     case 'online_moves':
     case 'move_quality':
-      return onlineRowsByMatch(dataset, matches);
+      return onlineRecordsByMatch(dataset, matches, loading.withRegret);
     default:
       return new Map();
   }
 }
 
-async function pageMatchRows(
+async function fastestRecordRecords(scope: ExportScope): Promise<ExportRecord[]> {
+  const matches = await fetchScopedMatches(scope);
+  const booksByGame = Array.from(await loadRecordBooksByGame(matches));
+  const holderIds = booksByGame.flatMap(([, book]) =>
+    [...book.matchWins.records, ...book.gameWins.records].map((record) => record.holder.playerId)
+  );
+  const identities: IdentityMap = await loadIdentities(holderIds);
+  return positioned(
+    WHOLE_ROWS_MATCH_ID,
+    booksByGame.flatMap(([gameKey, book]) => [
+      ...fastestRecordDrafts(gameKey, 'matchWins', book.matchWins.records, identities),
+      ...fastestRecordDrafts(gameKey, 'gameWins', book.gameWins.records, identities),
+    ])
+  );
+}
+
+async function wholeRecordsFor(dataset: DatasetKey, scope: ExportScope): Promise<ExportRecord[]> {
+  if (dataset === 'records') return fastestRecordRecords(scope);
+  const playerStatsCol = await getPlayerStats();
+  const stats = await playerStatsCol.findOne({ userId: scope.viewerId });
+  const rows: CsvRow[] =
+    dataset === 'milestones'
+      ? milestoneRows(stats?.milestones ?? [])
+      : playerStatsRows(stats, scope.games, new Date());
+  return positioned(WHOLE_ROWS_MATCH_ID, ownRowDrafts(rows, scope.viewerId));
+}
+
+function renderPage(headers: string[], records: ExportRecord[], nextCursor: string | null): ExportPage {
+  return {
+    csv: toCsv(
+      headers,
+      records.map((record) => headers.map((header) => record.values[header] ?? ''))
+    ),
+    nextCursor,
+    rows: records.length,
+  };
+}
+
+async function pageMatchRecords(
   scope: ExportScope,
   dataset: DatasetKey,
+  plan: ExportPlan,
+  loading: RecordLoading,
   limit: number,
   cursor: PageCursor
-): Promise<RowsPage> {
-  const rows: CsvRow[] = [];
+): Promise<RecordsPage> {
+  const records: ExportRecord[] = [];
   let fromMatchId = cursor.matchId;
   while (true) {
     const batch = await fetchMatchBatch(scope, fromMatchId, MATCH_BATCH_SIZE);
-    const rowsByMatch = await matchRowsFor(dataset, batch.matches, scope.viewerId);
+    const recordsOfBatch = await recordsForMatches(dataset, batch.matches, loading);
     for (const match of batch.matches) {
       const matchId = idOf(match);
-      const matchRows = rowsByMatch.get(matchId) ?? [];
+      const matchRecords = recordsOfBatch.get(matchId) ?? [];
       const firstIndex = matchId === cursor.matchId ? cursor.index : 0;
-      for (let index = firstIndex; index < matchRows.length; index += 1) {
-        if (rows.length === limit) return { rows, nextCursor: encodeCursor({ matchId, index }) };
-        rows.push(matchRows[index]);
+      for (let index = firstIndex; index < matchRecords.length; index += 1) {
+        const record = matchRecords[index];
+        if (!recordPasses(record, plan)) continue;
+        if (records.length === limit) {
+          return { records, nextCursor: encodeCursor({ matchId, index }) };
+        }
+        records.push(record);
       }
     }
-    if (batch.nextMatchId === null) return { rows, nextCursor: null };
-    if (rows.length === limit) {
-      return { rows, nextCursor: encodeCursor({ matchId: batch.nextMatchId, index: 0 }) };
+    if (batch.nextMatchId === null) return { records, nextCursor: null };
+    if (records.length === limit) {
+      return { records, nextCursor: encodeCursor({ matchId: batch.nextMatchId, index: 0 }) };
     }
     fromMatchId = batch.nextMatchId;
   }
 }
 
-async function recordRowsFor(scope: ExportScope): Promise<CsvRow[]> {
-  const matches = (await fetchScopedMatches(scope)).filter((match) =>
-    gameKeyMatchesFilter(matchGameKey(match), scope.game)
-  );
-  const booksByGame = await loadRecordBooksByGame(matches);
-  const books = Array.from(booksByGame);
-  const holderIds = books.flatMap(([, book]) =>
-    [...book.matchWins.records, ...book.gameWins.records].map((record) => record.holder.playerId)
-  );
-  const identities: IdentityMap = await loadIdentities(holderIds);
-  return books.flatMap(([gameKey, book]) => [
-    ...recordRows(gameKey, 'matchWins', book.matchWins.records, identities),
-    ...recordRows(gameKey, 'gameWins', book.gameWins.records, identities),
-  ]);
-}
-
-async function wholeRowsFor(dataset: DatasetKey, scope: ExportScope): Promise<CsvRow[]> {
-  if (dataset === 'records') return recordRowsFor(scope);
-  const playerStatsCol = await getPlayerStats();
-  const stats = await playerStatsCol.findOne({ userId: scope.viewerId });
-  if (dataset === 'milestones') return milestoneRows(stats?.milestones ?? []);
-  return playerStatsRows(stats, scope.game, new Date());
-}
-
-async function pageWholeRows(
+async function pageWholeRecords(
   scope: ExportScope,
   dataset: DatasetKey,
+  plan: ExportPlan,
   limit: number,
   cursor: PageCursor
-): Promise<RowsPage> {
-  const allRows = await wholeRowsFor(dataset, scope);
+): Promise<RecordsPage> {
+  const allRecords = (await wholeRecordsFor(dataset, scope)).filter((record) =>
+    recordPasses(record, plan)
+  );
   const end = cursor.index + limit;
   return {
-    rows: allRows.slice(cursor.index, end),
-    nextCursor: end < allRows.length ? encodeCursor({ matchId: null, index: end }) : null,
+    records: allRecords.slice(cursor.index, end),
+    nextCursor: end < allRecords.length ? encodeCursor({ matchId: null, index: end }) : null,
+  };
+}
+
+async function collectRecords(
+  dataset: DatasetKey,
+  scope: ExportScope,
+  plan: ExportPlan,
+  loading: RecordLoading
+): Promise<ExportRecord[]> {
+  const collected: ExportRecord[] = [];
+  let scanned = 0;
+  const admit = (records: ExportRecord[]): void => {
+    scanned += records.length;
+    if (scanned > MAX_SCAN_ROWS) throw new McpToolError(scanLimitMessage());
+    for (const record of records) {
+      if (recordPasses(record, plan)) collected.push(record);
+    }
+  };
+  if (!MATCH_SCOPED_DATASETS.has(dataset)) {
+    admit(await wholeRecordsFor(dataset, scope));
+    return collected;
+  }
+  let fromMatchId: string | null = null;
+  while (true) {
+    const batch = await fetchMatchBatch(scope, fromMatchId, MATCH_BATCH_SIZE);
+    const recordsOfBatch = await recordsForMatches(dataset, batch.matches, loading);
+    for (const match of batch.matches) admit(recordsOfBatch.get(idOf(match)) ?? []);
+    if (batch.nextMatchId === null) return collected;
+    fromMatchId = batch.nextMatchId;
+  }
+}
+
+async function pagePage(
+  request: ExportRequest,
+  scope: ExportScope,
+  plan: ExportPlan,
+  loading: RecordLoading
+): Promise<ExportPage> {
+  const cursor = decodeCursor(request.cursor);
+  const page = MATCH_SCOPED_DATASETS.has(request.dataset)
+    ? await pageMatchRecords(scope, request.dataset, plan, loading, request.limit, cursor)
+    : await pageWholeRecords(scope, request.dataset, plan, request.limit, cursor);
+  return renderPage(plan.headers, page.records, page.nextCursor);
+}
+
+async function sortedPage(
+  request: ExportRequest,
+  scope: ExportScope,
+  plan: ExportPlan,
+  loading: RecordLoading,
+  sort: SortPlan
+): Promise<ExportPage> {
+  const cursor = request.cursor === null ? null : decodeSortCursor(request.cursor, sort);
+  const sorted = sortRecords(
+    await collectRecords(request.dataset, scope, plan, loading),
+    sort
+  );
+  const remaining = recordsAfter(sorted, sort, cursor);
+  const page = remaining.slice(0, request.limit);
+  const nextCursor =
+    remaining.length > request.limit
+      ? encodeSortCursor(sortCursorOf(page[request.limit - 1], sort))
+      : null;
+  return renderPage(plan.headers, page, nextCursor);
+}
+
+async function aggregatePage(
+  request: ExportRequest,
+  scope: ExportScope,
+  plan: ExportPlan,
+  loading: RecordLoading,
+  aggregation: NonNullable<ExportPlan['aggregation']>
+): Promise<ExportPage> {
+  const records = await collectRecords(request.dataset, scope, plan, loading);
+  const headers = aggregateHeaders(aggregation.groupBy, aggregation.aggregates);
+  const rows = aggregateRows(
+    records.map((record) => record.values),
+    aggregation.groupBy,
+    aggregation.aggregates
+  );
+  return {
+    csv: toCsv(headers, rows.map((row) => headers.map((header) => row[header] ?? ''))),
+    nextCursor: null,
+    rows: rows.length,
   };
 }
 
@@ -231,24 +361,32 @@ export async function exportData(request: ExportRequest): Promise<ExportPage> {
   if (request.matchId !== null && !ObjectId.isValid(request.matchId)) {
     throw new McpToolError(MATCH_NOT_FOUND_MESSAGE);
   }
-  const cursor = decodeCursor(request.cursor);
-  const scope = await buildExportScope(request);
-  const matchFilterApplies =
-    MATCH_FILTERABLE_DATASETS.has(request.dataset) && request.matchId !== null;
-  if (matchFilterApplies && !(await matchIsInScope(scope)))
+  const plan = await planExport(request);
+  const scope = await buildExportScope({
+    viewerId: request.viewerId,
+    games: gamesOf(request.game),
+    matchId: request.matchId,
+    matchIds: plan.matchIds,
+    since: request.since,
+    until: plan.until,
+    participantIds: plan.participantIds,
+    unmatched: plan.unmatched,
+  });
+  if (
+    request.matchId !== null &&
+    MATCH_FILTERABLE_DATASETS.has(request.dataset) &&
+    !(await matchIsInScope(scope))
+  ) {
     throw new McpToolError(MATCH_NOT_FOUND_MESSAGE);
-
-  const page = MATCH_SCOPED_DATASETS.has(request.dataset)
-    ? await pageMatchRows(scope, request.dataset, request.limit, cursor)
-    : await pageWholeRows(scope, request.dataset, request.limit, cursor);
-
-  const headers = headersOf(request.dataset);
-  return {
-    csv: toCsv(
-      headers,
-      page.rows.map((row) => headers.map((header) => row[header] ?? ''))
-    ),
-    nextCursor: page.nextCursor,
-    rows: page.rows.length,
+  }
+  const loading: RecordLoading = {
+    viewerId: request.viewerId,
+    subjectId: plan.subjectId,
+    withRegret: plan.referencedColumns.has(ONLINE_MOVE_REGRET_COLUMN),
   };
+  if (plan.aggregation !== null) {
+    return aggregatePage(request, scope, plan, loading, plan.aggregation);
+  }
+  if (plan.sort !== null) return sortedPage(request, scope, plan, loading, plan.sort);
+  return pagePage(request, scope, plan, loading);
 }
