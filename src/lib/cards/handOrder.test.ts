@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedHandCards, mergeHandOrder } from './handOrder';
+import { addedHandCards, mergeHandOrder, mergeHandOrderWithCopies } from './handOrder';
 
 describe('mergeHandOrder', () => {
   it('keeps the saved order of cards still in hand', () => {
@@ -30,6 +30,28 @@ describe('mergeHandOrder', () => {
     const saved = ['KH.0', '2S.0'];
     mergeHandOrder(saved, ['2S.0']);
     expect(saved).toEqual(['KH.0', '2S.0']);
+  });
+});
+
+describe('mergeHandOrderWithCopies', () => {
+  it('keeps every copy of a repeated card that is still in hand', () => {
+    expect(mergeHandOrderWithCopies(['R5', 'G2', 'R5'], ['R5', 'R5', 'G2'])).toEqual([
+      'R5',
+      'G2',
+      'R5',
+    ]);
+  });
+
+  it('appends a newly drawn copy of a card already in hand', () => {
+    expect(mergeHandOrderWithCopies(['R5', 'G2'], ['G2', 'R5', 'R5'])).toEqual(['R5', 'G2', 'R5']);
+  });
+
+  it('drops a copy that was played', () => {
+    expect(mergeHandOrderWithCopies(['R5', 'R5', 'G2'], ['R5', 'G2'])).toEqual(['R5', 'G2']);
+  });
+
+  it('returns the hand in its own order when nothing is saved', () => {
+    expect(mergeHandOrderWithCopies([], ['Y9', 'Y9', 'B1'])).toEqual(['Y9', 'Y9', 'B1']);
   });
 });
 
