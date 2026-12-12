@@ -316,6 +316,15 @@ export interface ApiToken {
   lastUsedAt: Date | null;
 }
 
+export interface FeedbackDoc {
+  _id?: { toString(): string };
+  userId: string;
+  category: 'bug' | 'idea' | 'other';
+  message: string;
+  page: string | null;
+  createdAt: Date;
+}
+
 export async function getPlayerStats(): Promise<Collection<PlayerStats>> {
   const db = await getDb();
   return db.collection<PlayerStats>('playerStats');
@@ -329,6 +338,11 @@ export async function getPushSubscriptions(): Promise<Collection<PushSubscriptio
 export async function getApiTokens(): Promise<Collection<ApiToken>> {
   const db = await getDb();
   return db.collection<ApiToken>('apiTokens');
+}
+
+export async function getFeedback(): Promise<Collection<FeedbackDoc>> {
+  const db = await getDb();
+  return db.collection<FeedbackDoc>('feedback');
 }
 
 export async function getUsers(): Promise<Collection<User>> {
