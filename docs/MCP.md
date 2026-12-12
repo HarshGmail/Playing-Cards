@@ -98,6 +98,16 @@ Result, as JSON text:
 
 Records are worked out from the matches you can view, so they can differ from the public records page, which uses all matches or your friends.
 
+### player_stats example
+
+`player_stats` has one `all` row (only when `game` is `all`) and one row per game you have rated. `rating_uncertainty` is the ± shown beside the rating in the app, and `rated_rounds` counts the rounds that moved the rating. The streak and milestone columns are blank on game rows. Example, with illustrative values:
+
+```csv
+game,rating,peak_rating,rated_matches,matches,wins,win_pct,rounds,game_wins,current_game_streak,current_match_streak,current_day_streak,milestones_unlocked,rating_uncertainty,rated_rounds
+all,1210,1230,4,4,2,0.38,8,3,1,0,0,1,42,20
+least-count,1210,1230,4,4,2,0.38,8,3,,,,,30,12
+```
+
 ### CSV format
 
 - RFC 4180: UTF-8, `\n` line endings, a header row, and fields containing commas, quotes or line breaks wrapped in double quotes with inner quotes doubled.

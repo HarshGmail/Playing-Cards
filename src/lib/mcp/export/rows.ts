@@ -13,6 +13,7 @@ import type { PlayerMoveQuality } from '@/lib/domain/moveQuality';
 import type { FastestRecord, RecordKind } from '@/lib/domain/fastestRecords';
 import { findMilestone } from '@/lib/domain/milestones';
 import { emptyFormatRecord, emptyPlayerStreaks, ZERO_PLAYER_STATS } from '@/lib/domain/playerStats';
+import { displayUncertainty } from '@/lib/domain/rating';
 import { dayKey, liveDayStreak } from '@/lib/domain/streaks';
 import type { PlayerIdentity } from '@/lib/stats/identities';
 import { ALL_GAMES_FILTER, gameKeyMatchesFilter } from './gameFilter';
@@ -175,6 +176,8 @@ function overallStatsRow(source: StatsSource, now: Date): CsvRow {
     current_match_streak: streaks.currentMatchStreak,
     current_day_streak: liveDayStreak(streaks.currentDayStreak, streaks.lastActiveDay, dayKey(now)),
     milestones_unlocked: (source.milestones ?? []).length,
+    rating_uncertainty: displayUncertainty(source.sigma),
+    rated_rounds: source.ratedRounds ?? 0,
   };
 }
 
@@ -190,6 +193,8 @@ function gameStatsRow(gameKey: string, rating: GameRating): CsvRow {
     win_pct: decimalOrBlank(winRate(record.gamesWon, record.gamesPlayed)),
     rounds: record.gamesPlayed,
     game_wins: record.gamesWon,
+    rating_uncertainty: displayUncertainty(rating.sigma),
+    rated_rounds: rating.ratedRounds ?? 0,
   };
 }
 

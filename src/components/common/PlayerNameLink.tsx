@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 
 import Link from 'next/link';
 import Avatar from '@/components/common/Avatar';
 import { StreakBadges } from '@/components/streaks/StreakBadge';
+import { formatRatingWithUncertainty } from '@/lib/domain/ratingExplainer';
 import { formatWinPct } from '@/lib/domain/ratingTier';
 import { matchWinRate } from '@/lib/domain/winRates';
 import type { UserStats } from '@/lib/queries/users';
@@ -217,7 +218,7 @@ export default function PlayerNameLink({
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
                   <div className="text-lg font-bold text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                    {Math.round(stats.rating)}
+                    {formatRatingWithUncertainty(stats.rating, stats.ratingUncertainty)}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">Rating</p>
                 </div>
