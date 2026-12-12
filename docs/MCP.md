@@ -1,0 +1,107 @@
+# MCP endpoint and data export
+
+Connected AI assistants talk to Playing Cards over the Model Context Protocol. This doc covers the endpoint, the tools, the CSV export and the privacy rules.
+
+## Endpoint and auth
+
+- `POST /api/mcp`, JSON-RPC over streamable HTTP with JSON responses. `GET` and `DELETE` answer 405.
+- Send a personal API token as `Authorization: Bearer pc_...`. The token resolves to one user, and every tool runs as that user. A missing or malformed token gets 401.
+- Route: `src/app/api/mcp/route.ts`. Server and tool registry: `src/lib/mcp/server.ts`, `src/lib/mcp/tools.ts`.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `list_friends` | Lists friends who can be added to a match. |
+| `create_match` | Creates a card night match and invites players by username. |
+| `add_round` | Adds one round's scores to a match you created. |
+| `get_standings` | Returns a match leaderboard, with win chances when a round count is planned. |
+| `list_my_matches` | Lists your matches, newest first, active or ended. |
+| `end_match` | Ends a match you created and returns the final standings. |
+| `describe_data` | Returns the export dictionary as CSV: one row per column with dataset, column, type and meaning. |
+| `export_data` | Returns one page of a dataset as CSV, with a cursor for the next page. |
+
+Tool errors come back as text with `isError: true`.
+
+## Exporting data
+
+Call `describe_data` once to learn the schema, then call `export_data` for each dataset you need.
+
+`export_data` inputs:
+
+- `dataset` (required): one of the datasets below.
+- `game`: a game key such as `least-count`, `least-showdown`, `uno`, `uno-no-mercy`, `liar-s-uno` or `uno-flip`. `other` means games outside that list. `all` (the default) means every game.
+- `matchId`: restrict to one match. A match you cannot view gets the same "not found" answer as a missing one.
+- `since`: an ISO date. Only matches created on or after it.
+- `limit`: rows per page, 1 to 1000, default 500.
+- `cursor`: the `nextCursor` from the previous page. Omit it for the first page.
+
+Result, as JSON text:
+
+```json
+{"csv":"match_id,round,player_username,score,wrong_show,entered_at\n...","nextCursor":"eyJtIjoi...","rows":500}
+```
+
+`nextCursor` is `null` on the last page. Cursors are opaque; do not build them yourself.
+
+### Datasets
+
+| Dataset | One row per | Scope |
+| --- | --- | --- |
+| `matches` | match | matches you can view; `your_*` fields are yours |
+| `rounds` | score entered in a round | matches you can view |
+| `standings` | player in a match | matches you can view |
+| `online_deals` | online deal | matches you can view |
+| `online_moves` | move in an online deal | matches you can view |
+| `move_quality` | player in a match | online matches you can view |
+| `player_stats` | game, plus an `all` row | your own stats only |
+| `records` | fastest-to record per game and kind | matches you can view |
+| `milestones` | milestone you unlocked | your own only |
+
+`matchId` and `since` apply to the match-scoped datasets and to `records`. `player_stats` and `milestones` ignore them. `game` applies to every dataset that has games.
+
+Records are worked out from the matches you can view, so they can differ from the public records page, which uses all matches or your friends.
+
+### CSV format
+
+- RFC 4180: UTF-8, `\n` line endings, a header row, and fields containing commas, quotes or line breaks wrapped in double quotes with inner quotes doubled.
+- A blank cell means no value. Booleans are `true` or `false`.
+- Timestamps are UTC ISO 8601. Cards use the compact two-character codes, such as `9D`, `TS`, `X1`.
+- Usernames stand in for seat numbers and user ids.
+
+### Paging
+
+Match-scoped datasets page through matches in creation order. A page can end partway through a match, and the cursor records where to resume. Other datasets page by offset. Concatenating every page gives the same rows as one large page.
+
+### Example
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "export_data",
+    "arguments": { "dataset": "online_moves", "game": "uno-flip", "limit": 200 }
+  }
+}
+```
+
+## Privacy
+
+- A match is visible when you created it, play in it, spectate it, or a friend of its creator or a player is in it. This is `isVisibleToViewer` in `src/lib/domain/matchAccess.ts`, the same rule as `canWatchMatch` in `src/lib/api/viewableMatch.ts`. The export checks every match against it in code, not only in the database query.
+- Co-players' usernames and names can appear in matches you can view, because the app already shows them.
+- Never exported: emails, password hashes, API token hashes, push subscriptions, notifications, raw user documents.
+- Live tables are never read. The live game stores hold hidden hands and draw piles, and no export reads them. Past online deals are included after they end, because the app reveals them then.
+- `player_stats` and `milestones` contain only the caller's own data.
+- Records and standings come only from matches you can view, so another player's results in a match you cannot see do not appear.
+
+## Code map
+
+- `src/lib/csv/encode.ts`: the RFC 4180 encoder.
+- `src/lib/mcp/export/dictionary.ts`: the dataset and column definitions, which are also the CSV headers.
+- `src/lib/mcp/export/describeData.ts`: builds the `describe_data` output.
+- `src/lib/mcp/export/exportData.ts`: paging and the per-dataset loaders.
+- `src/lib/mcp/export/scope.ts`: the visibility query and match batches.
+- `src/lib/mcp/export/rows.ts`: pure row builders.
+- `src/lib/mcp/export/cursor.ts`, `gameFilter.ts`: cursor and game-filter helpers.

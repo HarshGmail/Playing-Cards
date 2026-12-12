@@ -13,13 +13,13 @@ import {
   StandingRow,
   submitRound,
 } from '@/lib/matches/service';
+import { describeDataCsv } from './export/describeData';
+import { DATASET_KEYS } from './export/dictionary';
+import { ALL_GAMES_FILTER, isValidGameFilter } from './export/gameFilter';
+import { exportData } from './export/exportData';
+import { McpToolError } from './errors';
 
-export class McpToolError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'McpToolError';
-  }
-}
+export { McpToolError };
 
 export interface ToolContext {
   userId: string;
@@ -47,6 +47,9 @@ const MAX_MATCH_PLAYERS = 20;
 const MAX_ROUND_SCORE = 99999;
 const DEFAULT_MATCH_LIST_LIMIT = 10;
 const MAX_MATCH_LIST_LIMIT = 50;
+const DEFAULT_EXPORT_LIMIT = 500;
+const MAX_EXPORT_LIMIT = 1000;
+const MAX_EXPORT_CURSOR_LENGTH = 4096;
 
 const usernameParam = z.string().trim().min(1).max(50).describe('Playing Cards username, as listed by list_friends');
 const matchIdParam = z.string().min(1).describe('Match id, from create_match or list_my_matches');
@@ -264,6 +267,55 @@ export const mcpTools = {
         standings: view.standings.map(standingJson),
       };
     },
+  }),
+
+  describe_data: defineTool({
+    description:
+      'Describe the datasets export_data can return, as CSV with one row per column: dataset, column, type and meaning. Call this first to learn the schema.',
+    inputSchema: {},
+    handler: async () => describeDataCsv(),
+  }),
+
+  export_data: defineTool({
+    description:
+      'Export your data as CSV, one page at a time. Covers every match you can view (your matches and matches your friends play in) plus your own stats. Returns JSON with csv, nextCursor (null on the last page) and rows. Call describe_data for column meanings.',
+    inputSchema: {
+      dataset: z.enum(DATASET_KEYS).describe('Which dataset to export'),
+      game: z
+        .string()
+        .refine(isValidGameFilter, 'game must be "all", "other" or a lowercase game key such as "uno"')
+        .default(ALL_GAMES_FILTER)
+        .describe('Game key such as least-count or uno-flip. "other" = games outside the named list. Default all.'),
+      matchId: matchIdParam.optional().describe('Only this match. Matches you cannot view are not found.'),
+      since: z
+        .string()
+        .refine((value) => !Number.isNaN(Date.parse(value)), 'since must be an ISO date such as 2026-01-31')
+        .optional()
+        .describe('Only matches created on or after this ISO date'),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_EXPORT_LIMIT)
+        .default(DEFAULT_EXPORT_LIMIT)
+        .describe('Rows per page, 1 to 1000'),
+      cursor: z
+        .string()
+        .min(1)
+        .max(MAX_EXPORT_CURSOR_LENGTH)
+        .optional()
+        .describe('nextCursor from the previous page; omit for the first page'),
+    },
+    handler: async ({ userId }, args) =>
+      exportData({
+        viewerId: userId,
+        dataset: args.dataset,
+        game: args.game,
+        matchId: args.matchId ?? null,
+        since: args.since ? new Date(args.since) : null,
+        limit: args.limit,
+        cursor: args.cursor ?? null,
+      }),
   }),
 };
 

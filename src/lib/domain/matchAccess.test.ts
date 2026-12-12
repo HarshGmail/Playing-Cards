@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isFriendOfParticipant, isMatchParticipant } from './matchAccess';
+import { isFriendOfParticipant, isMatchParticipant, isVisibleToViewer } from './matchAccess';
 
 const match = {
   creatorId: 'creator',
@@ -18,5 +18,16 @@ describe('match access', () => {
     expect(isFriendOfParticipant(match, ['creator'])).toBe(true);
     expect(isFriendOfParticipant(match, ['watcher'])).toBe(false);
     expect(isFriendOfParticipant(match, [])).toBe(false);
+  });
+
+  it('shows a match to participants without consulting friends', () => {
+    expect(isVisibleToViewer(match, 'player', [])).toBe(true);
+    expect(isVisibleToViewer(match, 'watcher', [])).toBe(true);
+  });
+
+  it('shows a match to a viewer only through a friend who is a creator or player', () => {
+    expect(isVisibleToViewer(match, 'viewer', ['viewer', 'player'])).toBe(true);
+    expect(isVisibleToViewer(match, 'viewer', ['viewer', 'watcher'])).toBe(false);
+    expect(isVisibleToViewer(match, 'stranger', ['stranger'])).toBe(false);
   });
 });

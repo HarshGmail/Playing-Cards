@@ -1,4 +1,4 @@
-import { getMatches, getScores } from '@/lib/db/collections';
+import { getMatches, getScores, type Match } from '@/lib/db/collections';
 import { ALL_GAMES_KEY, ratingGameFor } from '@/lib/games/catalog';
 import {
   fastestRecords,
@@ -38,6 +38,53 @@ export interface RecordTrack {
 
 export type RecordBook = Record<RecordKind, RecordTrack>;
 
+type RecordMatchSource = Pick<
+  Match,
+  | '_id'
+  | 'status'
+  | 'createdAt'
+  | 'endedAt'
+  | 'rankPreference'
+  | 'roster'
+  | 'standings'
+  | 'gameType'
+  | 'gameLabel'
+>;
+
+type ScoresByMatch = Map<string, RecordMatch['scores']>;
+
+function isRecordEligible(match: Pick<Match, 'roundsPlayed' | 'standings'>): boolean {
+  return match.roundsPlayed >= 1 && match.standings !== undefined;
+}
+
+async function loadScoresByMatch(matchIds: string[]): Promise<ScoresByMatch> {
+  const scoresByMatch: ScoresByMatch = new Map();
+  if (matchIds.length === 0) return scoresByMatch;
+  const scoresCol = await getScores();
+  const scores = await scoresCol
+    .find({ matchId: { $in: matchIds } }, { projection: RECORD_SCORE_PROJECTION })
+    .toArray();
+  for (const score of scores) {
+    if (!scoresByMatch.has(score.matchId)) scoresByMatch.set(score.matchId, []);
+    scoresByMatch.get(score.matchId)!.push({ playerId: score.playerId, round: score.round, value: score.value });
+  }
+  return scoresByMatch;
+}
+
+function toRecordMatch(match: RecordMatchSource, scoresByMatch: ScoresByMatch): RecordMatch {
+  const matchId = match._id!.toString();
+  return {
+    matchId,
+    status: match.status,
+    createdAt: match.createdAt,
+    endedAt: match.endedAt ?? null,
+    rankPreference: match.rankPreference,
+    roster: match.roster.map((entry) => ({ userId: entry.userId, dnfAfterRound: entry.dnfAfterRound ?? null })),
+    standings: match.standings ?? [],
+    scores: scoresByMatch.get(matchId) ?? [],
+  };
+}
+
 async function loadRecordMatches(gameKey: string): Promise<RecordMatch[]> {
   const matchesCol = await getMatches();
   const matches = await matchesCol
@@ -50,32 +97,26 @@ async function loadRecordMatches(gameKey: string): Promise<RecordMatch[]> {
     gameKey === ALL_GAMES_KEY
       ? matches
       : matches.filter((match) => ratingGameFor(match.gameType, match.gameLabel).key === gameKey);
-  const matchIds = inFormat.map((match) => match._id!.toString());
-  if (matchIds.length === 0) return [];
+  const scoresByMatch = await loadScoresByMatch(inFormat.map((match) => match._id!.toString()));
+  return inFormat.map((match) => toRecordMatch(match, scoresByMatch));
+}
 
-  const scoresCol = await getScores();
-  const scores = await scoresCol
-    .find({ matchId: { $in: matchIds } }, { projection: RECORD_SCORE_PROJECTION })
-    .toArray();
-  const scoresByMatch = new Map<string, RecordMatch['scores']>();
-  for (const score of scores) {
-    if (!scoresByMatch.has(score.matchId)) scoresByMatch.set(score.matchId, []);
-    scoresByMatch.get(score.matchId)!.push({ playerId: score.playerId, round: score.round, value: score.value });
+export async function loadRecordBooksByGame(matches: Match[]): Promise<Map<string, RecordBook>> {
+  const eligible = matches.filter(isRecordEligible);
+  const scoresByMatch = await loadScoresByMatch(eligible.map((match) => match._id!.toString()));
+  const matchesByGame = new Map<string, RecordMatch[]>();
+  for (const match of eligible) {
+    const gameKey = ratingGameFor(match.gameType, match.gameLabel).key;
+    const gameMatches = matchesByGame.get(gameKey) ?? [];
+    gameMatches.push(toRecordMatch(match, scoresByMatch));
+    matchesByGame.set(gameKey, gameMatches);
   }
-
-  return inFormat.map((match) => {
-    const matchId = match._id!.toString();
-    return {
-      matchId,
-      status: match.status,
-      createdAt: match.createdAt,
-      endedAt: match.endedAt ?? null,
-      rankPreference: match.rankPreference,
-      roster: match.roster.map((entry) => ({ userId: entry.userId, dnfAfterRound: entry.dnfAfterRound ?? null })),
-      standings: match.standings ?? [],
-      scores: scoresByMatch.get(matchId) ?? [],
-    };
-  });
+  return new Map<string, RecordBook>(
+    Array.from(matchesByGame, ([gameKey, gameMatches]): [string, RecordBook] => [
+      gameKey,
+      buildRecordBook(gameMatches),
+    ])
+  );
 }
 
 function buildTrack(kind: RecordKind, events: PlayEvent[]): RecordTrack {
