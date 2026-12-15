@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type Ref } from 'react';
+import type { Ref } from 'react';
 import { AnimatePresence, Reorder } from 'framer-motion';
 import { replaceHandRow, splitHandIntoRows } from '@/lib/cards/handRows';
 import {
@@ -9,6 +9,7 @@ import {
   type ShowdownRank,
 } from '@/lib/cards/showdownCards';
 import { useHandRowCapacity } from '@/lib/hooks/useHandRowCapacity';
+import { DROP_ROW_CLASS, useHandRowDrag } from '@/lib/hooks/useHandRowDrag';
 import PlayingCard from './PlayingCard';
 
 const SELECTED_LIFT_PX = -16;
@@ -45,12 +46,7 @@ export default function HandFan({
 }: HandFanProps) {
   const rowCapacity = useHandRowCapacity();
   const rows = splitHandIntoRows(cards, rowCapacity);
-  const dragJustEnded = useRef(false);
-
-  const handleTap = (card: ShowdownCardCode) => {
-    if (dragJustEnded.current) return;
-    onToggle(card);
-  };
+  const drag = useHandRowDrag({ cards, rowCapacity, onReorder });
 
   return (
     <div
@@ -60,16 +56,18 @@ export default function HandFan({
       <div className={`flex flex-col items-center ${ROW_GAP_CLASS}`}>
         {rows.map((row, rowIndex) => {
           const overlap = overlapFor(row.length);
+          const dropClass = drag.dropRowIndex === rowIndex ? DROP_ROW_CLASS : '';
           return (
             <Reorder.Group
               key={rowIndex}
               as="div"
+              ref={drag.registerRow(rowIndex)}
               axis="x"
               values={row}
               onReorder={(reordered: ShowdownCardCode[]) =>
                 onReorder(replaceHandRow(rows, rowIndex, reordered))
               }
-              className="flex items-end justify-center"
+              className={`flex items-end justify-center ${dropClass}`}
             >
               <AnimatePresence initial={false}>
                 {row.map((card, index) => {
@@ -80,15 +78,17 @@ export default function HandFan({
                       as="button"
                       value={card}
                       type="button"
+                      drag={interactive}
                       dragListener={interactive}
                       disabled={!interactive}
-                      onPointerDown={() => {
-                        dragJustEnded.current = false;
-                      }}
-                      onDragEnd={() => {
-                        dragJustEnded.current = true;
-                      }}
-                      onClick={() => handleTap(card)}
+                      onPointerDown={drag.resetTapGuard}
+                      onDrag={(_event, info) => drag.onCardDrag(rowIndex, info.point)}
+                      onDragEnd={(_event, info) =>
+                        drag.onCardDragEnd(card, rowIndex, index, info.point, {
+                          reorderWithinRow: false,
+                        })
+                      }
+                      onClick={() => drag.handleCardTap(() => onToggle(card))}
                       aria-pressed={isSelected}
                       aria-label={`${showdownCardLabel(card)}${isSelected ? ', selected' : ''}`}
                       className={`${index === 0 ? '' : overlap} rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 disabled:cursor-default`}

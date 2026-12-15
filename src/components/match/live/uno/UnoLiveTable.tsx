@@ -11,6 +11,7 @@ import { parseUnoCard, isWildKind, UNO_PALETTES, type UnoColour } from '@/lib/li
 import { otherSide } from '@/lib/live/uno/core/faces';
 import type { UnoAction, UnoOptionsView, UnoPenaltyView } from '@/lib/live/uno/core/types';
 import type { LiveTableProps } from '@/lib/live/tableProps';
+import { useLocalHandOrder } from '@/lib/hooks/useLocalHandOrder';
 import { useLiveActionMutation, useLiveGameQuery } from '@/lib/queries/liveGame';
 import type { LiveActionInput } from '@/lib/schemas/live';
 import { useUIStore } from '@/lib/store/uiStore';
@@ -157,6 +158,7 @@ export default function UnoLiveTable({
   const playable = table?.playable ?? [];
   const drawnCard = table?.drawnCard ?? null;
   const dealNumber = table?.dealNumber ?? null;
+  const { orderedHand, saveOrder } = useLocalHandOrder(dealNumber, hand);
   const moveCount = table?.moveCount ?? 0;
   const myTurn = !hostMode && !!table && table.turnPlayerId === viewerId && table.colourChoicePlayerId === null;
   const canAct = myTurn && matchActive && !busy;
@@ -441,11 +443,12 @@ export default function UnoLiveTable({
                   </div>
                 ) : (
                   <UnoHand
-                    hand={hand}
+                    hand={orderedHand}
                     playable={playable}
                     selected={selected}
                     interactive={myTurn && !locked}
                     side={tableSide}
+                    onReorder={saveOrder}
                     onSelect={(code) => {
                       if (myTurn && !locked) setSelected((current) => (current === code ? null : code));
                     }}

@@ -16,6 +16,7 @@ import {
 } from '@/lib/live/uno/liars/cards';
 import type { LiarsAction, LiarsOptionsView, LiarsTableView } from '@/lib/live/uno/liars/types';
 import type { LiveTableProps } from '@/lib/live/tableProps';
+import { useLocalHandOrder } from '@/lib/hooks/useLocalHandOrder';
 import { useLiveActionMutation, useLiveGameQuery } from '@/lib/queries/liveGame';
 import type { LiveActionInput } from '@/lib/schemas/live';
 import { useUIStore } from '@/lib/store/uiStore';
@@ -114,6 +115,7 @@ export default function LiarsLiveTable({
   const claim = table?.claim ?? null;
   const reveal = table?.reveal ?? null;
   const dealNumber = table?.dealNumber ?? null;
+  const { orderedHand, saveOrder } = useLocalHandOrder(dealNumber, hand);
   const moveCount = table?.moveCount ?? 0;
   const myTurn =
     !hostMode && !!table && table.turnPlayerId === viewerId && wild === null && claim?.goingOut !== true;
@@ -414,10 +416,11 @@ export default function LiarsLiveTable({
                   </div>
                 ) : (
                   <UnoHand
-                    hand={hand}
+                    hand={orderedHand}
                     playable={handPlayable}
                     selected={selected}
                     interactive={handInteractive}
+                    onReorder={saveOrder}
                     faceOf={liarsFaceOf}
                     onSelect={(code) => {
                       if (handInteractive) setSelected((current) => (current === code ? null : code));
