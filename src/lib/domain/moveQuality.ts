@@ -24,6 +24,9 @@ import {
 export const BEST_MOVE_TOLERANCE = 0.5;
 
 const DISCARD_SIZES = [1, 2, 3];
+const PAIR_SIZE = 2;
+const SET_SIZE = 3;
+const CARD_FACE_LENGTH = 2;
 const SKIPPING_STEPS = 2;
 const NORMAL_STEPS = 1;
 const FIRST_LAP = 1;
@@ -136,7 +139,7 @@ interface TurnRecord {
   seatTotalsBefore: number[];
 }
 
-interface MoveOption {
+export interface MoveOption {
   discard: string[];
   pick: PutDownPick;
 }
@@ -149,7 +152,7 @@ interface TurnContext {
   jokerRank: ShowdownRank;
 }
 
-interface OptionValue {
+export interface OptionValue {
   option: MoveOption;
   expectedTotal: number;
   hindsightTotal: number | null;
@@ -295,9 +298,20 @@ function combinationsOf<T>(items: T[], size: number): T[][] {
   );
 }
 
+function mayFormDiscard(indexedCards: string[]): boolean {
+  if (indexedCards.length === 1) return true;
+  const faces = indexedCards.map((card) => card.slice(0, CARD_FACE_LENGTH));
+  if (indexedCards.length === PAIR_SIZE) return faces[0] === faces[1];
+  if (indexedCards.length !== SET_SIZE) return false;
+  const ranks = faces.map((face) => face[0]);
+  const suits = faces.map((face) => face[1]);
+  return ranks.every((rank) => rank === ranks[0]) || suits.every((suit) => suit === suits[0]);
+}
+
 function legalDiscardsOf(heldCards: string[]): Discard[] {
   const indexedCards = heldCards.map((card, index) => `${card}${DECK_SEPARATOR}${index}`);
   return DISCARD_SIZES.flatMap((size) => combinationsOf(indexedCards, size))
+    .filter(mayFormDiscard)
     .map((cards) => classifyDiscard(cards))
     .filter((discard): discard is Discard => discard !== null);
 }
@@ -313,6 +327,31 @@ function optionsForDiscard(discard: Discard, openCard: string): MoveOption[] {
 
 function legalOptionsFor(heldCards: string[], openCard: string): MoveOption[] {
   return legalDiscardsOf(heldCards).flatMap((discard) => optionsForDiscard(discard, openCard));
+}
+
+export function expectedOptionValues(
+  heldCards: string[],
+  openCard: string,
+  unknownPoints: number,
+  jokerRank: ShowdownRank,
+  options: MoveOption[] = legalOptionsFor(heldCards, openCard)
+): OptionValue[] {
+  const context: TurnContext = {
+    openCard,
+    heldTotal: showdownHandTotal(heldCards, jokerRank),
+    unknownPoints,
+    drawnPoints: null,
+    jokerRank,
+  };
+  return options.map((option) => ({
+    option,
+    expectedTotal: totalAfter(option, context, unknownPoints),
+    hindsightTotal: null,
+  }));
+}
+
+export function legalMoveOptions(heldCards: string[], openCard: string): MoveOption[] {
+  return legalOptionsFor(heldCards, openCard);
 }
 
 function pickPointsOf(pick: PutDownPick, context: TurnContext, closedDrawPoints: number): number {
@@ -340,7 +379,7 @@ function valueOf(option: MoveOption, context: TurnContext): OptionValue {
   };
 }
 
-function lowestOf(values: OptionValue[]): OptionValue {
+export function lowestOf(values: OptionValue[]): OptionValue {
   return values.reduce((lowest, value) =>
     value.expectedTotal < lowest.expectedTotal ? value : lowest
   );

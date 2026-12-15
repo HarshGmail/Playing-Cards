@@ -264,6 +264,43 @@ summed over the match's shown rounds.
   are unknown for turns where the seat did not draw from the deck.
 - Rounds without `moves` (recorded before the move log existed) are skipped.
 
+## Round odds and luck
+
+Three pure modules, no I/O: `src/lib/domain/roundOdds.ts` (win chance at the deal),
+`src/lib/domain/roundLuck.ts` (luck counts from a replayed round) and
+`src/lib/domain/roundVerdict.ts` (the result verdict). The odds are a model estimate under a simple
+policy, not an exact probability.
+
+- **Win chance (`dealOdds`).** A Monte Carlo over the table at the deal. Each simulation keeps the
+  hands, the open joker and the first open card, re-shuffles the closed deck with a seeded
+  mulberry32, and plays with the same policy for every seat (`simulatedTurnFor`). The policy is
+  noisy on purpose, so the odds are not all 0 or 100:
+  - Show: a seat whose total is strictly lowest calls Show with probability
+    `1 - SHOW_WAIT_PROBABILITY` (0.7); otherwise it waits one turn and plays on.
+  - Play: among the legal options (moveQuality's expected-total logic, unknown cards averaged over
+    the shoe minus the seat's hand, the open pile and the joker, with the open card or the deck as
+    the pick), one is drawn with softmax weights `exp(-(expected - lowest) / POLICY_TEMPERATURE)`,
+    `POLICY_TEMPERATURE` = 3.
+
+  A simulation is won by the seat that makes a correct Show. A simulation that reaches `MAX_TURNS`
+  (300) or ends in a forced wrong Show counts for nobody. `SIMULATIONS` is 2000 per deal (about
+  110 to 200 ms for four seats). Chance is wins over simulations, one decimal. Expected total is the
+  mean final total. The seed is `oddsSeedFor(matchId, dealNumber)` (FNV-1a of the match id mixed with
+  the deal number), so the same deal always gives the same numbers.
+- **Luck (`roundLuckFromReplay`).** Counted per seat over the replayed put-downs:
+  - *Free match received:* the turn ends on a match with no pick, and the matched open card was put
+    down by the turn before, by a different seat.
+  - *Forced draw:* the seat drew from the closed deck while 7♥ was the open card, so the open card
+    could not be picked up and the deck was the only pick. Read literally, "no playable card" would
+    also catch voluntary draws; this definition counts only draws the rules force.
+  - *Free match missed:* the seat held a card of the open card's rank at the start of its turn and
+    its put-down did not match the open card.
+- **Verdict (`roundVerdict`).** Checked in this order: `clutch` when the winner is the only seat
+  with the lowest chance; `lowest-but-lost` when the only seat with the lowest total at Show is not
+  the winner; `against-the-odds` when the winner's chance is below the fair share (100 divided by
+  the seat count); otherwise `expected`. A scored round's winner is the seat with the strictly
+  lowest total at Show, so `lowest-but-lost` only fires for a winner passed in from elsewhere.
+
 ## API and polling contract
 
 `GET /api/matches/[id]/online?v=<version>`
