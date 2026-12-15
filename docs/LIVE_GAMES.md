@@ -108,8 +108,9 @@ by the match id:
 
 Route `/api/matches/[id]/live`:
 
-- `GET ?v=<version>&wait=1` long-polls for a change, the same mechanism as `/online`. Without `v`
-  it returns the full view. Responses are `{ unchanged: true, version }` or `{ unchanged: false, game }`.
+- `GET ?v=<version>` answers at once, the same plain polling as `/online`: clients poll about once a
+  second, and the server never holds the request. Without `v` it returns the full view. Responses are
+  `{ unchanged: true, version }` or `{ unchanged: false, game }`. A `wait` parameter is accepted and ignored.
 - `POST` with `{ action, version, ... }`:
 
 | `action` | Who | Extra fields |

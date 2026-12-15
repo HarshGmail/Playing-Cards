@@ -4,8 +4,7 @@ import type { LiveGameView } from '@/lib/live/engine';
 import { matchKeys } from './keys';
 import { invalidateLiveMatch } from './matchDetail';
 
-export const ONLINE_RELISTEN_DELAY_MS = 150;
-export const ONLINE_RETRY_INTERVAL_MS = 1_000;
+export const ONLINE_POLL_INTERVAL_MS = 1_000;
 
 export interface LiveEndpoint {
   url: string;
@@ -46,15 +45,15 @@ export function useLiveGameQuery<TView>(
     queryKey: key,
     queryFn: async ({ signal }) => {
       const cached = queryClient.getQueryData<LiveGameView<TView>>(key);
-      const url = cached ? `${endpoint.url}?v=${cached.version}&wait=1` : endpoint.url;
+      const url = cached ? `${endpoint.url}?v=${cached.version}` : endpoint.url;
       const result = await apiFetch<LivePollResponse<TView>>(url, { signal });
       const latest = queryClient.getQueryData<LiveGameView<TView>>(key) ?? null;
       if (result.unchanged) return latest;
       return latest && latest.version > result.game.version ? latest : result.game;
     },
-    refetchInterval: (query) => {
+    refetchInterval: () => {
       if (!live || acting) return false;
-      return query.state.fetchFailureCount > 0 ? ONLINE_RETRY_INTERVAL_MS : ONLINE_RELISTEN_DELAY_MS;
+      return ONLINE_POLL_INTERVAL_MS;
     },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,

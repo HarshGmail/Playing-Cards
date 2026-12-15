@@ -292,29 +292,50 @@ describe('live_legal_actions and live_act', () => {
 });
 
 describe('live_wait', () => {
-  it('returns the table at once when the version has already moved on', async () => {
+  it('returns the table at once with changed set when the version has moved on', async () => {
     seedTable();
 
     const result = (await liveMcpTools.live_wait.handler(context(ALICE), {
       match_id: MATCH_ID,
       version: GAME_VERSION - 1,
-      seconds: 5,
-    })) as string;
+    })) as { changed: boolean; version: number; table: string };
 
-    expect(typeof result).toBe('string');
-    expect(result).toContain('your_turn');
+    expect(result.changed).toBe(true);
+    expect(result.version).toBe(GAME_VERSION);
+    expect(result.table).toContain('your_turn');
   });
 
-  it('reports unchanged when nothing happens before the timeout', async () => {
+  it('returns the table at once with changed false when the version is current', async () => {
     seedTable();
 
-    const result = await liveMcpTools.live_wait.handler(context(ALICE), {
+    const result = (await liveMcpTools.live_wait.handler(context(ALICE), {
       match_id: MATCH_ID,
       version: GAME_VERSION,
-      seconds: 1,
-    });
+    })) as { changed: boolean; version: number; table: string };
 
-    expect(result).toEqual({ unchanged: true, version: GAME_VERSION });
+    expect(result.changed).toBe(false);
+    expect(result.version).toBe(GAME_VERSION);
+    expect(result.table).toContain('your_turn');
+  });
+
+  it('never waits, even when the version has not moved', async () => {
+    vi.useFakeTimers();
+    try {
+      seedTable();
+
+      const pending = liveMcpTools.live_wait.handler(context(ALICE), {
+        match_id: MATCH_ID,
+        version: GAME_VERSION,
+      });
+      const settled = vi.fn();
+      pending.then(settled);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(settled).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

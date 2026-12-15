@@ -7,13 +7,12 @@ import { matchKeys } from './keys';
 import {
   liveEndpointFor,
   type LiveEndpoint,
-  ONLINE_RELISTEN_DELAY_MS,
-  ONLINE_RETRY_INTERVAL_MS,
+  ONLINE_POLL_INTERVAL_MS,
   useLiveActionMutation,
   useLiveGameQuery,
 } from './liveGame';
 
-export { ONLINE_RELISTEN_DELAY_MS, ONLINE_RETRY_INTERVAL_MS };
+export { ONLINE_POLL_INTERVAL_MS };
 
 export type OnlineShowdownAction = OnlineActionInput;
 

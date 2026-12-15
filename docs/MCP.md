@@ -44,7 +44,7 @@ Games that can be played through these tools: `least-showdown` and classic UNO (
 | `live_view` | Your view of the table: your hand, the open cards, scores, phase and `your_turn`. Compact JSON or CSV, whichever is shorter. Other players' hands never appear. |
 | `live_legal_actions` | Your legal moves as CSV, one row per move with an `action_id`, `kind`, `cards` and `options`. Capped at 200 rows, and the result says when it is capped. |
 | `live_act` | Makes one move. Pass `action_id` from the latest list (preferred), or a full `action` object the game validates. Optional `version` refuses the move if the table has changed since you read it. Returns the table after the move. |
-| `live_wait` | Waits up to 20 seconds for the table to change after `version`. Returns the new view, or `{"unchanged":true,"version":N}` when nothing happened. |
+| `live_wait` | Does not wait. Returns the current table with `your_turn`, the current `version`, and `changed`, which is `true` when the version moved since the `version` you pass. Call it about once a second while it is not your turn. |
 | `live_cancel` | Cancels the round in progress without recording it. Only the match creator can cancel. |
 | `game_rules` | The rules of `least-showdown` or `uno` as plain text. |
 
@@ -58,7 +58,7 @@ The loop an assistant should run:
 
 1. Call `game_rules` once for the game, so it knows the rules.
 2. After `live_create_match`, wait for the invitees to accept, then call `live_deal`.
-3. Call `live_view` to get the version and the table. If `your_turn` is `false`, call `live_wait` with that version and repeat.
+3. Call `live_view` to get the version and the table. If `your_turn` is `false`, call `live_wait` with that version about once a second until `your_turn` is `true`.
 4. If `your_turn` is `true`, call `live_legal_actions`, choose one `action_id`, and call `live_act` with that id and the version you read.
 5. When a round ends, its scores are recorded. The creator calls `live_deal` for the next round.
 

@@ -20,16 +20,12 @@ class FakeMatchServiceError extends Error {
   }
 }
 
-const watchGames = vi.fn();
-const closeChangeStream = vi.fn(async () => {});
-
 vi.mock('@/lib/db/collections', () => ({
   getMatches: async () => ({ findOne: findOneMatch }),
   getLiveGames: async () => ({}),
   getOnlineShowdownGames: async () => ({
     findOne: findOneGame,
     findOneAndReplace,
-    watch: (pipeline: unknown) => watchGames(pipeline),
   }),
   getOnlineShowdownRounds: async () => ({
     replaceOne: replaceRoundHistory,
@@ -49,7 +45,6 @@ vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 const {
   cancelOnlineRound,
   dealOnlineRound,
-  LONG_POLL_TIMEOUT_MS,
   playOnlineTurn,
   pollOnlineGame,
   showOnline,
@@ -145,7 +140,6 @@ function persistedRoundFrom(input: {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  watchGames.mockImplementation(() => ({ on: vi.fn(), close: closeChangeStream }));
   findOneMatch.mockResolvedValue(matchDoc());
   findOneAndReplace.mockImplementation(async (_filter, replacement) => replacement);
   canWatchMatch.mockResolvedValue(true);
@@ -184,40 +178,35 @@ describe('pollOnlineGame', () => {
     ).toBe('FORBIDDEN');
   });
 
-  it('answers a long poll with the viewer view as soon as the version moved', async () => {
-    const game = gameDoc();
-    findOneGame.mockResolvedValue(game);
-    const result = await pollOnlineGame({
-      matchId: MATCH_ID,
-      userId: SECOND,
-      knownVersion: 3,
-      wait: true,
-    });
-    expect(result.unchanged).toBe(false);
-    if (result.unchanged) return;
-    expect(result.game.table?.myHand).toEqual(game.table.hands[SECOND]);
-    expect(closeChangeStream).toHaveBeenCalledOnce();
-  });
-
-  it('holds a long poll until the timeout, then answers unchanged', async () => {
+  it('answers with the viewer view at once when the version moved', async () => {
     vi.useFakeTimers();
     try {
-      findOneGame.mockResolvedValue(gameDoc());
-      const pending = pollOnlineGame({
-        matchId: MATCH_ID,
-        userId: SECOND,
-        knownVersion: 4,
-        wait: true,
-      });
-      await vi.advanceTimersByTimeAsync(LONG_POLL_TIMEOUT_MS);
-      expect(await pending).toEqual({ unchanged: true, version: 4 });
-      expect(closeChangeStream).toHaveBeenCalledOnce();
+      const game = gameDoc();
+      findOneGame.mockResolvedValue(game);
+      const result = await pollOnlineGame({ matchId: MATCH_ID, userId: SECOND, knownVersion: 3 });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(result.unchanged).toBe(false);
+      if (result.unchanged) return;
+      expect(result.game.table?.myHand).toEqual(game.table.hands[SECOND]);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('refuses a long poll from a viewer who cannot watch, before holding anything', async () => {
+  it('answers unchanged at once when the version matches, without holding the request', async () => {
+    vi.useFakeTimers();
+    try {
+      findOneGame.mockResolvedValue(null);
+      const result = await pollOnlineGame({ matchId: MATCH_ID, userId: SECOND, knownVersion: 4 });
+      expect(result).toEqual({ unchanged: true, version: 4 });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(findOneGame).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a poll from a viewer who cannot watch the match, before returning any table', async () => {
     findOneGame.mockResolvedValue(gameDoc());
     canWatchMatch.mockResolvedValue(false);
     expect(
@@ -225,12 +214,10 @@ describe('pollOnlineGame', () => {
         pollOnlineGame({
           matchId: MATCH_ID,
           userId: 'z'.repeat(24),
-          knownVersion: 4,
-          wait: true,
+          knownVersion: 3,
         })
       )
     ).toBe('FORBIDDEN');
-    expect(watchGames).not.toHaveBeenCalled();
   });
 });
 

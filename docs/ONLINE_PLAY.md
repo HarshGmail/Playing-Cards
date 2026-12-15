@@ -309,21 +309,11 @@ policy, not an exact probability.
 - With `v`: one indexed `findOne({ _id, version: { $ne: v } })`. No change returns
   `{ unchanged: true, version }` without loading the match; it echoes only the number the
   client sent, so it leaks nothing. A change loads the match, checks the viewer may watch it
-  (`canWatchMatch`) and returns the new view.
-- With `v&wait=1` the request is a long poll: the server checks the viewer may watch the match,
-  then holds the request until the table version differs from `v` or 8 seconds pass
-  (`LONG_POLL_TIMEOUT_MS`). A timeout answers `unchanged` with the same version; a change
-  answers the viewer's new view. A move reaches the other players as soon as it is saved
-  instead of on their next one-second tick.
-- The wait subscribes to a MongoDB change stream on the match's document
-  (`src/lib/matches/onlineTableWatch.ts`) and then reads the stored version, so a write between
-  the two is not missed. If the stream cannot open or fails, the wait polls the stored version
-  every 250ms (`TABLE_FALLBACK_POLL_MS`) until it changes or the deadline passes
-  (`src/lib/matches/onlineTableWait.ts`, `waitForTableChange`). Callers see the same outcome
-  either way. While the stream is open the wait also re-reads the stored version every second
-  (`TABLE_SAFETY_RECHECK_MS`), so a write that lands before the stream's cursor is ready is
-  picked up within a second rather than at the deadline.
-- The route sets `maxDuration = 15` so Vercel does not cut an 8-second hold short.
+  (`canWatchMatch`) and returns the new view. Every poll answers at once; the server never holds
+  a request open.
+- Clients poll once a second while the match is live and the tab is visible
+  (`ONLINE_POLL_INTERVAL_MS`). A move reaches the other players within about a second.
+- `wait` is still accepted and ignored, so older clients that send `wait=1` keep working.
 - An idle match has version 0 and no document; a client holding version 0 keeps getting
   `unchanged` until the first deal.
 
@@ -351,15 +341,14 @@ two clients racing can't both land: the loser gets `STALE_TABLE` and refetches. 
 refusals come back as `409` with the engine's code (`NOT_YOUR_TURN`,
 `OPEN_NOT_PICKABLE`, ...).
 
-Client (`useOnlineGameQuery`): holds one long poll at a time (`?v=N&wait=1`) and re-listens
-150ms after each answer (`ONLINE_RELISTEN_DELAY_MS`); React Query never starts a second fetch
-while one is in flight. A failed poll backs off to one second (`ONLINE_RETRY_INTERVAL_MS`) and
-retries once (`retry: 1`), so an outage does not turn into a request storm. The cached object
-is kept on `unchanged`, an older full response never overwrites a newer one, and the poll
-pauses while an action is in flight and stops when the tab is hidden
-(`refetchIntervalInBackground: false`) or the match has ended. Navigating away aborts the held
-request through the query's abort signal. Actions write their returned view straight into the
-cache.
+Client (`useOnlineGameQuery`): polls `?v=N` every `ONLINE_POLL_INTERVAL_MS` (1 second) while
+the match is live. React Query never starts a second fetch while one is in flight. A failed poll
+retries once (`retry: 1`) and then waits for the next tick, so an outage does not turn into a
+request storm. The cached object is kept on `unchanged`, an older full response never overwrites
+a newer one, and the poll pauses while an action is in flight and stops when the tab is hidden
+(`refetchIntervalInBackground: false`) or the match has ended. Navigating away aborts the
+in-flight request through the query's abort signal. Actions write their returned view straight
+into the cache.
 
 ## UI
 
