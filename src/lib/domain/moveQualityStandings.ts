@@ -4,7 +4,7 @@ import type { PlayerMoveQuality } from './moveQuality';
 export const EMPTY_VALUE_TEXT = '—';
 export const LUCK_METER_RANGE = 3;
 export const LUCK_METER_TITLE =
-  'Luck: + means unlucky, the closed draws added more points than expected. - means luckier. Expected = average of the unseen deck cards.';
+  'Luck: positive means lucky (you drew lower cards than expected), negative means unlucky. Expected = average of the unseen deck cards.';
 
 const SHOWN_OUTCOME = 'show';
 

@@ -63,8 +63,8 @@ const KS_TO_2C_POINT_GAP = 8;
 const PLAYER_ONE_MAIN_TURNS = 2;
 const MAIN_ROUND_MISSED_WINS = 2;
 const SINGLE_ROUND_MISSED_WINS = 1;
-const PLAYER_ONE_LUCK_IN_MAIN = 1 - 258 / 44;
-const PLAYER_TWO_LUCK_IN_MAIN = (1 - 238 / 44 + (2 - 231 / 42)) / 2;
+const PLAYER_ONE_LUCK_IN_MAIN = 258 / 44 - 1;
+const PLAYER_TWO_LUCK_IN_MAIN = (238 / 44 - 1 + (231 / 42 - 2)) / 2;
 const BEST_MOVE_PCT_ACROSS_ROUNDS = 100 / 3;
 
 function withDeckSuffix(card: string): ShowdownCardCode {
@@ -235,7 +235,7 @@ describe('moveQualityForRound', () => {
     expect(lateTurn.hindsightBestTotal).toBe(PLAYER_ONE_START_TOTAL - KS_POINTS + AD_POINTS);
   });
 
-  it('reports luck from closed draws, negative when the draw beat the expectation', () => {
+  it('reports luck from closed draws, positive when the draw beat the expectation', () => {
     const quality = moveQualityForRound(mainRoundDoc());
     if (quality === null) throw new Error('expected analysable round');
     const [playerOne, playerTwo] = quality.seats;
