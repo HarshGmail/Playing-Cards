@@ -42,6 +42,18 @@ vi.mock('@/lib/api/viewableMatch', () => ({
 }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 
+const oddsControl = vi.hoisted(() => ({ failure: null as Error | null }));
+vi.mock('@/lib/domain/roundOdds', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/domain/roundOdds')>();
+  return {
+    ...actual,
+    dealOdds: (input: Parameters<typeof actual.dealOdds>[0]) => {
+      if (oddsControl.failure) throw oddsControl.failure;
+      return actual.dealOdds(input);
+    },
+  };
+});
+
 const {
   cancelOnlineRound,
   dealOnlineRound,
@@ -138,10 +150,18 @@ function persistedRoundFrom(input: {
   };
 }
 
+function keepStoredGameInSync() {
+  findOneAndReplace.mockImplementation(async (_filter, replacement) => {
+    findOneGame.mockResolvedValue(replacement);
+    return replacement;
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  oddsControl.failure = null;
   findOneMatch.mockResolvedValue(matchDoc());
-  findOneAndReplace.mockImplementation(async (_filter, replacement) => replacement);
+  keepStoredGameInSync();
   canWatchMatch.mockResolvedValue(true);
   persistRoundScores.mockImplementation(async (input) => persistedRoundFrom(input));
   completeRoundRecording.mockResolvedValue(undefined);
@@ -383,6 +403,29 @@ describe('showOnline', () => {
     ).toBe('ROSTER_CHANGED');
     expect(persistRoundScores).not.toHaveBeenCalled();
     expect(completeRoundRecording).not.toHaveBeenCalled();
+  });
+
+  it('stores the round insight on the revealed table after a Show', async () => {
+    findOneGame.mockResolvedValue(gameDoc());
+    const view = await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    const insight = view.table?.reveal?.insight;
+    expect(insight?.winChancePct).toHaveLength(3);
+    expect(insight?.luck).toHaveLength(3);
+    expect(insight && 'verdict' in insight).toBe(true);
+    const lastWrite = findOneAndReplace.mock.calls[findOneAndReplace.mock.calls.length - 1];
+    const storedTable = (lastWrite[1] as { table: { reveal: { insight?: unknown } } }).table;
+    expect(storedTable.reveal.insight).toEqual(insight);
+  });
+
+  it('keeps the Show successful and stores no insight when the odds cannot be computed', async () => {
+    const { logError } = await import('@/lib/logger');
+    oddsControl.failure = new Error('odds down');
+    findOneGame.mockResolvedValue(gameDoc());
+    const view = await showOnline({ matchId: MATCH_ID, userId: SECOND, expectedVersion: 4 });
+    expect(view.phase).toBe('revealed');
+    expect(view.roundRecorded).toBe(true);
+    expect(view.table?.reveal?.insight).toBeUndefined();
+    expect(logError).toHaveBeenCalledWith('online-round-insight', oddsControl.failure);
   });
 });
 

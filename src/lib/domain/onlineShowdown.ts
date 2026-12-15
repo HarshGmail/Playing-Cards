@@ -13,6 +13,8 @@ import {
   type ShowdownRank,
 } from '@/lib/cards/showdownCards';
 import { WRONG_SHOW_PENALTY } from './showdownStats';
+import type { SeatLuck } from './roundLuck';
+import type { RoundVerdict } from './roundVerdict';
 
 export type DiscardKind = 'single' | 'identical-pair' | 'three-of-a-kind' | 'sequence';
 
@@ -61,6 +63,12 @@ export interface LapSnapshot {
   cardCounts: Record<string, number>;
 }
 
+export interface ShowdownRevealInsight {
+  winChancePct: number[];
+  luck: SeatLuck[];
+  verdict: RoundVerdict | null;
+}
+
 export interface ShowdownReveal {
   showerId: string;
   correct: boolean;
@@ -68,6 +76,7 @@ export interface ShowdownReveal {
   scores: Record<string, number>;
   hands: Record<string, ShowdownCardCode[]>;
   lapTotals?: Record<string, number[]>;
+  insight?: ShowdownRevealInsight;
 }
 
 export interface ShowdownTable {

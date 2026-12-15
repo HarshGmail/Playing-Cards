@@ -10,6 +10,7 @@ export type {
   PickSource,
   PublicTableEvent,
   ShowdownReveal,
+  ShowdownRevealInsight,
 } from '@/lib/domain/onlineShowdown';
 
 export interface OnlineRoundHistoryPlayer {

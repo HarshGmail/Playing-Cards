@@ -301,6 +301,13 @@ policy, not an exact probability.
   the seat count); otherwise `expected`. A scored round's winner is the seat with the strictly
   lowest total at Show, so `lowest-but-lost` only fires for a winner passed in from elsewhere.
 
+When a Show is recorded, `showOnline` (`src/lib/matches/onlineShowdown.ts`) computes these three
+pieces once from the stored deck and attaches them as `reveal.insight` (win chance per seat, luck
+per seat, verdict). The round winner there is the seat with the unique lowest score, so a tie gives
+no verdict. A failure while computing is logged and the Show still succeeds without an insight.
+The live view returns the insight with the revealed round, and `RevealPanel` shows it through
+`RoundInsight`; wording lives in `src/lib/domain/roundVerdictCopy.ts`.
+
 ## API and polling contract
 
 `GET /api/matches/[id]/online?v=<version>`
