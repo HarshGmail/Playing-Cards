@@ -7,6 +7,7 @@ import { McpToolError, mcpTools, RegisteredTool, ToolContext } from './tools';
 import { liveMcpTools } from './live/tools';
 import { analysisMcpTools } from './analysis/tools';
 import { playModeMcpTools } from './manage/playMode';
+import { manageMcpTools } from './manage/tools';
 
 const SERVER_INFO = { name: 'playing-cards', version: '1.0.0' };
 
@@ -39,6 +40,7 @@ function buildServer(context: ToolContext): McpServer {
     ...liveMcpTools,
     ...analysisMcpTools,
     ...playModeMcpTools,
+    ...manageMcpTools,
   };
   for (const [name, tool] of Object.entries(allTools)) {
     server.registerTool(

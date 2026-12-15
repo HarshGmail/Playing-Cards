@@ -8,6 +8,7 @@ const insertMany = vi.fn();
 const findOneScore = vi.fn();
 const notifyRoundScored = vi.fn();
 const onRoundsChanged = vi.fn();
+const onMatchDeleted = vi.fn();
 
 vi.mock('@/lib/db/collections', () => ({
   getMatches: async () => ({ findOne: findOneMatch, updateOne }),
@@ -19,6 +20,7 @@ vi.mock('@/lib/db/client', () => ({ withTransaction: async (work: (session: unde
 vi.mock('@/lib/events/matchEvents', () => ({
   onRoundsChanged: (matchId: string) => onRoundsChanged(matchId),
   onMatchEnded: vi.fn(async () => undefined),
+  onMatchDeleted: () => onMatchDeleted(),
 }));
 vi.mock('@/lib/notifications/roundScored', () => ({
   notifyRoundScored: (input: unknown) => notifyRoundScored(input),
@@ -28,7 +30,15 @@ vi.mock('@/lib/domain/matchInvites', () => ({ invitePlayersToMatch: vi.fn(async 
 vi.mock('@/lib/stats/winProbability', () => ({ computeWinForecast: vi.fn(async () => null) }));
 vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 
-const { submitRound, persistRoundScores, completeRoundRecording, MatchServiceError } = await import('./service');
+const {
+  submitRound,
+  persistRoundScores,
+  completeRoundRecording,
+  deleteMatch,
+  editRoundScores,
+  renameMatch,
+  MatchServiceError,
+} = await import('./service');
 
 const CREATOR = 'a'.repeat(24);
 const SECOND = 'b'.repeat(24);
@@ -210,5 +220,80 @@ describe('persistRoundScores and completeRoundRecording', () => {
     await completeRoundRecording(persisted);
     expect(notifyRoundScored).not.toHaveBeenCalled();
     expect(onRoundsChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('match management', () => {
+  const SETTINGS_MATCH = {
+    rankPreference: 'lowest-first',
+    tiebreakers: ['more-consistent', 'lower-average', 'less-consistent'],
+    gameType: 'least-count',
+  };
+
+  beforeEach(() => {
+    findOneMatch.mockReset().mockResolvedValue(matchDoc(SETTINGS_MATCH));
+    updateOne.mockReset().mockResolvedValue({});
+    onMatchDeleted.mockReset().mockResolvedValue(undefined);
+    onRoundsChanged.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('refuses a non-creator who tries to delete, and changes nothing', async () => {
+    const error = await rejection(deleteMatch({ matchId: MATCH_ID, userId: STRANGER }));
+
+    expect(error).toBeInstanceOf(MatchServiceError);
+    expect((error as InstanceType<typeof MatchServiceError>).status).toBe(403);
+    expect(updateOne).not.toHaveBeenCalled();
+    expect(onMatchDeleted).not.toHaveBeenCalled();
+  });
+
+  it('soft-deletes the match for the creator by setting deletedAt', async () => {
+    await expect(deleteMatch({ matchId: MATCH_ID, userId: CREATOR })).resolves.toEqual({
+      matchId: MATCH_ID,
+      deleted: true,
+    });
+
+    expect(updateOne).toHaveBeenCalledTimes(1);
+    expect(updateOne.mock.calls[0][1]).toEqual({ $set: { deletedAt: expect.any(Date) }, $inc: { version: 1 } });
+    expect(onMatchDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a non-creator who tries to rename, and changes nothing', async () => {
+    const error = await rejection(renameMatch({ matchId: MATCH_ID, userId: STRANGER, name: 'New name' }));
+
+    expect((error as InstanceType<typeof MatchServiceError>).status).toBe(403);
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it('renames only the name and keeps the game and ranking', async () => {
+    await expect(renameMatch({ matchId: MATCH_ID, userId: CREATOR, name: 'Saturday cards' })).resolves.toEqual({
+      matchId: MATCH_ID,
+      name: 'Saturday cards',
+      version: 6,
+    });
+
+    const update = updateOne.mock.calls[0][1].$set;
+    expect(update).toMatchObject({
+      name: 'Saturday cards',
+      nameLower: 'saturday cards',
+      rankPreference: 'lowest-first',
+      gameType: 'least-count',
+      gameLabel: null,
+      targetRounds: null,
+    });
+    expect(onRoundsChanged).not.toHaveBeenCalled();
+  });
+
+  it('refuses a non-creator who tries to edit a round, and changes nothing', async () => {
+    const error = await rejection(
+      editRoundScores({
+        matchId: MATCH_ID,
+        userId: STRANGER,
+        round: 1,
+        edit: { scores: [{ playerId: CREATOR, value: 3 }], dnfPlayerIds: [] },
+      })
+    );
+
+    expect((error as InstanceType<typeof MatchServiceError>).status).toBe(403);
+    expect(updateOne).not.toHaveBeenCalled();
   });
 });

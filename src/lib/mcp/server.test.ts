@@ -49,6 +49,10 @@ const EXPECTED_TOOLS = [
   'game_rules',
   'showdown_review',
   'set_play_mode',
+  'edit_round_scores',
+  'rename_match',
+  'delete_match',
+  'add_player_directly',
 ];
 
 function rpc(method: string, params: Record<string, unknown> = {}): Request {

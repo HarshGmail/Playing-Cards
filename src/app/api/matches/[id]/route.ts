@@ -7,8 +7,7 @@ import { canWatchMatch } from '@/lib/api/viewableMatch';
 import { toGameType } from '@/lib/games/catalog';
 import { DEFAULT_PLAY_MODE, deckCountOf } from '@/lib/games/playMode';
 import { ObjectId } from 'mongodb';
-import { onMatchDeleted } from '@/lib/events/matchEvents';
-import { endMatch, MatchServiceError } from '@/lib/matches/service';
+import { deleteMatch, endMatch, MatchServiceError } from '@/lib/matches/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -203,32 +202,15 @@ export async function DELETE(
       return notFound();
     }
 
-    const matchesCol = await getMatches();
-    const match = await matchesCol.findOne({
-      _id: new ObjectId(params.id),
-      deletedAt: null,
-    });
-
-    if (!match) {
-      logApiResponse(requestId, 404, Date.now() - startTime);
-      return notFound();
-    }
-
-    if (match.creatorId !== userId) {
-      logApiResponse(requestId, 403, Date.now() - startTime);
-      return forbidden();
-    }
-
-    await matchesCol.updateOne(
-      { _id: new ObjectId(params.id) },
-      { $set: { deletedAt: new Date() }, $inc: { version: 1 } }
-    );
-
-    await onMatchDeleted().catch((err) => logError(requestId, err));
+    const deleted = await deleteMatch({ matchId: params.id, userId });
 
     logApiResponse(requestId, 200, Date.now() - startTime);
-    return success({ matchId: params.id, deleted: true });
+    return success(deleted);
   } catch (err) {
+    if (err instanceof MatchServiceError) {
+      logApiResponse(requestId, err.status, Date.now() - startTime);
+      return error(err.message, err.code, err.status);
+    }
     logError(requestId, err);
     logApiResponse(requestId, 500, Date.now() - startTime);
     return error('Internal server error', 'INTERNAL_ERROR', 500);
