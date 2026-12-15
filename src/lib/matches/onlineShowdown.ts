@@ -14,8 +14,6 @@ import {
   type LiveRequest,
 } from '@/lib/live/service';
 
-export { LONG_POLL_TIMEOUT_MS } from '@/lib/live/service';
-
 export type OnlineShowdownGameView = LiveGameView<OnlineTableView>;
 
 export type OnlinePollResult =

@@ -10,7 +10,7 @@ import { createMatchSchema, MAX_TARGET_ROUNDS } from '@/lib/schemas/match';
 import { runLiveAction } from '@/lib/live/actions';
 import { liveStoreFor } from '@/lib/live/registry';
 import { legalActionsFor } from '@/lib/live/legalActions';
-import { pollLiveGame, readLiveGame, type LiveGameStore } from '@/lib/live/service';
+import { readLiveGame, type LiveGameStore } from '@/lib/live/service';
 import type { LiveGameView } from '@/lib/live/engine';
 import type { LiveGameDoc } from '@/lib/db/collections';
 import { createMatch, findUsersByUsername, listFriends } from '@/lib/matches/service';
@@ -40,8 +40,6 @@ import { compactText, legalActionsResult, liveViewContent } from './format';
 import { GAME_RULES_KEYS, rulesTextFor } from './gameRules';
 
 const MAX_MATCH_PLAYERS = 20;
-const MAX_WAIT_SECONDS = 20;
-const MS_PER_SECOND = 1000;
 const STALE_TABLE_MESSAGE = 'The table changed since you read it. Call live_view or live_legal_actions again.';
 const NOT_LEGAL_MESSAGE = 'That action is not legal right now. Call live_legal_actions for the current list.';
 const ACTION_CHOICE_MESSAGE = 'Send either action_id or action, not both.';
@@ -170,28 +168,20 @@ export const liveMcpTools = {
   }),
 
   live_wait: defineTool({
-    description: `Wait up to ${MAX_WAIT_SECONDS} seconds for the table to change after the version you last saw. Returns the new table with your_turn, or unchanged when nothing happened.`,
+    description:
+      'Check the table without waiting: returns the current table with your_turn, and changed telling whether the version moved since the version you pass. Call it about once a second while it is not your turn.',
     inputSchema: {
       match_id: matchIdParam,
       version: z.number().int().min(0).describe('Version from your last view or move'),
-      seconds: z
-        .number()
-        .int()
-        .min(1)
-        .default(MAX_WAIT_SECONDS)
-        .describe(`How long to wait, capped at ${MAX_WAIT_SECONDS}`),
     },
     handler: async ({ userId }, args) => {
       const context = await loadLiveContext(args.match_id, userId);
-      const result = await pollLiveGame(context.store, {
-        matchId: context.matchId,
-        userId,
-        knownVersion: args.version,
-        wait: true,
-        timeoutMs: Math.min(args.seconds, MAX_WAIT_SECONDS) * MS_PER_SECOND,
-      });
-      if (result.unchanged) return { unchanged: true, version: result.version };
-      return viewPayload(context, result.game);
+      const game = await readLiveGame(context.store, { matchId: context.matchId, userId });
+      return {
+        changed: game.version !== args.version,
+        version: game.version,
+        table: await viewPayload(context, game),
+      };
     },
   }),
 

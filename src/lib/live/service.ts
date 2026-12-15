@@ -5,8 +5,6 @@ import { isMatchParticipant } from '@/lib/domain/matchAccess';
 import { getMatches, type LiveGameDoc, type Match } from '@/lib/db/collections';
 import { deckCountOf, isOnlinePlay, liveGameKeyFor } from '@/lib/games/playMode';
 import { logError } from '@/lib/logger';
-import { waitForTableChange } from '@/lib/matches/onlineTableWait';
-import { watchTableChanges, type LiveGamesCollection } from '@/lib/matches/onlineTableWatch';
 import { completeRoundRecording, MatchServiceError, persistRoundScores } from '@/lib/matches/service';
 import {
   IllegalLiveActionError,
@@ -35,6 +33,8 @@ export interface LiveRoundEnded {
   now: Date;
 }
 
+export type LiveGamesCollection = () => Promise<Collection<LiveGameDoc>>;
+
 export interface LiveGameStore {
   engine: AnyLiveGameEngine;
   collection: LiveGamesCollection;
@@ -51,8 +51,6 @@ export interface LivePollInput {
   matchId: string;
   userId: string;
   knownVersion: number | null;
-  wait?: boolean;
-  timeoutMs?: number;
 }
 
 export type LivePollResult =
@@ -75,7 +73,6 @@ const ROUND_HISTORY_LOG_LABEL = 'online-round-history';
 const ROUND_RECORD_LOG_LABEL = 'online-round';
 const ROUND_END_LOG_LABEL = 'online-show';
 const DEMO_UNAVAILABLE_MESSAGE = 'The demo round is only offered before the first deal.';
-export const LONG_POLL_TIMEOUT_MS = 8_000;
 
 const NOT_FOUND = () => new MatchServiceError(404, 'NOT_FOUND', 'Not found');
 const FORBIDDEN = () => new MatchServiceError(403, 'FORBIDDEN', 'Forbidden');
@@ -248,35 +245,11 @@ async function assertCanWatch(match: Match, userId: string) {
   if (!(await canWatchMatch(match, userId))) throw FORBIDDEN();
 }
 
-async function readStoredVersion(store: LiveGameStore, matchId: string): Promise<number> {
-  const games = await store.collection();
-  return versionOf(await games.findOne({ _id: matchId }, { projection: { version: 1 } }));
-}
-
-async function longPollGame(
-  store: LiveGameStore,
-  matchId: string,
-  userId: string,
-  knownVersion: number,
-  timeoutMs: number
-): Promise<LivePollResult> {
-  await assertCanWatch(await loadMatch(matchId), userId);
-  const outcome = await waitForTableChange({
-    knownVersion,
-    readVersion: () => readStoredVersion(store, matchId),
-    subscribe: (handlers) => watchTableChanges(matchId, handlers, store.collection),
-    timeoutMs,
-  });
-  if (outcome === 'timeout') return { unchanged: true, version: knownVersion };
-  return { unchanged: false, game: viewOf(store, await loadDoc(store, matchId), userId) };
-}
-
 export async function pollLiveGame(
   store: LiveGameStore,
-  { matchId, userId, knownVersion, wait = false, timeoutMs = LONG_POLL_TIMEOUT_MS }: LivePollInput
+  { matchId, userId, knownVersion }: LivePollInput
 ): Promise<LivePollResult> {
   if (!ObjectId.isValid(matchId)) throw NOT_FOUND();
-  if (knownVersion !== null && wait) return longPollGame(store, matchId, userId, knownVersion, timeoutMs);
   const games = await store.collection();
   if (knownVersion !== null) {
     const changed = await games.findOne({ _id: matchId, version: { $ne: knownVersion } });

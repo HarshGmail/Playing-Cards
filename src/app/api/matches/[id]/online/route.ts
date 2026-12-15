@@ -22,7 +22,6 @@ import {
 } from '@/lib/schemas/onlineShowdown';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 15;
 
 function newRequestId(): string {
   return crypto.randomUUID?.() || Date.now().toString();
@@ -62,14 +61,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     logApiRequest(requestId, `GET /api/matches/${params.id}/online`, userId, {
       matchId: params.id,
       knownVersion: parsed.data.v ?? null,
-      wait: parsed.data.wait,
     });
 
     const result = await pollOnlineGame({
       matchId: params.id,
       userId,
       knownVersion: parsed.data.v ?? null,
-      wait: parsed.data.wait,
     });
 
     logApiResponse(requestId, 200, Date.now() - startTime);
