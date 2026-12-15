@@ -6,6 +6,7 @@ import { MatchServiceError } from '@/lib/matches/service';
 import { McpToolError, mcpTools, RegisteredTool, ToolContext } from './tools';
 import { liveMcpTools } from './live/tools';
 import { analysisMcpTools } from './analysis/tools';
+import { playModeMcpTools } from './manage/playMode';
 
 const SERVER_INFO = { name: 'playing-cards', version: '1.0.0' };
 
@@ -37,6 +38,7 @@ function buildServer(context: ToolContext): McpServer {
     ...mcpTools,
     ...liveMcpTools,
     ...analysisMcpTools,
+    ...playModeMcpTools,
   };
   for (const [name, tool] of Object.entries(allTools)) {
     server.registerTool(

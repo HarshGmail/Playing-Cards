@@ -8,8 +8,19 @@ import { toGameType, type GameType } from '@/lib/games/catalog';
 import GamePicker, { type GameSelection } from '@/components/match/GamePicker';
 import TargetRoundsField from '@/components/match/TargetRoundsField';
 import DeckCountField from '@/components/match/online/DeckCountField';
-import { deckCountOf, isOnlinePlay, liveOptionsForGame, type PlayMode } from '@/lib/games/playMode';
-import { useDeleteMatchMutation, useUpdateMatchSettingsMutation } from '@/lib/queries/matchDetail';
+import PlayModeField from '@/components/match/online/PlayModeField';
+import {
+  deckCountOf,
+  isOnlinePlay,
+  liveOptionsForGame,
+  supportsOnlinePlay,
+  type PlayMode,
+} from '@/lib/games/playMode';
+import {
+  useDeleteMatchMutation,
+  useSetPlayModeMutation,
+  useUpdateMatchSettingsMutation,
+} from '@/lib/queries/matchDetail';
 
 type RankPreference = 'highest-first' | 'lowest-first';
 
@@ -38,20 +49,25 @@ const LABEL_CLASSES = 'block text-sm font-medium text-gray-700 dark:text-gray-30
 export default function MatchSettingsModal({ matchId, match, onClose }: MatchSettingsModalProps) {
   const router = useRouter();
   const updateSettings = useUpdateMatchSettingsMutation(matchId);
+  const playModeMutation = useSetPlayModeMutation(matchId);
   const deleteMatch = useDeleteMatchMutation(matchId);
 
+  const currentPlayMode: PlayMode = isOnlinePlay(match) ? 'online' : 'track';
   const [name, setName] = useState(match.name);
   const [gameType, setGameType] = useState<GameType>(toGameType(match.gameType));
   const [gameLabel, setGameLabel] = useState(match.gameLabel ?? '');
+  const [playMode, setPlayMode] = useState<PlayMode>(currentPlayMode);
   const [rankPreference, setRankPreference] = useState<RankPreference>(match.rankPreference);
   const [targetRounds, setTargetRounds] = useState<number | null>(match.targetRounds ?? null);
   const [deckCount, setDeckCount] = useState(deckCountOf(match));
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  const busy = updateSettings.isPending || deleteMatch.isPending;
+  const busy = updateSettings.isPending || playModeMutation.isPending || deleteMatch.isPending;
   const scoringChanged = rankPreference !== match.rankPreference;
-  const playsOnline = isOnlinePlay({ gameType, gameLabel, playMode: match.playMode });
+  const onlineAvailable = supportsOnlinePlay(gameType, gameLabel);
+  const playModeChanged = playMode !== currentPlayMode;
+  const playsOnline = isOnlinePlay({ gameType, gameLabel, playMode });
   const showsDeckCount = playsOnline && liveOptionsForGame(gameType, gameLabel).includes('deckCount');
 
   useEffect(() => {
@@ -65,6 +81,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
   const handleGameChange = (selection: GameSelection) => {
     setGameType(selection.gameType);
     setGameLabel(selection.gameLabel);
+    if (!supportsOnlinePlay(selection.gameType, selection.gameLabel)) setPlayMode('track');
   };
 
   const handleSave = async () => {
@@ -88,6 +105,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
         targetRounds,
         ...(showsDeckCount ? { deckCount } : {}),
       });
+      if (playModeChanged) await playModeMutation.mutateAsync(playMode);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save settings');
@@ -156,6 +174,19 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
             labelClassName={LABEL_CLASSES}
           />
 
+          <PlayModeField
+            value={playMode}
+            onChange={setPlayMode}
+            labelClassName={LABEL_CLASSES}
+            legend="Play mode"
+            disabledModes={onlineAvailable ? [] : ['online']}
+          />
+          {!onlineAvailable && (
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Online play is not available for this game.
+            </p>
+          )}
+
           <TargetRoundsField
             value={targetRounds}
             onChange={setTargetRounds}
@@ -211,7 +242,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
               disabled={busy}
               className="flex-1 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
             >
-              {updateSettings.isPending ? 'Saving...' : 'Save'}
+              {updateSettings.isPending || playModeMutation.isPending ? 'Saving...' : 'Save'}
             </button>
           </div>
 

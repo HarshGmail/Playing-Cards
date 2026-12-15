@@ -18,6 +18,7 @@ Connected AI assistants talk to Playing Cards over the Model Context Protocol. T
 | `get_standings` | Returns a match leaderboard, with win chances when a round count is planned. |
 | `list_my_matches` | Lists your matches, newest first, active or ended. |
 | `end_match` | Ends a match you created and returns the final standings. |
+| `set_play_mode` | Switches a match you created between `online` (the table runs on the server) and `track` (score only). See [Switching play mode](#switching-play-mode). |
 | `describe_data` | Returns the export dictionary as CSV: one row per column with dataset, column, type and meaning. |
 | `describe_filters` | Returns, per dataset, the filters, outcomes and optional columns `export_data` accepts, as CSV. |
 | `export_data` | Returns one page of a dataset as CSV, with a cursor for the next page. Can filter, project, sort and aggregate. |
@@ -324,3 +325,7 @@ Regret is measured in points against the best legal move, with the unknown deck 
 - `src/lib/mcp/live/actionIds.ts`: the stable `action_id` for a move.
 - `src/lib/mcp/live/gameRules.ts`: the rules text for `game_rules`.
 - `src/lib/live/legalActions.ts`: `legalActionsFor`, the dry-run that decides which candidate moves are legal.
+
+## Switching play mode
+
+`set_play_mode` takes `match_id` and `play_mode` (`online` or `track`, where `track` is score only). Only the match creator can switch; anyone else gets a forbidden error. Switching to score only is refused while a live round is in progress, so cancel that round with `live_cancel` first; nothing is cancelled automatically. A switch never changes a saved round, score or standing.

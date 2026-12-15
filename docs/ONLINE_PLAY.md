@@ -38,6 +38,17 @@ Both are set on `POST /api/matches` (`playMode`, `deckCount`; dropped unless the
 Showdown) and returned by `GET /api/matches/[id]`. `PATCH /api/matches/[id]/settings` accepts
 `deckCount`.
 
+### Switching modes
+
+The match creator can switch a match between online and score-only play while it is active, from
+the match settings or with `POST /api/matches/[id]/play-mode` (`playMode`: `'online'` or
+`'track'`; MCP `set_play_mode`). Switching to online needs a game that supports it, and rounds
+already scored stay as they are, so the round count carries on. Switching to score-only is refused
+while a live round is in progress (a table in play, or a revealed round not yet recorded), and the
+creator must cancel that round first; nothing is cancelled automatically. Switching only changes
+`playMode` (and `deckCount` when going online), never a saved round, score, standing or stat.
+Service and rules: `src/lib/matches/playModeService.ts` and `src/lib/domain/playModeSwitch.ts`.
+
 ## State model
 
 One document per match in the `onlineShowdownGames` collection, typed as `OnlineShowdownGame`

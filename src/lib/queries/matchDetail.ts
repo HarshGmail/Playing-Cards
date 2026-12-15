@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import type { GameType, Match, MatchState, RosterEntry, WinForecast } from '@/types';
 import { apiFetch } from '@/lib/api/fetcher';
+import type { PlayMode } from '@/lib/games/playMode';
 import { applyOptimisticRound, type CachedRound, type SubmittedScore } from '@/lib/domain/optimisticRound';
 import { isNetworkFailure, queuedFor, type QueuedRound } from '@/lib/domain/roundOutbox';
 import { useRoundOutboxStore } from '@/lib/store/roundOutboxStore';
@@ -362,6 +363,12 @@ export function useJoinRequestActionMutation(matchId: string) {
   });
 }
 
+export interface PlayModeChange {
+  matchId: string;
+  playMode: PlayMode;
+  version: number;
+}
+
 export interface MatchSettings {
   name: string;
   rankPreference: 'highest-first' | 'lowest-first';
@@ -385,6 +392,23 @@ export function useUpdateMatchSettingsMutation(matchId: string) {
       queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
       queryClient.invalidateQueries({ queryKey: matchKeys.list() });
       queryClient.invalidateQueries({ queryKey: gameKeys.played() });
+    },
+  });
+}
+
+export function useSetPlayModeMutation(matchId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (playMode: PlayMode) =>
+      apiFetch<PlayModeChange>(`/api/matches/${matchId}/play-mode`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playMode }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: matchKeys.detail(matchId) });
+      queryClient.invalidateQueries({ queryKey: matchKeys.list() });
     },
   });
 }

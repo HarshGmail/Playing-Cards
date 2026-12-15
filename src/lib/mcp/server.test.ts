@@ -48,6 +48,7 @@ const EXPECTED_TOOLS = [
   'add_player',
   'game_rules',
   'showdown_review',
+  'set_play_mode',
 ];
 
 function rpc(method: string, params: Record<string, unknown> = {}): Request {

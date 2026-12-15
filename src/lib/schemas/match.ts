@@ -62,6 +62,10 @@ export const updateMatchSettingsSchema = z
     gameLabel: data.gameType === 'other' && data.gameLabel ? canonicalGameLabel(data.gameLabel) : null,
   }));
 
+export const setPlayModeSchema = z.object({
+  playMode: z.enum(['track', 'online']),
+});
+
 export const submitRoundSchema = z.object({
   scores: z.array(
     z.object({
@@ -87,5 +91,6 @@ export const updateRoundSchema = z.object({
 
 export type CreateMatchInput = z.infer<typeof createMatchSchema>;
 export type UpdateMatchSettingsInput = z.infer<typeof updateMatchSettingsSchema>;
+export type SetPlayModeBody = z.infer<typeof setPlayModeSchema>;
 export type SubmitRoundInput = z.infer<typeof submitRoundSchema>;
 export type UpdateRoundInput = z.infer<typeof updateRoundSchema>;
