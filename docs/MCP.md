@@ -23,6 +23,10 @@ Connected AI assistants talk to Playing Cards over the Model Context Protocol. T
 | `describe_filters` | Returns, per dataset, the filters, outcomes and optional columns `export_data` accepts, as CSV. |
 | `export_data` | Returns one page of a dataset as CSV, with a cursor for the next page. Can filter, project, sort and aggregate. |
 | `showdown_review` | Reviews your Least Showdown play as compact JSON: summary rates, strengths, weaknesses, the worst moves and missed winning Shows. See [Showdown review](#showdown-review). |
+| `edit_round_scores` | Corrects one round of a match you created: every player's score, and anyone who dropped out. See [Managing matches](#managing-matches). |
+| `rename_match` | Renames a match you created. Only the name changes. |
+| `delete_match` | Deletes a match you created, for everyone. For mistakes only, and it cannot be restored. |
+| `add_player_directly` | Adds one of your friends to a match you created at once, with no invite. |
 
 Tool errors come back as text with `isError: true`.
 
@@ -61,6 +65,17 @@ The loop an assistant should run:
 A strategy prompt you can paste into your assistant:
 
 > You are playing Least Showdown for me through Playing Cards. Read the rules with game_rules first. On each turn, read my hand with live_view and the legal moves with live_legal_actions, then pick one move with live_act. Keep my hand total low: put down high cards and keep low cards. Take the open card only when it lowers my total. Call show only when my total is the lowest at the table and I am confident no one is lower. When it is not my turn, call live_wait and check again. Tell me the result of each round in one line.
+
+## Managing matches
+
+These tools do what the match creator can do in the app, with the same rules. They run as you, so they carry your full powers over the matches you created.
+
+- `edit_round_scores(match_id, round, scores, dnf_usernames)`: `scores` lists every player in that round as `{username, value}`, and `dnf_usernames` lists anyone who dropped out after it. The validation is the app's round-edit schema. The score history is kept and the standings and stats are recalculated. Wrong-show flags are not changed by an edit. Online matches and ended matches can be edited, as they can in the app.
+- `rename_match(match_id, name)`: the name is trimmed and must be 3 to 50 characters. The game, rank preference, target rounds and deck count stay as they are.
+- `delete_match(match_id)`: deletes the match for every player. It disappears from the app, from `list_my_matches`, from standings and from exports. This is a soft delete (`deletedAt` is set), and nothing in Playing Cards restores a deleted match, so neither the app nor these tools can undo it. Use it only for a match created by mistake. The app asks for confirmation before it deletes; these tools do not, so an assistant should confirm with you first.
+- `add_player_directly(match_id, username)`: adds one of your accepted friends to the roster at once. The friend is told they were added and can play straight away. Anyone who is not your friend is refused with "Only friends can be added directly. Invite everyone else.", and nothing is added. Use `add_player` to invite anyone else.
+
+Who may use them: only the creator of the match, the same as in the app. A match you cannot see returns "Match not found.", the same as a missing match. A match you can see but did not create returns "Forbidden", the app's own error.
 
 ## Exporting data
 
@@ -319,6 +334,7 @@ Regret is measured in points against the best legal move, with the unknown deck 
 - `src/lib/mcp/export/cursor.ts`, `gameFilter.ts`: cursor and game-filter helpers.
 - `src/lib/mcp/toolKit.ts`: the tool definition types and the shared username helpers.
 - `src/lib/mcp/analysis/`: `showdown_review`. `tools.ts` registers it, `loadReviewRounds.ts` reads the visible deals, `review.ts` builds the output, and `rules.ts` holds the strength and weakness thresholds.
+- `src/lib/mcp/manage/tools.ts`: the match management tools (`edit_round_scores`, `rename_match`, `delete_match`, `add_player_directly`). They call the service functions in `src/lib/matches/service.ts` and `src/lib/matches/addFriendDirectly.ts`, the same ones the app's routes call.
 - `src/lib/mcp/live/tools.ts`: the live tools (`live_*`, `add_player`, `game_rules`), registered beside the others in `server.ts`.
 - `src/lib/mcp/live/context.ts`: visibility, seat and active-match checks for live tools.
 - `src/lib/mcp/live/format.ts`: the compact JSON-or-CSV view and the legal-action CSV.

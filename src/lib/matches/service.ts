@@ -9,13 +9,19 @@ import {
 } from '@/lib/db/collections';
 import { withTransaction } from '@/lib/db/client';
 import { logError } from '@/lib/logger';
-import { CreateMatchInput } from '@/lib/schemas/match';
+import {
+  CreateMatchInput,
+  UpdateMatchSettingsInput,
+  updateMatchSettingsSchema,
+  UpdateRoundInput,
+} from '@/lib/schemas/match';
+import { toGameType } from '@/lib/games/catalog';
 import { invitePlayersToMatch } from '@/lib/domain/matchInvites';
 import { buildRosterEntry } from '@/lib/domain/rosterEntry';
 import { computeMatchLeaderboard, LeaderboardEntry } from '@/lib/domain/ranking';
 import { notifyUsers } from '@/lib/notifications/create';
 import { notifyRoundScored } from '@/lib/notifications/roundScored';
-import { onMatchEnded, onRoundsChanged } from '@/lib/events/matchEvents';
+import { onMatchDeleted, onMatchEnded, onRoundsChanged } from '@/lib/events/matchEvents';
 import { computeWinForecast, WinForecast } from '@/lib/stats/winProbability';
 
 export class MatchServiceError extends Error {
@@ -469,6 +475,281 @@ export async function endMatch({
   await onMatchEnded(matchId).catch((err) => logError('end-match', err));
 
   return { matchId, status: 'ended', endedAt };
+}
+
+const ROUND_EDIT_LOG_LABEL = 'edit-round';
+const MATCH_DELETE_LOG_LABEL = 'delete-match';
+
+const AVERAGE_TIEBREAKER_FOR = {
+  'highest-first': 'higher-average',
+  'lowest-first': 'lower-average',
+} as const;
+
+const AVERAGE_TIEBREAKERS = new Set<string>(Object.values(AVERAGE_TIEBREAKER_FOR));
+
+function alignTiebreakers(
+  tiebreakers: string[],
+  rankPreference: keyof typeof AVERAGE_TIEBREAKER_FOR
+): string[] {
+  return tiebreakers.map((breaker) =>
+    AVERAGE_TIEBREAKERS.has(breaker) ? AVERAGE_TIEBREAKER_FOR[rankPreference] : breaker
+  );
+}
+
+export interface EditedRound {
+  matchId: string;
+  round: number;
+  scoreCount: number;
+  version: number;
+}
+
+export async function editRoundScores({
+  matchId,
+  userId,
+  round,
+  edit,
+}: {
+  matchId: string;
+  userId: string;
+  round: number;
+  edit: UpdateRoundInput;
+}): Promise<EditedRound> {
+  const match = await findMatchDocument(matchId);
+  if (match.creatorId !== userId) throw FORBIDDEN();
+
+  if (round > match.roundsPlayed) {
+    throw new MatchServiceError(404, 'ROUND_NOT_FOUND', 'Round does not exist');
+  }
+
+  const matchesCol = await getMatches();
+  const scoresCol = await getScores();
+
+  // Get existing scores for this round to maintain edit history
+  const existingScores = await scoresCol
+    .find({
+      matchId,
+      round,
+    })
+    .toArray();
+
+  const existingByPlayerId = new Map(
+    existingScores.map((s) => [s.playerId, s])
+  );
+
+  const { scores: scoreUpdates, dnfPlayerIds } = edit;
+  const droppedOutAtThisRound = match.roster
+    .filter((r) => r.status === 'dnf' && r.dnfAfterRound === round - 1)
+    .map((r) => r.userId);
+  const roundPlayerIds = new Set([...existingByPlayerId.keys(), ...droppedOutAtThisRound]);
+  const scoredPlayerIds = scoreUpdates.map((s) => s.playerId);
+  const submittedPlayerIds = [...scoredPlayerIds, ...dnfPlayerIds];
+
+  const coversEveryRoundPlayer =
+    submittedPlayerIds.length === roundPlayerIds.size &&
+    new Set(submittedPlayerIds).size === roundPlayerIds.size &&
+    submittedPlayerIds.every((id) => roundPlayerIds.has(id));
+
+  if (!coversEveryRoundPlayer) {
+    throw new MatchServiceError(
+      400,
+      'INCOMPLETE_SCORES',
+      'Each player in this round needs either a score or DNF'
+    );
+  }
+
+  const rejoiningPlayerIds = scoredPlayerIds.filter((id) => !existingByPlayerId.has(id));
+  const newlyDnfPlayerIds = dnfPlayerIds.filter((id) => existingByPlayerId.has(id));
+
+  if (rejoiningPlayerIds.length > 0 && round !== match.roundsPlayed) {
+    throw new MatchServiceError(400, 'DNF_UNDO_NOT_LATEST', 'A DNF can only be undone on the latest round');
+  }
+
+  // Update each score with edit history, and bump version, atomically
+  await withTransaction(async (session) => {
+    for (const playerId of newlyDnfPlayerIds) {
+      await scoresCol.deleteMany(
+        { matchId, playerId, round: { $gte: round } },
+        { session }
+      );
+      await matchesCol.updateOne(
+        { _id: new ObjectId(matchId), 'roster.userId': playerId },
+        {
+          $set: {
+            'roster.$.status': 'dnf',
+            'roster.$.dnfAfterRound': round - 1,
+          },
+        },
+        { session }
+      );
+    }
+
+    for (const playerId of rejoiningPlayerIds) {
+      await matchesCol.updateOne(
+        { _id: new ObjectId(matchId), 'roster.userId': playerId },
+        {
+          $set: {
+            'roster.$.status': 'active',
+            'roster.$.dnfAfterRound': null,
+          },
+        },
+        { session }
+      );
+    }
+
+    for (const scoreUpdate of scoreUpdates) {
+      const existing = existingByPlayerId.get(scoreUpdate.playerId);
+
+      if (!existing) {
+        await scoresCol.insertOne(
+          {
+            matchId,
+            round,
+            playerId: scoreUpdate.playerId,
+            value: scoreUpdate.value,
+            enteredBy: userId,
+            enteredAt: new Date(),
+            editHistory: [],
+          },
+          { session }
+        );
+      } else {
+        const editEntry = {
+          from: existing.value,
+          to: scoreUpdate.value,
+          at: new Date(),
+          by: userId,
+        };
+
+        await scoresCol.updateOne(
+          { _id: existing._id },
+          {
+            $set: {
+              value: scoreUpdate.value,
+              enteredAt: new Date(),
+            },
+            $push: {
+              editHistory: editEntry,
+            },
+          },
+          { session }
+        );
+      }
+    }
+
+    await matchesCol.updateOne(
+      { _id: new ObjectId(matchId) },
+      { $inc: { version: 1 } },
+      { session }
+    );
+  });
+
+  await notifyRoundScored({
+    match,
+    round,
+    scores: edit.scores,
+    scoredBy: userId,
+    edited: true,
+  }).catch((err) => logError(ROUND_EDIT_LOG_LABEL, err));
+
+  await onRoundsChanged(matchId).catch((err) => logError(ROUND_EDIT_LOG_LABEL, err));
+
+  return { matchId, round, scoreCount: edit.scores.length, version: match.version + 1 };
+}
+
+async function applyMatchSettings(
+  matchId: string,
+  match: Match,
+  settings: UpdateMatchSettingsInput
+): Promise<void> {
+  const rankingChanged = settings.rankPreference !== match.rankPreference;
+  const gameChanged =
+    settings.gameType !== toGameType(match.gameType) ||
+    settings.gameLabel !== (match.gameLabel ?? null);
+
+  const matchesCol = await getMatches();
+  await matchesCol.updateOne(
+    { _id: match._id },
+    {
+      $set: {
+        name: settings.name,
+        nameLower: settings.name.toLowerCase(),
+        rankPreference: settings.rankPreference,
+        gameType: settings.gameType,
+        gameLabel: settings.gameLabel,
+        targetRounds: settings.targetRounds,
+        ...(settings.deckCount ? { deckCount: settings.deckCount } : {}),
+        tiebreakers: alignTiebreakers(match.tiebreakers, settings.rankPreference),
+      },
+      $inc: { version: 1 },
+    }
+  );
+
+  if ((rankingChanged || gameChanged) && match.roundsPlayed > 0) {
+    await onRoundsChanged(matchId).catch((err) => logError('update-settings', err));
+  }
+}
+
+export async function updateMatchSettings({
+  matchId,
+  userId,
+  settings,
+}: {
+  matchId: string;
+  userId: string;
+  settings: UpdateMatchSettingsInput;
+}): Promise<UpdateMatchSettingsInput & { matchId: string; version: number }> {
+  const match = await findMatchDocument(matchId);
+  if (match.creatorId !== userId) throw FORBIDDEN();
+
+  await applyMatchSettings(matchId, match, settings);
+
+  return { matchId, ...settings, version: match.version + 1 };
+}
+
+export async function renameMatch({
+  matchId,
+  userId,
+  name,
+}: {
+  matchId: string;
+  userId: string;
+  name: string;
+}): Promise<{ matchId: string; name: string; version: number }> {
+  const match = await findMatchDocument(matchId);
+  if (match.creatorId !== userId) throw FORBIDDEN();
+
+  const settings = updateMatchSettingsSchema.parse({
+    name,
+    rankPreference: match.rankPreference,
+    gameType: toGameType(match.gameType),
+    gameLabel: match.gameLabel ?? undefined,
+    targetRounds: match.targetRounds ?? null,
+    deckCount: match.deckCount,
+  });
+  await applyMatchSettings(matchId, match, settings);
+
+  return { matchId, name: settings.name, version: match.version + 1 };
+}
+
+export async function deleteMatch({
+  matchId,
+  userId,
+}: {
+  matchId: string;
+  userId: string;
+}): Promise<{ matchId: string; deleted: true }> {
+  const match = await findMatchDocument(matchId);
+  if (match.creatorId !== userId) throw FORBIDDEN();
+
+  const matchesCol = await getMatches();
+  await matchesCol.updateOne(
+    { _id: new ObjectId(matchId) },
+    { $set: { deletedAt: new Date() }, $inc: { version: 1 } }
+  );
+
+  await onMatchDeleted().catch((err) => logError(MATCH_DELETE_LOG_LABEL, err));
+
+  return { matchId, deleted: true };
 }
 
 export async function getMatchStandings({

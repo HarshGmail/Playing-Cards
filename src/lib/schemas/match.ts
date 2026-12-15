@@ -44,9 +44,11 @@ export const createMatchSchema = z
     };
   });
 
+export const matchNameSchema = z.string().trim().min(3).max(50);
+
 export const updateMatchSettingsSchema = z
   .object({
-    name: z.string().trim().min(3).max(50),
+    name: matchNameSchema,
     rankPreference: z.enum(['highest-first', 'lowest-first']),
     gameType: z.enum(['least-count', 'other']),
     gameLabel: z.string().trim().max(50).optional(),
