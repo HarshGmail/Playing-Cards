@@ -29,23 +29,35 @@ interface PlayModeFieldProps {
   value: PlayMode;
   onChange: (mode: PlayMode) => void;
   labelClassName: string;
+  legend?: string;
+  disabledModes?: PlayMode[];
 }
 
-export default function PlayModeField({ value, onChange, labelClassName }: PlayModeFieldProps) {
+const DEFAULT_LEGEND = 'How are you playing?';
+
+export default function PlayModeField({
+  value,
+  onChange,
+  labelClassName,
+  legend = DEFAULT_LEGEND,
+  disabledModes = [],
+}: PlayModeFieldProps) {
   return (
     <fieldset>
-      <legend className={labelClassName}>How are you playing?</legend>
+      <legend className={labelClassName}>{legend}</legend>
       <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
         {PLAY_MODE_OPTIONS.map(({ mode, title, detail, Icon }) => {
           const active = value === mode;
+          const disabled = disabledModes.includes(mode);
           return (
             <button
               key={mode}
               type="button"
               role="radio"
               aria-checked={active}
+              disabled={disabled}
               onClick={() => onChange(mode)}
-              className={`flex items-start gap-3 rounded-lg border p-3 text-left transition ${
+              className={`flex items-start gap-3 rounded-lg border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 active
                   ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600 dark:border-blue-400 dark:bg-blue-900/30 dark:ring-blue-400'
                   : 'border-gray-300 bg-white hover:border-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-gray-500'
