@@ -58,18 +58,30 @@ describe('roundVerdictLine', () => {
     );
   });
 
-  it('words an against-the-odds win for the winner', () => {
-    const insight = insightFor({ winPct: [50, 30, 20], winnerSeat: 1, totals: [20, 5, 30] });
+  it('words an against-the-odds win for the winner and names the favourite', () => {
+    const insight = insightFor({ winPct: [73.2, 25.3, 1.5], winnerSeat: 1, totals: [20, 5, 30] });
     expect(roundVerdictLine({ insight, viewerSeat: 1, nameOfSeat })).toBe(
-      'Hard game: you won with only 30% chance.'
+      'Hard game: you won, but Ann was the favourite at 73.2%.'
     );
   });
 
-  it('names the winner of an against-the-odds win for other players', () => {
-    const insight = insightFor({ winPct: [50, 30, 20], winnerSeat: 1, totals: [20, 5, 30] });
-    expect(roundVerdictLine({ insight, viewerSeat: 0, nameOfSeat })).toBe(
-      'Hard game: Ben won with only 30% chance.'
+  it('names the winner and the favourite of an against-the-odds win for other players', () => {
+    const insight = insightFor({ winPct: [73.2, 25.3, 1.5], winnerSeat: 1, totals: [20, 5, 30] });
+    expect(roundVerdictLine({ insight, viewerSeat: 2, nameOfSeat })).toBe(
+      'Hard game: Ben won, but Ann was the favourite at 73.2%.'
     );
+  });
+
+  it('addresses the viewer when they were the favourite who lost', () => {
+    const insight = insightFor({ winPct: [73.2, 25.3, 1.5], winnerSeat: 1, totals: [20, 5, 30] });
+    expect(roundVerdictLine({ insight, viewerSeat: 0, nameOfSeat })).toBe(
+      'Hard game: Ben won, but you were the favourite at 73.2%.'
+    );
+  });
+
+  it('does not call a long-shot win expected', () => {
+    const insight = insightFor({ winPct: [73.2, 25.3, 1.5], winnerSeat: 1, totals: [20, 5, 30] });
+    expect(roundVerdictLine({ insight, viewerSeat: 1, nameOfSeat })).not.toContain('The odds went');
   });
 
   it('tells the player with the lowest total that the round went elsewhere', () => {

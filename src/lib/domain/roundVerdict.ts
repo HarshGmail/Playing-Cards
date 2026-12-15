@@ -1,6 +1,6 @@
 import type { SeatOdds } from './roundOdds';
 
-export type RoundVerdictKind = 'expected' | 'against-the-odds' | 'clutch' | 'lowest-but-lost';
+export type RoundVerdictKind = 'favourite-won' | 'against-the-odds' | 'clutch' | 'lowest-but-lost';
 
 export interface RoundVerdictInput {
   seats: SeatOdds[];
@@ -14,6 +14,8 @@ export interface RoundVerdict {
   winnerChancePct: number;
   fairSharePct: number;
   lowestChancePct: number;
+  favouriteSeat: number;
+  favouritePct: number;
   winnerHadLowestChance: boolean;
   lowestTotalSeat: number | null;
   winnerHadLowestTotal: boolean;
@@ -29,41 +31,43 @@ export function uniqueLowestSeat(values: number[]): number | null {
 
 function verdictKindOf({
   winnerSeat,
-  winnerChancePct,
-  fairSharePct,
   winnerHadLowestChance,
+  winnerHadHighestChance,
   lowestTotalSeat,
 }: {
   winnerSeat: number;
-  winnerChancePct: number;
-  fairSharePct: number;
   winnerHadLowestChance: boolean;
+  winnerHadHighestChance: boolean;
   lowestTotalSeat: number | null;
 }): RoundVerdictKind {
   if (winnerHadLowestChance) return 'clutch';
   if (lowestTotalSeat !== null && lowestTotalSeat !== winnerSeat) return 'lowest-but-lost';
-  if (winnerChancePct < fairSharePct) return 'against-the-odds';
-  return 'expected';
+  if (winnerHadHighestChance) return 'favourite-won';
+  return 'against-the-odds';
 }
 
 export function roundVerdict({ seats, winnerSeat, totalsAtShow }: RoundVerdictInput): RoundVerdict {
   const chances = seats.map((seat) => seat.winPct);
   const winnerChancePct = chances[winnerSeat];
-  const fairSharePct = PERCENT / seats.length;
+  const lowestChancePct = Math.min(...chances);
+  const favouritePct = Math.max(...chances);
+  const favouriteSeat = chances.indexOf(favouritePct);
   const winnerHadLowestChance = uniqueLowestSeat(chances) === winnerSeat;
+  const winnerHadHighestChance = winnerChancePct === favouritePct;
   const lowestTotalSeat = uniqueLowestSeat(totalsAtShow);
   return {
     kind: verdictKindOf({
       winnerSeat,
-      winnerChancePct,
-      fairSharePct,
       winnerHadLowestChance,
+      winnerHadHighestChance,
       lowestTotalSeat,
     }),
     winnerSeat,
     winnerChancePct,
-    fairSharePct,
-    lowestChancePct: Math.min(...chances),
+    fairSharePct: PERCENT / seats.length,
+    lowestChancePct,
+    favouriteSeat,
+    favouritePct,
     winnerHadLowestChance,
     lowestTotalSeat,
     winnerHadLowestTotal: lowestTotalSeat === winnerSeat,
