@@ -21,7 +21,7 @@ export interface RoundVerdict {
 
 const PERCENT = 100;
 
-function uniqueLowestSeat(values: number[]): number | null {
+export function uniqueLowestSeat(values: number[]): number | null {
   const lowest = Math.min(...values);
   const holders = values.flatMap((value, seat) => (value === lowest ? [seat] : []));
   return holders.length === 1 ? holders[0] : null;

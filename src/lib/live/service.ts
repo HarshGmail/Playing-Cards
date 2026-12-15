@@ -384,6 +384,24 @@ export async function playLiveMove(
   return viewOf(store, recorded, userId);
 }
 
+export async function annotateRevealedRound(
+  store: LiveGameStore,
+  { matchId, userId }: { matchId: string; userId: string },
+  annotate: (table: unknown) => unknown
+): Promise<LiveGameView<unknown>> {
+  const doc = await loadDoc(store, matchId);
+  if (!doc || !hasTable(doc.table)) return viewOf(store, doc, userId);
+  const annotated = annotate(doc.table);
+  if (annotated === doc.table) return viewOf(store, doc, userId);
+  const saved = await replaceDoc(store, matchId, doc.version, {
+    table: annotated,
+    dealCount: doc.dealCount,
+    roundRecorded: doc.roundRecorded,
+    demo: demoStateOf(doc),
+  });
+  return viewOf(store, saved, userId);
+}
+
 export async function cancelLiveRound(
   store: LiveGameStore,
   { matchId, userId, expectedVersion }: LiveRequest

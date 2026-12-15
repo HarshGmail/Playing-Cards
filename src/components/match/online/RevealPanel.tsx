@@ -9,6 +9,7 @@ import { sortShowdownHand, type ShowdownRank } from '@/lib/cards/showdownCards';
 import { WRONG_SHOW_PENALTY } from '@/lib/domain/showdownStats';
 import type { PlayersById, ShowdownReveal } from '@/types';
 import PlayingCard from './PlayingCard';
+import RoundInsight from './RoundInsight';
 
 const ROW_STAGGER_SECONDS = 0.35;
 const CARD_STAGGER_SECONDS = 0.07;
@@ -143,6 +144,15 @@ export default function RevealPanel({
             </h3>
             <p className="text-sm opacity-90">{verdict.detail}</p>
           </motion.div>
+
+          {reveal.insight && (
+            <RoundInsight
+              insight={reveal.insight}
+              seats={seats}
+              playersById={playersById}
+              viewerId={viewerId}
+            />
+          )}
 
           <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 lg:grid lg:grid-cols-2 lg:gap-x-6">
             {showerFirst(seats, reveal.showerId).map((playerId, rowIndex) => {
