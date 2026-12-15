@@ -111,7 +111,7 @@ export const DATASET_COLUMNS: Record<DatasetKey, ColumnDefinition[]> = {
     column(
       'luck',
       'decimal',
-      'Average over closed draws: actual minus expected total; negative is lucky'
+      'Average over closed draws: expected total minus actual total; positive is lucky, negative is unlucky'
     ),
     column('ideal_wins', 'integer', 'Deals won by an ideal Show'),
   ],

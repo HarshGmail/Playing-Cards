@@ -259,8 +259,8 @@ summed over the match's shown rounds.
   side effects are ignored, and reshuffles are not modelled.
 - Regret: the played option's expected total minus the lowest expected total among every legal
   option. A move is a best move when regret is at most 0.5.
-- Luck: over closed draws, the actual total after the move minus its expected total. Negative means
-  the draw was better than expected. Hindsight best totals use the real card drawn on that turn, and
+- Luck: over closed draws, the expected total minus the actual total after the move. Positive means
+  lucky (the draw was lower than expected), negative means unlucky. Hindsight best totals use the real card drawn on that turn, and
   are unknown for turns where the seat did not draw from the deck.
 - Rounds without `moves` (recorded before the move log existed) are skipped.
 

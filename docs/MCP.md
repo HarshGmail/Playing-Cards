@@ -280,7 +280,7 @@ Example, with illustrative values for a player with 12 rounds:
     "rounds_played": 12, "shows_called": 5, "correct_shows": 4, "wrong_shows": 1,
     "show_success_rate": 0.8, "avg_show_total": 9.4, "avg_show_lap": 3.2,
     "missed_winning_shows": 9, "ideal_show_wins": 3, "best_move_pct": 58.33,
-    "avg_regret": 2.1, "luck_on_deck_draws": -0.6, "open_pile_draws": 14, "deck_draws": 21,
+    "avg_regret": 2.1, "luck_on_deck_draws": 0.6, "open_pile_draws": 14, "deck_draws": 21,
     "avg_regret_open_draws": 0.8, "avg_regret_closed_draws": 3.4
   },
   "sample": null,
@@ -304,7 +304,7 @@ Example, with illustrative values for a player with 12 rounds:
 
 Reading the example: the player called Show five times, four correctly. Nine turns were lowest-hand turns without a Show, so the weakness line points at that. The worst move gave away 7 points against the best legal move, and the drill-down hints name the calls that show the full deal.
 
-Regret is measured in points against the best legal move, with the unknown deck card valued at the average of the cards still unseen. Luck is the average points the deck draws added against that expectation, so a negative number means the draws were kind. `avg_regret` and `best_move_pct` cover put-downs only; a Show is not a put-down.
+Regret is measured in points against the best legal move, with the unknown deck card valued at the average of the cards still unseen. Luck is the average of expected total minus actual total over deck draws, so a positive number means the draws were lower than expected (lucky) and a negative number means they were higher (unlucky). `avg_regret` and `best_move_pct` cover put-downs only; a Show is not a put-down.
 
 ## Privacy
 

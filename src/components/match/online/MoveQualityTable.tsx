@@ -4,13 +4,13 @@ import PlayerNameLink from '@/components/common/PlayerNameLink';
 import type { PlayerMoveQuality } from '@/lib/domain/moveQuality';
 import {
   EMPTY_VALUE_TEXT,
+  LUCK_METER_TITLE,
   formatBestMovePct,
   formatLuck,
 } from '@/lib/domain/moveQualityStandings';
 import type { PlayersById } from '@/types';
 
 const UNKNOWN_PLAYER_NAME = 'Player';
-const LUCK_TITLE = 'Negative means the closed draws beat the expected card';
 const EXPLANATION_COPY =
   'Best move = lowest expected hand total from what that player could see; unknown deck cards are averaged.';
 const HEADER_CLASS = 'px-2 py-1 text-left text-xs font-medium text-gray-500 dark:text-gray-400';
@@ -45,7 +45,7 @@ export default function MoveQualityTable({
               <th className={NUMERIC_HEADER_CLASS}>Best move</th>
               <th className={NUMERIC_HEADER_CLASS}>Avg regret</th>
               <th className={NUMERIC_HEADER_CLASS}>Missed wins</th>
-              <th className={NUMERIC_HEADER_CLASS} title={LUCK_TITLE}>
+              <th className={NUMERIC_HEADER_CLASS} title={LUCK_METER_TITLE}>
                 Luck
               </th>
               {showIdealWins && <th className={NUMERIC_HEADER_CLASS}>Ideal wins</th>}

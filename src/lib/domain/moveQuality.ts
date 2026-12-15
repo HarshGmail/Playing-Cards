@@ -502,7 +502,7 @@ function tallyOf(valuation: PutDownValuation): MoveTally {
     bestMoves: isBestMove(valuation.regret) ? 1 : 0,
     regretTotal: valuation.regret,
     closedDraws: drewFromDeck ? 1 : 0,
-    luckTotal: drewFromDeck ? valuation.turn.state.total - valuation.played.expectedTotal : 0,
+    luckTotal: drewFromDeck ? valuation.played.expectedTotal - valuation.turn.state.total : 0,
     missedWinningShows: 0,
   };
 }
