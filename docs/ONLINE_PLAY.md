@@ -297,9 +297,11 @@ policy, not an exact probability.
     its put-down did not match the open card.
 - **Verdict (`roundVerdict`).** Checked in this order: `clutch` when the winner is the only seat
   with the lowest chance; `lowest-but-lost` when the only seat with the lowest total at Show is not
-  the winner; `against-the-odds` when the winner's chance is below the fair share (100 divided by
-  the seat count); otherwise `expected`. A scored round's winner is the seat with the strictly
-  lowest total at Show, so `lowest-but-lost` only fires for a winner passed in from elsewhere.
+  the winner; `favourite-won` when the winner has the highest chance (every seat tied for the
+  highest counts, and `favouriteSeat` is the first of them); otherwise `against-the-odds`, which
+  names the favourite (`favouriteSeat`, `favouritePct`). A scored round's winner is the seat with
+  the strictly lowest total at Show, so `lowest-but-lost` only fires for a winner passed in from
+  elsewhere. `fairSharePct` (100 divided by the seat count) is returned for display only.
 
 When a Show is recorded, `showOnline` (`src/lib/matches/onlineShowdown.ts`) computes these three
 pieces once from the stored deck and attaches them as `reveal.insight` (win chance per seat, luck
