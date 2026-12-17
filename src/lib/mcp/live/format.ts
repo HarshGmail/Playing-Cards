@@ -58,6 +58,7 @@ export function liveViewContent(
     version: view.version,
     phase: view.phase,
     round_recorded: view.roundRecorded,
+    spectators_see_hands: view.spectatorsSeeHands,
     your_turn: turnPlayerIdOf(view.table) === viewerId,
     players,
     demo: view.demo,

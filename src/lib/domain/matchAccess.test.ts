@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isFriendOfParticipant, isMatchParticipant, isVisibleToViewer } from './matchAccess';
+import { isDesignatedSpectator, isFriendOfParticipant, isMatchParticipant, isVisibleToViewer } from './matchAccess';
 
 const match = {
   creatorId: 'creator',
@@ -8,6 +8,13 @@ const match = {
 };
 
 describe('match access', () => {
+  it('tells a designated spectator apart from the creator, a player and a stranger', () => {
+    expect(isDesignatedSpectator(match, 'watcher')).toBe(true);
+    expect(isDesignatedSpectator(match, 'player')).toBe(false);
+    expect(isDesignatedSpectator(match, 'creator')).toBe(false);
+    expect(isDesignatedSpectator(match, 'stranger')).toBe(false);
+  });
+
   it('lets the creator, players and spectators in', () => {
     for (const userId of ['creator', 'player', 'watcher']) expect(isMatchParticipant(match, userId)).toBe(true);
     expect(isMatchParticipant(match, 'stranger')).toBe(false);

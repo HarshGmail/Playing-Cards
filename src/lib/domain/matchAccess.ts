@@ -2,11 +2,19 @@ import type { Match } from '@/lib/db/collections';
 
 export type MatchAccessFields = Pick<Match, 'creatorId' | 'roster' | 'spectators'>;
 
+export function spectatorsSeeHandsOf(match: { spectatorsSeeHands?: boolean }): boolean {
+  return match.spectatorsSeeHands === true;
+}
+
+export function isDesignatedSpectator(match: Pick<MatchAccessFields, 'spectators'>, userId: string): boolean {
+  return (match.spectators ?? []).some((spectator) => spectator.userId === userId);
+}
+
 export function isMatchParticipant(match: MatchAccessFields, userId: string): boolean {
   return (
     match.creatorId === userId ||
     match.roster.some((entry) => entry.userId === userId) ||
-    (match.spectators ?? []).some((spectator) => spectator.userId === userId)
+    isDesignatedSpectator(match, userId)
   );
 }
 

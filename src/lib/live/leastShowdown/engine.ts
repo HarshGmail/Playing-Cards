@@ -9,6 +9,7 @@ import {
   roundScoresFromReveal,
   startRound as startShowdownRound,
   tableViewForPlayer,
+  tableViewForSpectator,
   type OnlineTableView,
   type ShowdownTable,
 } from '@/lib/domain/onlineShowdown';
@@ -22,6 +23,7 @@ import {
 import { leastShowdownCandidates } from './candidates';
 import { leastShowdownDemoScenario } from './demoScenario';
 import { LEAST_SHOWDOWN_LIVE_OPTIONS } from './options';
+import { upcomingCardsOf } from '../spectatorView';
 
 export const leastShowdownActionSchema = z.discriminatedUnion('type', [
   z.object({
@@ -88,6 +90,10 @@ export const leastShowdownEngine: LiveGameEngine<
   options: LEAST_SHOWDOWN_LIVE_OPTIONS,
   actionSchema: leastShowdownActionSchema,
   startRound: startShowdown,
+  viewForSpectator: (table) => ({
+    ...tableViewForSpectator(table),
+    upcomingCards: upcomingCardsOf(table.closedDeck),
+  }),
   applyAction(table, playerId, action, randomBelow) {
     return translatingDomainErrors(() =>
       action.type === 'show'

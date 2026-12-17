@@ -86,11 +86,54 @@ variant built with `createUnoEngine`) provide it. Engines without it expose no l
 
 - A seated player gets their own hand and public state.
 - A spectator, or any viewer not seated, passes `null`. They get no hand and no `canX` flags that
-  imply one. Use `null` and never a made-up id.
+  imply one. Use `null` and never a made-up id. A designated spectator instead gets the spectator
+  view (see Spectator view below).
 - Never send the shuffled deck, the closed pile order, or another player's hand while the round is
-  live. Reveal hands only in the round-over view, where revealing is the point.
+  live, except in the spectator view, which a designated spectator gets only when the match allows
+  it (see Spectator view below). Reveal hands only in the round-over
+  view, where revealing is the point.
 - Coach cards are filtered per viewer by the service, so a step with `forPlayer` reaches only that
   player.
+
+## Spectator view
+
+Spectators see hands only when the match allows it. A designated spectator, a user in the match's
+`spectators` list, gets the spectator view when the match's `spectatorsSeeHands` setting is on. It is
+off by default, and only the creator can change it, through `PATCH /api/matches/[id]/settings`. The
+setting is off for everyone else, and it changes nothing for the players.
+
+- Who gets it: `chooseViewKind` in `src/lib/live/spectatorView.ts` gives the spectator view only when
+  `isDesignatedSpectator(match, userId)` (`src/lib/domain/matchAccess.ts`) and `spectatorsSeeHands` are
+  both true. Everyone else gets `viewForPlayer` as before. The creator gets it only if they are also
+  listed as a spectator. A seated player who is also listed gets it too, and cannot act (see below).
+- Everyone sees the setting: every live view carries `spectatorsSeeHands` at the top level, next to
+  `version` and `phase`, so every client at the table can say that spectators can see every hand.
+- Turning it on or off: a settings save that sets the flag also moves the live table's version
+  (`refreshLiveTableVersion` in `src/lib/live/refreshTable.ts`), so the next poll from every viewer
+  returns the new view, even when the table has not moved.
+- What they get: `engine.viewForSpectator(table)`, which is `viewForPlayer(table, null)` plus two
+  spectator-only fields:
+  - `allHands`, a map from each seat to its hand as compact codes, the same codes a seat sees for its
+    own hand. For UNO Flip, `allHands` holds the active face, and `seats[].visibleFaces` keeps the
+    inactive faces that every seat already sees.
+  - `upcomingCards`, the next `UPCOMING_DECK_CARDS` (5) cards of the closed deck, as compact codes, in
+    the order they will be drawn. For UNO Flip these are active faces.
+  For UNO Liar's, `openFaceDown` is `{ claimedCode, actualCode }` for a face-down open card, and `null`
+  when the open card is face up. `openCard` still shows the claim, so the claim and the real card
+  stay apart.
+- What stays hidden: the rest of the closed deck, in order and in content. Only its count appears.
+  Players never get `allHands`, `upcomingCards` or `openFaceDown`. For Flip, the draw-pile top that
+  every seat already sees stays as it is.
+- No action: the spectator's view grants no `canX` flags, and `playLiveMove` refuses a designated
+  spectator with `403 FORBIDDEN` before the engine runs. That covers the `/live` and `/online`
+  routes and MCP `live_act`. Engines also refuse a viewer who is not seated.
+- Polling: the spectator view uses the same `?v=` check. An unchanged version answers
+  `{ unchanged: true }`, and a moved version sends the full view for that viewer.
+- Limit: adding or removing a spectator does not move the table version. The change reaches a
+  spectator who is already polling on the next table change or page load.
+- Access: the access check does not change. A viewer who may not watch the match still gets the same
+  not-found or forbidden answer. Only a viewer who passes it gets a spectator view.
+- Supported: Least Showdown, Least Count, and every UNO variant (classic, No Mercy, Liar's, Flip).
 
 ## Shared document and route
 

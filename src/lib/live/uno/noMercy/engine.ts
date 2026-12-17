@@ -8,7 +8,7 @@ import { noMercyRoundScores } from './scoring';
 import { noMercyActionSchema } from './schema';
 import { startNoMercyRound } from './start';
 import type { NoMercyTable } from './types';
-import { viewForNoMercyPlayer } from './view';
+import { viewForNoMercyPlayer, viewForNoMercySpectator } from './view';
 
 export const unoNoMercyEngine: LiveGameEngine<NoMercyTable, UnoAction, UnoTableView> = {
   key: 'uno-no-mercy',
@@ -17,6 +17,7 @@ export const unoNoMercyEngine: LiveGameEngine<NoMercyTable, UnoAction, UnoTableV
   startRound: startNoMercyRound,
   applyAction: applyNoMercyAction,
   viewForPlayer: viewForNoMercyPlayer,
+  viewForSpectator: viewForNoMercySpectator,
   isRoundOver: (table) => table.winnerId !== null,
   roundScores: noMercyRoundScores,
   activeCoachTriggers: coachTriggersOf,

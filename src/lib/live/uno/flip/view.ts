@@ -1,6 +1,7 @@
+import type { LiveSpectatorView } from '../../engine';
 import { visibleFaceOf } from '../core/faces';
 import { handOf, sideOf } from '../core/table';
-import { viewForUnoPlayer } from '../core/view';
+import { unoSpectatorExtrasOf, viewForUnoPlayer } from '../core/view';
 import type { UnoSeatView, UnoTable, UnoTableView } from '../core/types';
 import { unoFlipRules } from './rules';
 
@@ -28,4 +29,8 @@ export function viewForFlipPlayer(table: UnoTable, viewerId: string | null): Uno
     })),
     drawPileTop: table.drawPile.length > 0 ? visibleFaceOf(table.drawPile[0], side) : null,
   };
+}
+
+export function viewForFlipSpectator(table: UnoTable): LiveSpectatorView<UnoFlipTableView> {
+  return { ...viewForFlipPlayer(table, null), ...unoSpectatorExtrasOf(table) };
 }

@@ -4,9 +4,12 @@ import { requireAuth } from '@/lib/api/auth';
 import { success, notFound, error, validationError } from '@/lib/api/respond';
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { updateMatchSettingsSchema } from '@/lib/schemas/match';
+import { refreshLiveTableVersion } from '@/lib/live/refreshTable';
 import { MatchServiceError, updateMatchSettings } from '@/lib/matches/service';
 
 export const dynamic = 'force-dynamic';
+
+const SPECTATOR_VIEW_LOG_LABEL = 'match-settings-spectator-view';
 
 export async function PATCH(
   request: NextRequest,
@@ -45,6 +48,9 @@ export async function PATCH(
       userId,
       settings: parsed.data,
     });
+    if (parsed.data.spectatorsSeeHands !== undefined) {
+      await refreshLiveTableVersion(params.id).catch((err) => logError(SPECTATOR_VIEW_LOG_LABEL, err));
+    }
 
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success(saved);

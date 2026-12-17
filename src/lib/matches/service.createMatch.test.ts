@@ -51,6 +51,18 @@ function input(overrides: Record<string, unknown> = {}) {
   });
 }
 
+describe('createMatch spectator default', () => {
+  it('starts a match with the spectators-see-hands setting off', async () => {
+    insertOne.mockReset().mockResolvedValue({ insertedId: new ObjectId() });
+    invitePlayersToMatch.mockReset().mockResolvedValue([]);
+    notifyUsers.mockReset().mockResolvedValue(undefined);
+
+    await createMatch(CREATOR.toString(), input({ spectatorIds: [SPECTATOR.toString()] }));
+
+    expect(insertOne.mock.calls[0][0]).toMatchObject({ spectatorsSeeHands: false });
+  });
+});
+
 describe('createMatch', () => {
   beforeEach(() => {
     insertOne.mockReset().mockResolvedValue({ insertedId: new ObjectId() });

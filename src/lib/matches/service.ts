@@ -230,6 +230,7 @@ export async function createMatch(
     gameLabel: input.gameLabel,
     targetRounds: input.targetRounds,
     ...(input.playMode === 'online' ? { playMode: input.playMode, deckCount: input.deckCount } : {}),
+    spectatorsSeeHands: false,
     status: 'active',
     deletedAt: null,
     tiebreakers: input.tiebreakers,
@@ -678,6 +679,9 @@ async function applyMatchSettings(
         gameLabel: settings.gameLabel,
         targetRounds: settings.targetRounds,
         ...(settings.deckCount ? { deckCount: settings.deckCount } : {}),
+        ...(settings.spectatorsSeeHands !== undefined
+          ? { spectatorsSeeHands: settings.spectatorsSeeHands }
+          : {}),
         tiebreakers: alignTiebreakers(match.tiebreakers, settings.rankPreference),
       },
       $inc: { version: 1 },

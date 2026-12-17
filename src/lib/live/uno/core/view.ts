@@ -1,3 +1,5 @@
+import type { LiveSpectatorView } from '../../engine';
+import { seatHandsOf, upcomingCardsOf } from '../../spectatorView';
 import { parseUnoCard, type UnoCard } from './cards';
 import { activeCodeOf, activeHandOf, currentPlayerId, handOf, openCardOf, sideOf } from './table';
 import type {
@@ -94,4 +96,19 @@ export function viewForUnoPlayer(
       : null,
     lastEvent: table.lastEvent,
   };
+}
+
+export function unoAllHandsOf(table: UnoTable): Record<string, string[]> {
+  return seatHandsOf(table.seats, (playerId) => activeHandOf(table, playerId));
+}
+
+export function unoSpectatorExtrasOf(table: UnoTable): Pick<LiveSpectatorView<UnoTableView>, 'allHands' | 'upcomingCards'> {
+  return {
+    allHands: unoAllHandsOf(table),
+    upcomingCards: upcomingCardsOf(table.drawPile).map((code) => activeCodeOf(table, code)),
+  };
+}
+
+export function viewForUnoSpectator(rules: UnoVariantRules, table: UnoTable): LiveSpectatorView<UnoTableView> {
+  return { ...viewForUnoPlayer(rules, table, null), ...unoSpectatorExtrasOf(table) };
 }

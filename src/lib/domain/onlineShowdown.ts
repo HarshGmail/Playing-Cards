@@ -651,6 +651,19 @@ export function tableViewForPlayer(
   };
 }
 
+export type OnlineSpectatorTableView = OnlineTableView & {
+  allHands: Record<string, ShowdownCardCode[]>;
+};
+
+export function tableViewForSpectator(table: ShowdownTable): OnlineSpectatorTableView {
+  return {
+    ...tableViewForPlayer(table, null),
+    allHands: Object.fromEntries(
+      table.seats.map((playerId) => [playerId, [...(table.hands[playerId] ?? [])]])
+    ),
+  };
+}
+
 export function viewForPlayer(snapshot: OnlineGameSnapshot, viewerId: string): OnlineShowdownView {
   const { table } = snapshot;
   const phase = phaseOf(table);

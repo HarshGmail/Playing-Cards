@@ -108,7 +108,7 @@ function canPlayOnline(store: LiveGameStore | null): boolean {
 export const liveMcpTools = {
   live_view: defineTool({
     description:
-      'Show a live table from your seat: your hand, the open cards, scores, phase and whose turn it is. Returns compact JSON or CSV, whichever is shorter. Other players hands stay hidden.',
+      'Show a live table from your seat: your hand, the open cards, scores, phase and whose turn it is. Returns compact JSON or CSV, whichever is shorter. Other players hands stay hidden. A designated spectator of a match that allows spectators to see hands gets every seat hand under table.allHands and the next closed cards under table.upcomingCards.',
     inputSchema: {
       match_id: matchIdParam,
     },
