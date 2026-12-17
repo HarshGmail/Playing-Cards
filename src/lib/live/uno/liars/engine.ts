@@ -10,7 +10,7 @@ import { liarsActionSchema } from './schema';
 import { startLiarsRound } from './start';
 import { isLiarsRoundOver } from './state';
 import type { LiarsAction, LiarsTable, LiarsTableView } from './types';
-import { viewForLiarsPlayer } from './view';
+import { viewForLiarsPlayer, viewForLiarsSpectator } from './view';
 
 export function liarsHandPoints(codes: readonly string[]): number {
   return codes.reduce((total, code) => {
@@ -37,6 +37,7 @@ export const liarsEngine: LiveGameEngine<LiarsTable, LiarsAction, LiarsTableView
   startRound: startLiarsRound,
   applyAction: applyLiarsAction,
   viewForPlayer: viewForLiarsPlayer,
+  viewForSpectator: viewForLiarsSpectator,
   isRoundOver: isLiarsRoundOver,
   roundScores: liarsRoundScores,
   activeCoachTriggers: coachTriggersOf,

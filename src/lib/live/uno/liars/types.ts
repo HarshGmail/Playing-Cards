@@ -1,3 +1,4 @@
+import type { LiveSpectatorView } from '../../engine';
 import type { UnoColour } from '../core/cards';
 import type { UnoDirection, UnoOptionsView, UnoTable, UnoTableView } from '../core/types';
 
@@ -88,3 +89,12 @@ export interface LiarsTableView extends Omit<UnoTableView, 'options'> {
   reveal: LiarsReveal | null;
   wildChallenge: LiarsWildChallengeView | null;
 }
+
+export interface LiarsFaceDownView {
+  claimedCode: string;
+  actualCode: string;
+}
+
+export type LiarsSpectatorView = LiveSpectatorView<LiarsTableView> & {
+  openFaceDown: LiarsFaceDownView | null;
+};

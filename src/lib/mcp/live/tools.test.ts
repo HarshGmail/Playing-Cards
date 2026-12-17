@@ -213,6 +213,33 @@ describe('seating and visibility', () => {
     for (const code of ownCodes) expect(view).toContain(code);
     for (const code of otherCodes) expect(view).not.toContain(code);
   });
+
+  it('shows a designated spectator every seat hand and the next five deck cards while the setting is on', async () => {
+    seedMatch({ spectators: [{ userId: DANA, userName: 'dana' }], spectatorsSeeHands: true });
+    const table = seedTable();
+
+    const view = (await liveMcpTools.live_view.handler(context(DANA), { match_id: MATCH_ID })) as string;
+
+    expect(view).toContain('allHands');
+    expect(view).toContain('upcomingCards');
+    expect(view).toContain('spectators_see_hands');
+    for (const seat of SHOWDOWN_SEATS) {
+      for (const code of table.hands[seat]) expect(view).toContain(code);
+    }
+    for (const code of table.closedDeck.slice(0, 5)) expect(view).toContain(code);
+    expect(view).not.toContain('closedDeck');
+  });
+
+  it('keeps a designated spectator on the player view while the setting is off', async () => {
+    seedMatch({ spectators: [{ userId: DANA, userName: 'dana' }] });
+    seedTable();
+
+    const view = (await liveMcpTools.live_view.handler(context(DANA), { match_id: MATCH_ID })) as string;
+
+    expect(view).not.toContain('allHands');
+    expect(view).not.toContain('upcomingCards');
+    expect(view).toContain('spectators_see_hands');
+  });
 });
 
 describe('live_legal_actions and live_act', () => {

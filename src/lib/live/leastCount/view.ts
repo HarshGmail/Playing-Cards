@@ -1,3 +1,5 @@
+import type { LiveSpectatorView } from '../engine';
+import { seatHandsOf, upcomingCardsOf } from '../spectatorView';
 import {
   canShowNow,
   isClosedDrawAvailable,
@@ -55,5 +57,13 @@ export function viewLeastCountTable(
     canShow: myTurn && canShowNow(table),
     lastEvent: table.lastEvent,
     reveal: table.reveal,
+  };
+}
+
+export function viewLeastCountSpectator(table: LeastCountTable): LiveSpectatorView<LeastCountTableView> {
+  return {
+    ...viewLeastCountTable(table, null),
+    allHands: seatHandsOf(table.seats, (playerId) => table.hands[playerId]),
+    upcomingCards: upcomingCardsOf(table.closedDeck),
   };
 }

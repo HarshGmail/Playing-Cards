@@ -54,6 +54,7 @@ export const updateMatchSettingsSchema = z
     gameLabel: z.string().trim().max(50).optional(),
     targetRounds: targetRoundsSchema.optional().default(null),
     deckCount: deckCountSchema.optional(),
+    spectatorsSeeHands: z.boolean().optional(),
   })
   .refine((data) => data.gameType !== 'other' || !!data.gameLabel, {
     message: 'Name the game you are playing',

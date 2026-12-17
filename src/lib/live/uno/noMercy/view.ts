@@ -1,7 +1,9 @@
+import type { LiveSpectatorView } from '../../engine';
 import { parseUnoCard, type UnoCard } from '../core/cards';
 import { matchesOpenCard } from '../core/matching';
 import { currentPlayerId, handOf, openCardOf } from '../core/table';
 import type { UnoOptionsView, UnoTableView } from '../core/types';
+import { unoSpectatorExtrasOf } from '../core/view';
 import { drawValueOf, drawValueOfKind } from './rules';
 import { isEliminated } from './seats';
 import type { NoMercyTable } from './types';
@@ -85,4 +87,8 @@ export function viewForNoMercyPlayer(table: NoMercyTable, viewerId: string | nul
     revealedHands: over ? revealedHandsOf(table) : null,
     lastEvent: table.lastEvent,
   };
+}
+
+export function viewForNoMercySpectator(table: NoMercyTable): LiveSpectatorView<UnoTableView> {
+  return { ...viewForNoMercyPlayer(table, null), ...unoSpectatorExtrasOf(table) };
 }

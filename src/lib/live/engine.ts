@@ -61,12 +61,20 @@ export interface LiveGameEngine<TTable, TAction, TView> {
   startRound(input: LiveRoundStart): TTable;
   applyAction(table: TTable, playerId: string, action: TAction, randomBelow: RandomBelow): TTable;
   viewForPlayer(table: TTable, viewerId: string | null): TView;
+  viewForSpectator?(table: TTable): LiveSpectatorView<TView>;
   isRoundOver(table: TTable): boolean;
   roundScores(table: TTable): LiveRoundScores | null;
   activeCoachTriggers?(table: TTable): LiveCoachTrigger[];
   demoScenario?(playerIds: string[]): LiveDemoScenario | null;
   candidateActions?(table: TTable, viewerId: string): TAction[];
 }
+
+export type LiveSpectatorHands = Record<string, string[]>;
+
+export type LiveSpectatorView<TView> = TView & {
+  allHands: LiveSpectatorHands;
+  upcomingCards: string[];
+};
 
 export type AnyLiveGameEngine = LiveGameEngine<unknown, unknown, unknown>;
 
@@ -90,6 +98,7 @@ export interface LiveGameView<TView> {
   version: number;
   phase: LivePhase;
   roundRecorded: boolean;
+  spectatorsSeeHands: boolean;
   table: TView | null;
   demo: LiveDemoView;
 }

@@ -1,9 +1,12 @@
 import { currentPlayerId, handOf } from '../core/table';
 import type { UnoOptionsView } from '../core/types';
+import { unoSpectatorExtrasOf } from '../core/view';
 import { isLiarsCardCode } from './cards';
 import { isPlayableNow, isLiarsRoundOver } from './state';
 import type {
+  LiarsFaceDownView,
   LiarsOptionsView,
+  LiarsSpectatorView,
   LiarsTable,
   LiarsTableView,
   LiarsWildChallengeView,
@@ -111,5 +114,21 @@ export function viewForLiarsPlayer(table: LiarsTable, viewerId: string | null): 
       : null,
     reveal: table.reveal,
     wildChallenge: wildChallengeView(table),
+  };
+}
+
+function faceDownOf(table: LiarsTable): LiarsFaceDownView | null {
+  if (!table.openHidden) return null;
+  return {
+    claimedCode: table.openFace,
+    actualCode: table.discardPile[table.discardPile.length - 1],
+  };
+}
+
+export function viewForLiarsSpectator(table: LiarsTable): LiarsSpectatorView {
+  return {
+    ...viewForLiarsPlayer(table, null),
+    ...unoSpectatorExtrasOf(table),
+    openFaceDown: faceDownOf(table),
   };
 }

@@ -4,7 +4,7 @@ import { leastCountDemoScenario } from './demoScenario';
 import { startLeastCountRound } from './deal';
 import { applyLeastCountMove, leastCountMoveSchema, type LeastCountMove } from './moves';
 import { LEAST_COUNT_LIVE_OPTIONS } from './options';
-import { viewLeastCountTable } from './view';
+import { viewLeastCountSpectator, viewLeastCountTable } from './view';
 import type { LeastCountTable, LeastCountTableView } from './table';
 
 export const leastCountEngine: LiveGameEngine<
@@ -18,6 +18,7 @@ export const leastCountEngine: LiveGameEngine<
   startRound: startLeastCountRound,
   applyAction: applyLeastCountMove,
   viewForPlayer: viewLeastCountTable,
+  viewForSpectator: viewLeastCountSpectator,
   isRoundOver: (table) => table.reveal !== null,
   roundScores(table) {
     if (!table.reveal) return null;

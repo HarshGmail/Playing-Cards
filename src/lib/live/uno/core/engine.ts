@@ -10,7 +10,7 @@ import type { UnoSide } from './faces';
 import { activeCardsOf, sideOf } from './table';
 import { unoActionSchema } from './schema';
 import { startUnoRound } from './start';
-import { viewForUnoPlayer } from './view';
+import { viewForUnoSpectator, viewForUnoPlayer } from './view';
 import type { UnoAction, UnoTable, UnoTableView, UnoVariantRules } from './types';
 
 export function coachTriggersOf(table: UnoTable): LiveCoachTrigger[] {
@@ -53,6 +53,7 @@ export function createUnoEngine(
     applyAction: (table, playerId, action, randomBelow) =>
       applyUnoAction(rules, table, playerId, action, randomBelow),
     viewForPlayer: (table, viewerId) => viewForUnoPlayer(rules, table, viewerId),
+    viewForSpectator: (table) => viewForUnoSpectator(rules, table),
     isRoundOver: (table) => table.winnerId !== null,
     roundScores: (table) => roundScoresFor(rules, table),
     activeCoachTriggers: coachTriggersOf,

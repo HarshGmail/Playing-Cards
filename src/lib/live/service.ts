@@ -1,7 +1,7 @@
 import { MongoServerError, ObjectId, type Collection } from 'mongodb';
 import { canWatchMatch } from '@/lib/api/viewableMatch';
 import { secureRandomBelow } from '@/lib/cards/secureShuffle';
-import { isMatchParticipant } from '@/lib/domain/matchAccess';
+import { isDesignatedSpectator, isMatchParticipant, spectatorsSeeHandsOf } from '@/lib/domain/matchAccess';
 import { getMatches, type LiveGameDoc, type Match } from '@/lib/db/collections';
 import { deckCountOf, isOnlinePlay, liveGameKeyFor } from '@/lib/games/playMode';
 import { logError } from '@/lib/logger';
@@ -25,6 +25,7 @@ import {
   startedDemoState,
   type LiveDemoState,
 } from './demo';
+import { tableViewFor, type LiveViewer } from './spectatorView';
 
 export interface LiveRoundEnded {
   matchId: string;
@@ -148,6 +149,37 @@ function assertHost(match: Match, userId: string) {
   if (match.creatorId !== userId) throw FORBIDDEN();
 }
 
+function assertCanAct(match: Match, userId: string) {
+  if (isDesignatedSpectator(match, userId)) throw FORBIDDEN();
+}
+
+function viewerFor(match: Match, userId: string): LiveViewer {
+  return {
+    userId,
+    isDesignatedSpectator: isDesignatedSpectator(match, userId),
+    spectatorsSeeHands: spectatorsSeeHandsOf(match),
+  };
+}
+
+export async function bumpLiveGameVersion(store: LiveGameStore, matchId: string): Promise<void> {
+  const games = await store.collection();
+  await games.updateOne(
+    { _id: matchId },
+    {
+      $inc: { version: 1 },
+      $set: { updatedAt: new Date() },
+      $setOnInsert: {
+        matchId,
+        gameKey: store.engine.key,
+        dealCount: 0,
+        table: null,
+        roundRecorded: false,
+      },
+    },
+    { upsert: true }
+  );
+}
+
 function assertExpectedVersion(doc: LiveGameDoc | null, expectedVersion: number) {
   if (versionOf(doc) !== expectedVersion) throw STALE();
 }
@@ -225,24 +257,36 @@ function clientRoundIdFor(matchId: string, dealCount: number): string {
   return `${CLIENT_ROUND_ID_PREFIX}-${matchId}-${dealCount}`;
 }
 
-function viewOf(store: LiveGameStore, doc: LiveGameDoc | null, viewerId: string | null): LiveGameView<unknown> {
+function viewOf(store: LiveGameStore, doc: LiveGameDoc | null, viewer: LiveViewer): LiveGameView<unknown> {
   const table = doc?.table ?? null;
   const demo = demoStateOf(doc);
   return {
     version: versionOf(doc),
     phase: phaseOf(store.engine, table),
     roundRecorded: doc?.roundRecorded ?? false,
-    table: hasTable(table) ? store.engine.viewForPlayer(table, viewerId) : null,
+    spectatorsSeeHands: viewer.spectatorsSeeHands,
+    table: hasTable(table) ? tableViewFor(store.engine, table, viewer) : null,
     demo: {
       offered: isDemoOfferedFor(store, doc),
       round: demo.round,
-      coach: coachCardFor(demo, coachTriggersFor(store.engine, table), viewerId),
+      coach: coachCardFor(demo, coachTriggersFor(store.engine, table), viewer.userId),
     },
   };
 }
 
 async function assertCanWatch(match: Match, userId: string) {
   if (!(await canWatchMatch(match, userId))) throw FORBIDDEN();
+}
+
+async function watcherViewOf(
+  store: LiveGameStore,
+  matchId: string,
+  userId: string,
+  doc: LiveGameDoc | null
+): Promise<LiveGameView<unknown>> {
+  const match = await loadMatch(matchId);
+  await assertCanWatch(match, userId);
+  return viewOf(store, doc, viewerFor(match, userId));
 }
 
 export async function pollLiveGame(
@@ -254,11 +298,9 @@ export async function pollLiveGame(
   if (knownVersion !== null) {
     const changed = await games.findOne({ _id: matchId, version: { $ne: knownVersion } });
     if (!changed) return { unchanged: true, version: knownVersion };
-    await assertCanWatch(await loadMatch(matchId), userId);
-    return { unchanged: false, game: viewOf(store, changed, userId) };
+    return { unchanged: false, game: await watcherViewOf(store, matchId, userId, changed) };
   }
-  await assertCanWatch(await loadMatch(matchId), userId);
-  return { unchanged: false, game: viewOf(store, await loadDoc(store, matchId), userId) };
+  return { unchanged: false, game: await watcherViewOf(store, matchId, userId, await loadDoc(store, matchId)) };
 }
 
 export async function readLiveGame(
@@ -266,8 +308,7 @@ export async function readLiveGame(
   { matchId, userId }: { matchId: string; userId: string }
 ): Promise<LiveGameView<unknown>> {
   if (!ObjectId.isValid(matchId)) throw NOT_FOUND();
-  await assertCanWatch(await loadMatch(matchId), userId);
-  return viewOf(store, await loadDoc(store, matchId), userId);
+  return watcherViewOf(store, matchId, userId, await loadDoc(store, matchId));
 }
 
 async function notifyRoundEnded(
@@ -351,7 +392,7 @@ export async function dealLiveRound(
     roundRecorded: false,
     demo: resetDemoState(demoStateOf(doc)),
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
 
 export async function playLiveMove(
@@ -359,6 +400,7 @@ export async function playLiveMove(
   { matchId, userId, expectedVersion, move }: LiveRequest & { move: unknown }
 ): Promise<LiveGameView<unknown>> {
   const match = await loadMatch(matchId);
+  assertCanAct(match, userId);
   assertPlayable(store, match);
   const loaded = await loadDoc(store, matchId);
   assertExpectedVersion(loaded, expectedVersion);
@@ -375,13 +417,13 @@ export async function playLiveMove(
     roundRecorded: false,
     demo: demoStateOf(current),
   });
-  if (!result || demoStateOf(current).round) return viewOf(store, saved, userId);
+  if (!result || demoStateOf(current).round) return viewOf(store, saved, viewerFor(match, userId));
   await notifyRoundEnded(store, matchId, table, 'ended');
   const recorded = await recordRevealedRound(store, matchId, match, saved).catch((err) => {
     logError(ROUND_END_LOG_LABEL, err);
     return saved;
   });
-  return viewOf(store, recorded, userId);
+  return viewOf(store, recorded, viewerFor(match, userId));
 }
 
 export async function annotateRevealedRound(
@@ -389,17 +431,19 @@ export async function annotateRevealedRound(
   { matchId, userId }: { matchId: string; userId: string },
   annotate: (table: unknown) => unknown
 ): Promise<LiveGameView<unknown>> {
+  const match = await loadMatch(matchId);
+  const viewer = viewerFor(match, userId);
   const doc = await loadDoc(store, matchId);
-  if (!doc || !hasTable(doc.table)) return viewOf(store, doc, userId);
+  if (!doc || !hasTable(doc.table)) return viewOf(store, doc, viewer);
   const annotated = annotate(doc.table);
-  if (annotated === doc.table) return viewOf(store, doc, userId);
+  if (annotated === doc.table) return viewOf(store, doc, viewer);
   const saved = await replaceDoc(store, matchId, doc.version, {
     table: annotated,
     dealCount: doc.dealCount,
     roundRecorded: doc.roundRecorded,
     demo: demoStateOf(doc),
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewer);
 }
 
 export async function cancelLiveRound(
@@ -418,7 +462,7 @@ export async function cancelLiveRound(
     demo: resetDemoState(demoStateOf(current)),
   });
   if (!demoStateOf(current).round) await notifyRoundEnded(store, matchId, current.table, 'cancelled');
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
 
 export async function startLiveDemo(
@@ -456,7 +500,7 @@ export async function startLiveDemo(
     roundRecorded: false,
     demo: startedDemoState(demoStateOf(doc), scenario.coachSteps),
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
 
 export async function skipLiveDemo(
@@ -475,7 +519,7 @@ export async function skipLiveDemo(
     roundRecorded: false,
     demo: { ...NO_DEMO_STATE, skipped: true },
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
 
 export async function endLiveDemo(
@@ -495,7 +539,7 @@ export async function endLiveDemo(
     roundRecorded: false,
     demo: resetDemoState(demoStateOf(doc)),
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
 
 export async function dismissCoachStep(
@@ -518,5 +562,5 @@ export async function dismissCoachStep(
     roundRecorded: doc.roundRecorded,
     demo: dismissedDemoState(demo, stepId),
   });
-  return viewOf(store, saved, userId);
+  return viewOf(store, saved, viewerFor(match, userId));
 }
