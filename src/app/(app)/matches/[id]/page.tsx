@@ -46,7 +46,11 @@ import { deckCountOf, isOnlinePlay, liveGameKeyFor } from '@/lib/games/playMode'
 import { gameDisplayName, rulesPathFor, toGameType } from '@/lib/games/catalog';
 import { useFullscreen } from '@/lib/hooks/useFullscreen';
 import { clearRoundDraft } from '@/lib/hooks/useLocalStorageRoundScores';
-import { Maximize, Minimize, MonitorUp, Settings } from 'lucide-react';
+import { Eye, Maximize, Minimize, MonitorUp, Settings } from 'lucide-react';
+import {
+  showsSpectatorsSeeHandsBadge,
+  SPECTATORS_SEE_HANDS_LABEL,
+} from '@/lib/domain/spectatorSettings';
 
 const CONFETTI_AFTER_CEREMONY_MS = 900;
 
@@ -325,8 +329,18 @@ export default function MatchPage() {
     >
       <div className={expandedLayout ? 'max-w-none' : 'max-w-7xl mx-auto'}>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
-          <h1 className="font-bold text-gray-900 dark:text-white text-2xl sm:text-3xl">
+          <h1 className="flex items-center gap-2 font-bold text-gray-900 dark:text-white text-2xl sm:text-3xl">
             {match.name}
+            {showsSpectatorsSeeHandsBadge(match) && (
+              <span
+                role="img"
+                title={SPECTATORS_SEE_HANDS_LABEL}
+                aria-label={SPECTATORS_SEE_HANDS_LABEL}
+                className="inline-flex shrink-0 text-gray-500 dark:text-gray-400"
+              >
+                <Eye className="h-5 w-5" aria-hidden />
+              </span>
+            )}
           </h1>
           <div className="flex items-center gap-2 shrink-0">
             {isOnline && tab === LIVE_TAB && (
@@ -547,6 +561,7 @@ export default function MatchPage() {
         <MatchSettingsModal
           matchId={matchId}
           match={match}
+          isCreator={isCreator}
           onClose={() => setShowSettings(false)}
         />
       )}

@@ -376,6 +376,7 @@ export interface MatchSettings {
   gameLabel?: string;
   targetRounds: number | null;
   deckCount?: number;
+  spectatorsSeeHands?: boolean;
 }
 
 export function useUpdateMatchSettingsMutation(matchId: string) {

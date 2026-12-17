@@ -25,6 +25,7 @@ import {
   type TableEventCopy,
   type TableEventTone,
 } from '@/lib/domain/onlineShowdownCopy';
+import { commentaryTableFor } from '@/lib/domain/spectatorCommentary';
 import { WRONG_SHOW_PENALTY } from '@/lib/domain/showdownStats';
 import type { LiveTableProps } from '@/lib/live/tableProps';
 import {
@@ -42,6 +43,7 @@ import MyHandArea from './MyHandArea';
 import OpponentSeat from './OpponentSeat';
 import RevealPanel, { DealButton } from './RevealPanel';
 import ShuffleDealOverlay from './ShuffleDealOverlay';
+import SpectatorTable from './SpectatorTable';
 import TableCenter from './TableCenter';
 import { handOrderStorageKey, readStoredHandOrder, writeStoredHandOrder } from './handOrderStorage';
 
@@ -219,6 +221,13 @@ export default function OnlineTable({
 
   const dealNumber = table?.dealNumber ?? null;
   const moveCount = table?.moveCount ?? 0;
+  const viewerIsSeated = roster.some((entry) => entry.userId === viewerId);
+  const commentaryTable = hostMode
+    ? null
+    : commentaryTableFor(
+        { spectatorsSeeHands: game?.spectatorsSeeHands ?? false, table },
+        viewerIsSeated
+      );
 
   const handOrderKey = dealNumber === null ? null : handOrderStorageKey(matchId, dealNumber);
   if (handOrderState.key !== handOrderKey) {
@@ -322,6 +331,11 @@ export default function OnlineTable({
       if (element) seatElements.current.set(playerId, element);
       else seatElements.current.delete(playerId);
     },
+    []
+  );
+
+  const seatElementFor = useCallback(
+    (playerId: string) => seatElements.current.get(playerId) ?? null,
     []
   );
 
@@ -436,6 +450,25 @@ export default function OnlineTable({
   const showCancelRoundButton = phase === 'playing' && isHost;
   const showHeaderRow = !hostMode || showRoundResultButton || showCancelRoundButton;
 
+  const toastLine = (
+    <div className="mb-2 flex min-h-[2.25rem] items-center justify-center">
+      <AnimatePresence mode="wait">
+        {toast && (
+          <motion.div
+            key={toast.key}
+            role="status"
+            className={`w-full max-w-md rounded-xl px-3 py-2 text-center text-xs font-semibold shadow-lg sm:text-sm ${TOAST_TONE_CLASSES[toast.tone]}`}
+            initial={{ y: -6, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -6, opacity: 0 }}
+          >
+            {toast.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <section
@@ -493,7 +526,17 @@ export default function OnlineTable({
           </div>
         )}
 
-        {table ? (
+        {commentaryTable ? (
+          <SpectatorTable
+            matchId={matchId}
+            table={commentaryTable}
+            playersById={playersById}
+            statusLine={toastLine}
+            deckRef={deckRef}
+            seatRefFor={seatRefFor}
+            seatElementFor={seatElementFor}
+          />
+        ) : table ? (
           <>
             {coachCard && (
               <DemoCoach
@@ -523,22 +566,7 @@ export default function OnlineTable({
               ))}
             </div>
 
-            <div className="mb-2 flex min-h-[2.25rem] items-center justify-center">
-              <AnimatePresence mode="wait">
-                {toast && (
-                  <motion.div
-                    key={toast.key}
-                    role="status"
-                    className={`w-full max-w-md rounded-xl px-3 py-2 text-center text-xs font-semibold shadow-lg sm:text-sm ${TOAST_TONE_CLASSES[toast.tone]}`}
-                    initial={{ y: -6, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: -6, opacity: 0 }}
-                  >
-                    {toast.message}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {toastLine}
 
             <div ref={tableCenterRef}>
               <TableCenter
