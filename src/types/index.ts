@@ -63,6 +63,7 @@ export interface Match {
   targetRounds?: number | null;
   playMode?: PlayMode;
   deckCount?: number;
+  spectatorsSeeHands?: boolean;
   status: 'active' | 'ended';
   tiebreakers: string[];
   roster: RosterEntry[];

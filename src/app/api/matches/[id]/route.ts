@@ -6,6 +6,7 @@ import { requireAuth } from '@/lib/api/auth';
 import { canWatchMatch } from '@/lib/api/viewableMatch';
 import { toGameType } from '@/lib/games/catalog';
 import { DEFAULT_PLAY_MODE, deckCountOf } from '@/lib/games/playMode';
+import { spectatorsSeeHandsOf } from '@/lib/domain/matchAccess';
 import { ObjectId } from 'mongodb';
 import { deleteMatch, endMatch, MatchServiceError } from '@/lib/matches/service';
 
@@ -88,6 +89,7 @@ export async function GET(
         targetRounds: match.targetRounds ?? null,
         playMode: match.playMode ?? DEFAULT_PLAY_MODE,
         deckCount: deckCountOf(match),
+        spectatorsSeeHands: spectatorsSeeHandsOf(match),
         status: match.status,
         tiebreakers: match.tiebreakers,
         roster: match.roster.map((r) => {

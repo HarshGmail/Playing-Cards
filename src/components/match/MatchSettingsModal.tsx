@@ -21,6 +21,7 @@ import {
   useSetPlayModeMutation,
   useUpdateMatchSettingsMutation,
 } from '@/lib/queries/matchDetail';
+import { showsSpectatorsSeeHandsToggle } from '@/lib/domain/spectatorSettings';
 
 type RankPreference = 'highest-first' | 'lowest-first';
 
@@ -34,8 +35,10 @@ interface MatchSettingsModalProps {
     targetRounds?: number | null;
     playMode?: PlayMode;
     deckCount?: number;
+    spectatorsSeeHands?: boolean;
     roundsPlayed: number;
   };
+  isCreator: boolean;
   onClose: () => void;
 }
 
@@ -46,7 +49,12 @@ const FIELD_CLASSES =
   'w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition';
 const LABEL_CLASSES = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2';
 
-export default function MatchSettingsModal({ matchId, match, onClose }: MatchSettingsModalProps) {
+export default function MatchSettingsModal({
+  matchId,
+  match,
+  isCreator,
+  onClose,
+}: MatchSettingsModalProps) {
   const router = useRouter();
   const updateSettings = useUpdateMatchSettingsMutation(matchId);
   const playModeMutation = useSetPlayModeMutation(matchId);
@@ -60,6 +68,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
   const [rankPreference, setRankPreference] = useState<RankPreference>(match.rankPreference);
   const [targetRounds, setTargetRounds] = useState<number | null>(match.targetRounds ?? null);
   const [deckCount, setDeckCount] = useState(deckCountOf(match));
+  const [spectatorsSeeHands, setSpectatorsSeeHands] = useState(match.spectatorsSeeHands ?? false);
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -69,6 +78,12 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
   const playModeChanged = playMode !== currentPlayMode;
   const playsOnline = isOnlinePlay({ gameType, gameLabel, playMode });
   const showsDeckCount = playsOnline && liveOptionsForGame(gameType, gameLabel).includes('deckCount');
+  const showsSeeHandsToggle = showsSpectatorsSeeHandsToggle({
+    isCreator,
+    gameType,
+    gameLabel,
+    playMode,
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -104,6 +119,7 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
         gameLabel: gameType === 'other' ? gameLabel.trim() : undefined,
         targetRounds,
         ...(showsDeckCount ? { deckCount } : {}),
+        ...(showsSeeHandsToggle ? { spectatorsSeeHands } : {}),
       });
       if (playModeChanged) await playModeMutation.mutateAsync(playMode);
       onClose();
@@ -203,6 +219,28 @@ export default function MatchSettingsModal({ matchId, match, onClose }: MatchSet
               fieldClassName={FIELD_CLASSES}
               labelClassName={LABEL_CLASSES}
             />
+          )}
+
+          {showsSeeHandsToggle && (
+            <div>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={spectatorsSeeHands}
+                  onChange={(e) => setSpectatorsSeeHands(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Spectators can see every hand
+                  </span>
+                  <span className="mt-1 block text-sm text-gray-600 dark:text-gray-400">
+                    Designated spectators will see every hand and the next cards in the deck. Every
+                    player can see this setting.
+                  </span>
+                </span>
+              </label>
+            </div>
           )}
 
           <div>
