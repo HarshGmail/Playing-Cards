@@ -1,4 +1,4 @@
-import { Eye, Tv } from 'lucide-react';
+import { Eye, MonitorUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 interface TableModeFeature {
@@ -11,8 +11,8 @@ interface TableModeFeature {
 const TABLE_MODE_FEATURES: TableModeFeature[] = [
   {
     key: 'host',
-    icon: Tv,
-    title: 'Put the table on the TV.',
+    icon: MonitorUp,
+    title: 'Show the table on a big screen.',
     body: 'Host mode shows the table, standings and charts full screen for everyone in the room, while your own hand stays on your phone.',
   },
   {
