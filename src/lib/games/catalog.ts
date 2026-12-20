@@ -99,7 +99,7 @@ export interface NamedVariant {
 export const LEAST_SHOWDOWN: NamedVariant = {
   key: 'least-showdown',
   label: 'Least Showdown',
-  blurb: '7 cards and an open joker. Call Show when you are lowest; a wrong show costs 50.',
+  blurb: '7 cards and an open joker. Call Show when you are lowest; a wrong show adds 50 to your total.',
   rulesPath: '/rules/least-showdown',
   family: 'least-count',
   defaultRankPreference: 'lowest-first',

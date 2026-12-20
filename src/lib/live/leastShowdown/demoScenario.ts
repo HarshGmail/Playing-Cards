@@ -68,7 +68,7 @@ function coachStepsFor(firstPlayerId: string): LiveCoachStep[] {
       id: 'show',
       trigger: 'turn-of:0',
       title: 'Show',
-      body: 'At the start of your turn, before you put anything down, call Show if your total is strictly the lowest. A wrong Show costs 50.',
+      body: 'At the start of your turn, before you put anything down, call Show if your total is strictly the lowest. A wrong Show adds 50 to your total.',
     },
     {
       id: 'demo-over',
