@@ -13,6 +13,7 @@ export async function middleware(request: NextRequest) {
     '/api/auth/recover/reset',
     '/api/cron/game-time',
     '/api/leaderboard/public',
+    '/api/stats/public',
     '/api/mcp',
   ];
   const isPublicRoute =
