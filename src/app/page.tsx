@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import LandingHeader from '@/components/landing/LandingHeader';
 import LandingHero from '@/components/landing/LandingHero';
 import FormatsSection from '@/components/landing/FormatsSection';
+import CommunityStatsSection from '@/components/landing/CommunityStatsSection';
 import LivePlaySection from '@/components/landing/LivePlaySection';
 import MilestonesSection from '@/components/landing/MilestonesSection';
 import TableModesSection from '@/components/landing/TableModesSection';
@@ -29,6 +30,7 @@ export default async function LandingPage({ searchParams }: LandingPageProps) {
       <main>
         <LandingHero destination={destination} initialFace={initialFace} />
         <FormatsSection />
+        <CommunityStatsSection />
         <div className="mx-auto grid max-w-6xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-16">
           <LivePlaySection />
           <PublicLeaderboardPanel initialRows={leaderboardRows} />
