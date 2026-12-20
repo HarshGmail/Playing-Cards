@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Notification } from '@/types';
 import { apiFetch } from '@/lib/api/fetcher';
+import { useRealtimeConnected } from '@/lib/realtime/connectionStore';
+import { refetchIntervalWhileConnected } from '@/lib/realtime/policy';
 import { notificationKeys } from './keys';
 
 interface NotificationsResponse {
@@ -8,6 +10,7 @@ interface NotificationsResponse {
 }
 
 export function useNotificationsQuery(enabled = true) {
+  const connected = useRealtimeConnected();
   return useQuery({
     queryKey: notificationKeys.list(),
     queryFn: () =>
@@ -15,7 +18,7 @@ export function useNotificationsQuery(enabled = true) {
         (data) => data.notifications
       ),
     enabled,
-    refetchInterval: 20_000,
+    refetchInterval: refetchIntervalWhileConnected(connected, 20_000),
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

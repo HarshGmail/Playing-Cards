@@ -5,6 +5,7 @@ import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { setMatchPlayMode } from '@/lib/matches/playModeService';
 import { MatchServiceError } from '@/lib/matches/service';
 import { setPlayModeSchema } from '@/lib/schemas/match';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       playMode: parsed.data.playMode,
     });
 
+    publishMatchChange(params.id, ['match', 'live', 'online']);
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success(change);
   } catch (err) {

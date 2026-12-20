@@ -6,6 +6,7 @@ import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { updateMatchSettingsSchema } from '@/lib/schemas/match';
 import { refreshLiveTableVersion } from '@/lib/live/refreshTable';
 import { MatchServiceError, updateMatchSettings } from '@/lib/matches/service';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,7 @@ export async function PATCH(
       await refreshLiveTableVersion(params.id).catch((err) => logError(SPECTATOR_VIEW_LOG_LABEL, err));
     }
 
+    publishMatchChange(params.id, ['match', 'live', 'online']);
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success(saved);
   } catch (err) {

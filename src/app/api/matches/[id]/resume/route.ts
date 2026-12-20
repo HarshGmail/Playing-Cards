@@ -5,6 +5,7 @@ import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { requireAuth } from '@/lib/api/auth';
 import { ObjectId } from 'mongodb';
 import { onMatchResumed } from '@/lib/events/matchEvents';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +60,7 @@ export async function POST(
     );
 
     await onMatchResumed().catch((err) => logError(requestId, err));
+    publishMatchChange(params.id, ['match']);
 
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success({ matchId: params.id, status: 'active' });

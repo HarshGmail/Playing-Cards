@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useUIStore } from '@/lib/store/uiStore';
 import { matchKeys } from '@/lib/queries/keys';
+import { useRealtimeMatch } from '@/lib/realtime/useRealtime';
 import type { PlayersById } from '@/types';
 import {
   useMatchQuery,
@@ -62,6 +63,7 @@ const LEGACY_TV_VIEW_VALUE = 'tv';
 export default function MatchPage() {
   const params = useParams();
   const matchId = params.id as string;
+  useRealtimeMatch(matchId);
   const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const { addToast } = useUIStore();

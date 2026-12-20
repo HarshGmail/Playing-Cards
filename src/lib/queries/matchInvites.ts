@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MatchInvite } from '@/types';
 import { apiFetch } from '@/lib/api/fetcher';
+import { useRealtimeConnected } from '@/lib/realtime/connectionStore';
+import { refetchIntervalWhileConnected } from '@/lib/realtime/policy';
 import { matchInviteKeys, matchKeys, notificationKeys } from './keys';
 
 interface MatchInvitesResponse {
@@ -8,6 +10,7 @@ interface MatchInvitesResponse {
 }
 
 export function useMatchInvitesQuery(enabled = true) {
+  const connected = useRealtimeConnected();
   return useQuery({
     queryKey: matchInviteKeys.list(),
     queryFn: () =>
@@ -15,7 +18,7 @@ export function useMatchInvitesQuery(enabled = true) {
     enabled,
     // Matched to the notification poll: the two are shown together, and an
     // invite the user can see but not yet act on would be confusing.
-    refetchInterval: 20_000,
+    refetchInterval: refetchIntervalWhileConnected(connected, 20_000),
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

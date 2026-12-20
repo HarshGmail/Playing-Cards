@@ -8,6 +8,7 @@ import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { MatchServiceError } from '@/lib/matches/service';
 import { liveActionSchema } from '@/lib/schemas/live';
 import { onlinePollQuerySchema } from '@/lib/schemas/onlineShowdown';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,6 +93,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const store = await liveStoreForMatch(params.id);
     const game = await runLiveAction(store, params.id, userId, parsed.data);
 
+    publishMatchChange(params.id, ['live']);
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success({ game });
   } catch (err) {

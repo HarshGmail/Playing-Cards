@@ -12,6 +12,7 @@ import { loadRecordBooksAroundMatch } from '@/lib/stats/fastestRecords';
 import { loadIdentities } from '@/lib/stats/identities';
 import { recomputeMatchStandings, StandingsMatch } from '@/lib/stats/standings';
 import { NewMilestones, rebuildAllPlayerStats } from '@/lib/stats/playerStats';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 const RECORD_SET_TYPE = 'record-set' as const;
 
@@ -83,11 +84,17 @@ async function notifyRecordsSet(matchId: string, match: StandingsMatch): Promise
   await notifyMany(await recordSetNotifications(matchId, match, fresh));
 }
 
+const ROUND_CHANGE_TOPICS = ['rounds', 'match', 'records'] as const;
+
 export async function onRoundsChanged(matchId: string): Promise<void> {
-  const match = await recomputeMatchStandings(matchId);
-  if (!match) return;
-  await rebuildStatsAndNotifyMilestones(matchId);
-  await notifyRecordsSet(matchId, match);
+  try {
+    const match = await recomputeMatchStandings(matchId);
+    if (!match) return;
+    await rebuildStatsAndNotifyMilestones(matchId);
+    await notifyRecordsSet(matchId, match);
+  } finally {
+    publishMatchChange(matchId, ROUND_CHANGE_TOPICS);
+  }
 }
 
 function matchWonNotifications(
@@ -117,11 +124,15 @@ function matchWonNotifications(
 }
 
 export async function onMatchEnded(matchId: string): Promise<void> {
-  const match = await recomputeMatchStandings(matchId);
-  if (!match) return;
-  const ratingsByGame = await rebuildStatsAndNotifyMilestones(matchId);
-  await notifyRecordsSet(matchId, match);
-  await notifyMany(matchWonNotifications(matchId, match, ratingsByGame));
+  try {
+    const match = await recomputeMatchStandings(matchId);
+    if (!match) return;
+    const ratingsByGame = await rebuildStatsAndNotifyMilestones(matchId);
+    await notifyRecordsSet(matchId, match);
+    await notifyMany(matchWonNotifications(matchId, match, ratingsByGame));
+  } finally {
+    publishMatchChange(matchId, ROUND_CHANGE_TOPICS);
+  }
 }
 
 export async function onMatchResumed(): Promise<void> {

@@ -13,6 +13,8 @@ import type { PlayMode } from '@/lib/games/playMode';
 import { applyOptimisticRound, type CachedRound, type SubmittedScore } from '@/lib/domain/optimisticRound';
 import { isNetworkFailure, queuedFor, type QueuedRound } from '@/lib/domain/roundOutbox';
 import { useRoundOutboxStore } from '@/lib/store/roundOutboxStore';
+import { useRealtimeConnected } from '@/lib/realtime/connectionStore';
+import { refetchIntervalWhileConnected } from '@/lib/realtime/policy';
 import { gameKeys, matchKeys, recordKeys } from './keys';
 
 interface MatchResponse {
@@ -56,9 +58,12 @@ export function useQueuedRounds(matchId: string): QueuedRound[] {
 function useLiveRefresh(matchId: string) {
   const submittingRound = useIsMutating({ mutationKey: matchKeys.submitRound(matchId) }) > 0;
   const hasQueuedRounds = useQueuedRounds(matchId).length > 0;
+  const connected = useRealtimeConnected();
   const holdStill = submittingRound || hasQueuedRounds;
   return {
-    refetchInterval: holdStill ? (false as const) : LIVE_POLL_INTERVAL_MS,
+    refetchInterval: holdStill
+      ? (false as const)
+      : refetchIntervalWhileConnected(connected, LIVE_POLL_INTERVAL_MS),
     refetchOnWindowFocus: !hasQueuedRounds,
     refetchOnReconnect: !hasQueuedRounds,
   };

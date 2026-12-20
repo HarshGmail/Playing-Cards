@@ -8,6 +8,7 @@ import { decideDirectAdd } from '@/lib/domain/rosterEntry';
 import { canAddPlayersDirectly, NOT_FRIENDS_MESSAGE } from '@/lib/matches/directAdd';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,6 +126,7 @@ export async function POST(
         addedByName: creator?.name || '',
       });
 
+      publishMatchChange(params.id, ['roster']);
       logApiResponse(requestId, 201, Date.now() - startTime);
 
       return success(
@@ -149,6 +151,7 @@ export async function POST(
       userIds: [newUserId],
     });
 
+    publishMatchChange(params.id, ['roster']);
     logApiResponse(requestId, 201, Date.now() - startTime);
 
     return success(

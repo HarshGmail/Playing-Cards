@@ -2,6 +2,9 @@ import { getNotifications, Notification } from '@/lib/db/collections';
 import { logger } from '@/lib/logger';
 import { sendPushToUsers, PushPayload } from '@/lib/push/send';
 import { formatNotification } from './format';
+import { publishMatchChange } from '@/lib/realtime/bus';
+import { publishUserChange } from '@/lib/realtime/bus';
+import type { UserTopic } from '@/lib/realtime/protocol';
 
 /**
  * How long a per-round notification lives. Round chatter is only interesting
@@ -73,6 +76,7 @@ export async function notifyMany(inputs: NotificationInput[]): Promise<void> {
     }))
   );
 
+  publishNotificationChanges(inputs);
   await deliverPush(inputs);
 }
 
@@ -100,6 +104,24 @@ function groupPayloadsByUser(inputs: NotificationInput[]): Map<string, PushPaylo
     payloadsByUserId.set(input.userId, payloads);
   }
   return payloadsByUserId;
+}
+
+const INVITE_NOTIFICATION_TYPES = new Set<Notification['type']>([
+  'match-invite',
+  'match-invite-accepted',
+  'match-invite-declined',
+]);
+
+function publishNotificationChanges(inputs: NotificationInput[]): void {
+  const topicsByUser = new Map<string, Set<UserTopic>>();
+  for (const input of inputs) {
+    const topics = topicsByUser.get(input.userId) ?? new Set<UserTopic>(['notifications']);
+    if (INVITE_NOTIFICATION_TYPES.has(input.type)) topics.add('invites');
+    topicsByUser.set(input.userId, topics);
+  }
+  for (const [userId, topics] of topicsByUser) {
+    publishUserChange(userId, [...topics]);
+  }
 }
 
 async function deliverPush(inputs: NotificationInput[]): Promise<void> {
