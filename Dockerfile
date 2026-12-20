@@ -19,7 +19,8 @@ WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000
-COPY --from=build --chown=node:node /app/package.json /app/next.config.js /app/server.mjs ./
+COPY --from=build --chown=node:node /app/package.json /app/next.config.js /app/tsconfig.json /app/server.mjs ./
+COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build /app/public ./public
@@ -27,4 +28,4 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
     CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["node", "server.mjs"]
+CMD ["node", "--import", "tsx", "server.mjs"]

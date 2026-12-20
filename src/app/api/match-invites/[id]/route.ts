@@ -14,6 +14,7 @@ import { rosterPlayerAndAcceptInvites } from '@/lib/domain/matchInvites';
 import { notifyUser } from '@/lib/notifications/create';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -156,6 +157,7 @@ export async function POST(
       userName: user.name,
     }).catch((err) => logError(requestId, err));
 
+    publishMatchChange(invite.matchId, ['roster']);
     logApiResponse(requestId, 200, Date.now() - startTime);
 
     return success({

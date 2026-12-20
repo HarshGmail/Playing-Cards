@@ -5,6 +5,7 @@ import { success, notFound, unauthorized, error, conflict } from '@/lib/api/resp
 import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,6 +91,7 @@ export async function POST(
       respondedAt: null,
     });
 
+    publishMatchChange(params.id, ['roster']);
     logApiResponse(requestId, 201, Date.now() - startTime);
 
     return success(

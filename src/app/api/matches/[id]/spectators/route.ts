@@ -6,6 +6,7 @@ import { logApiRequest, logApiResponse, logError } from '@/lib/logger';
 import { notifyUser } from '@/lib/notifications/create';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,6 +105,7 @@ export async function POST(
       invitedByName: creator?.name || '',
     }).catch((err) => logError(requestId, err));
 
+    publishMatchChange(params.id, ['roster']);
     logApiResponse(requestId, 201, Date.now() - startTime);
 
     return success(

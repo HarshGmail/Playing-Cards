@@ -1,6 +1,8 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/fetcher';
 import type { LiveGameView } from '@/lib/live/engine';
+import { useRealtimeConnected } from '@/lib/realtime/connectionStore';
+import { refetchIntervalWhileConnected } from '@/lib/realtime/policy';
 import { matchKeys } from './keys';
 import { invalidateLiveMatch } from './matchDetail';
 
@@ -40,6 +42,7 @@ export function useLiveGameQuery<TView>(
   const queryClient = useQueryClient();
   const key = endpoint.queryKey;
   const acting = useIsMutating({ mutationKey: endpoint.mutationKey }) > 0;
+  const connected = useRealtimeConnected();
 
   return useQuery({
     queryKey: key,
@@ -53,7 +56,7 @@ export function useLiveGameQuery<TView>(
     },
     refetchInterval: () => {
       if (!live || acting) return false;
-      return ONLINE_POLL_INTERVAL_MS;
+      return refetchIntervalWhileConnected(connected, ONLINE_POLL_INTERVAL_MS);
     },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,

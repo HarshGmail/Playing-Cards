@@ -20,6 +20,7 @@ import {
   onlinePollQuerySchema,
   type OnlineActionInput,
 } from '@/lib/schemas/onlineShowdown';
+import { publishMatchChange } from '@/lib/realtime/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     const game = await runAction(params.id, userId, parsed.data);
 
+    publishMatchChange(params.id, ['online']);
     logApiResponse(requestId, 200, Date.now() - startTime);
     return success({ game });
   } catch (err) {
