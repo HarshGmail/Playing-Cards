@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_PUBLIC_LEADERBOARD_GAME,
   publicLeaderboardGameKeyFrom,
+  publicLeaderboardPrefetchGameKeys,
   publicRatedFormats,
 } from './publicLeaderboardFormats';
 
@@ -45,5 +46,14 @@ describe('publicLeaderboardGameKeyFrom', () => {
     expect(publicLeaderboardGameKeyFrom('other')).toBeNull();
     expect(publicLeaderboardGameKeyFrom('_all')).toBeNull();
     expect(publicLeaderboardGameKeyFrom('')).toBeNull();
+  });
+});
+
+describe('publicLeaderboardPrefetchGameKeys', () => {
+  it('lists every rated format once with the default format first', () => {
+    const keys = publicLeaderboardPrefetchGameKeys();
+    expect(keys[0]).toBe(DEFAULT_PUBLIC_LEADERBOARD_GAME);
+    expect([...keys].sort()).toEqual(publicRatedFormats().map((format) => format.key).sort());
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
