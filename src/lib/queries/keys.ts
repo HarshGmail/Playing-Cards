@@ -58,6 +58,11 @@ export const leaderboardKeys = {
     [...leaderboardKeys.all, scope, metric, game] as const,
 };
 
+export const publicLeaderboardKeys = {
+  all: ['public-leaderboard'] as const,
+  game: (gameKey: string) => [...publicLeaderboardKeys.all, gameKey] as const,
+};
+
 export const milestoneKeys = {
   all: ['milestones'] as const,
   friendHolders: () => [...milestoneKeys.all, 'friend-holders'] as const,
