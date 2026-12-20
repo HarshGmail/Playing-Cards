@@ -1,0 +1,29 @@
+name: playing-cards
+
+services:
+  playing-cards:
+    container_name: playing-cards
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+    image: playing-cards:local
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      VERCEL: ""
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3000"
+    networks:
+      - home
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+networks:
+  home:
+    name: home
+    external: true

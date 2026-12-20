@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$ROOT/.env"
+CONTAINER="playing-cards"
+LOCAL_URL="http://127.0.0.1:3100"
+CRON_PATH="/api/cron/game-time"
+HEALTH_TIMEOUT_SECONDS=120
+TIMER="playing-cards-cron"
+SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
+
+say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+fail() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+compose() { docker compose --project-directory "$ROOT" "$@"; }
+
+require_env() {
+  [ -f "$ENV_FILE" ] || fail "no .env yet. Copy it from the Mac (see README, Home server)."
+}
+
+require_docker() {
+  docker info >/dev/null 2>&1 || fail "Docker is not running or not usable by $(id -un)"
+}
+
+env_value() {
+  sed -nE "s/^$1=\"?([^\"]*)\"?$/\1/p" "$ENV_FILE" | tail -n 1
+}
+
+is_git_checkout() {
+  git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1
+}
+
+require_clean_tree() {
+  is_git_checkout || return 0
+  git -C "$ROOT" diff --quiet && git -C "$ROOT" diff --cached --quiet \
+    || fail "tracked files have local changes. Commit or stash them, then run ./cards up again"
+}
+
+pull_fast_forward() {
+  is_git_checkout || return 0
+  say "pulling the latest commits (fast-forward only)"
+  git -C "$ROOT" pull --ff-only
+}
+
+wait_healthy() {
+  local deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS)) status
+  say "waiting for the container to report healthy"
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    status="$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER" 2>/dev/null || echo starting)"
+    case "$status" in
+      healthy) return 0 ;;
+      unhealthy) fail "the container is unhealthy. Check: ./cards logs" ;;
+    esac
+    sleep 3
+  done
+  fail "not healthy after ${HEALTH_TIMEOUT_SECONDS}s. Check: ./cards logs"
+}
+
+write_systemd_units() {
+  mkdir -p "$SYSTEMD_USER_DIR"
+  cat >"$SYSTEMD_USER_DIR/$TIMER.service" <<EOF
+[Unit]
+Description=Playing Cards game-time reminders
+
+[Service]
+Type=oneshot
+WorkingDirectory=$ROOT
+ExecStart=$ROOT/cards cron-tick
+EOF
+  cat >"$SYSTEMD_USER_DIR/$TIMER.timer" <<EOF
+[Unit]
+Description=Playing Cards game-time reminders at 16:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 16:00:00 UTC
+Unit=$TIMER.service
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+
+cmd_up() {
+  require_docker
+  require_env
+  require_clean_tree
+  pull_fast_forward
+  say "building and starting $CONTAINER"
+  compose up -d --build --remove-orphans
+  wait_healthy
+  say "running on 127.0.0.1:3100 (public: https://playing-cards.my-finances.site)"
+}
+
+cmd_logs() {
+  require_docker
+  compose logs -f --tail 200 "$CONTAINER"
+}
+
+cmd_status() {
+  require_docker
+  compose ps
+  docker inspect --format 'health: {{.State.Health.Status}}' "$CONTAINER" 2>/dev/null || true
+}
+
+cmd_down() {
+  require_docker
+  compose down
+}
+
+cmd_install_cron() {
+  require_env
+  write_systemd_units
+  systemctl --user daemon-reload
+  systemctl --user enable --now "$TIMER.timer"
+  say "installed: game-time reminders run every day at 16:00 UTC (21:30 IST)"
+  systemctl --user list-timers "$TIMER.timer" --no-pager
+  if [ "$(loginctl show-user "$(id -un)" --property=Linger --value 2>/dev/null)" != "yes" ]; then
+    say "timers only fire while you are logged in. To keep them running after logout: sudo loginctl enable-linger $(id -un)"
+  fi
+}
+
+cmd_cron_tick() {
+  require_env
+  local secret
+  secret="$(env_value CRON_SECRET)"
+  [ -n "$secret" ] || fail "CRON_SECRET is empty in .env"
+  printf 'Authorization: Bearer %s\n' "$secret" \
+    | curl --fail --silent --show-error --max-time 60 --header @- "$LOCAL_URL$CRON_PATH"
+  echo
+}
+
+cmd_help() {
+  cat <<EOF
+Playing Cards on the home server.
+
+  ./cards up              pull (fast-forward only), build, start, wait for health
+  ./cards logs            follow the container logs
+  ./cards status          compose status and health
+  ./cards down            stop and remove the container
+  ./cards install-cron    daily game-time reminders at 16:00 UTC (systemd user timer)
+EOF
+}
+
+case "${1:-help}" in
+  up) cmd_up ;;
+  logs) cmd_logs ;;
+  status) cmd_status ;;
+  down) cmd_down ;;
+  install-cron) cmd_install_cron ;;
+  cron-tick) cmd_cron_tick ;;
+  help | -h | --help) cmd_help ;;
+  *) cmd_help; exit 1 ;;
+esac
