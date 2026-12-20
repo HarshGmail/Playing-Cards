@@ -189,3 +189,16 @@ export function signupProblems(
 export function hasNoProblems(problems: SignupProblems): boolean {
   return Object.values(problems).every((problem) => problem === null);
 }
+
+export type SignupPart = 1 | 2;
+
+export const SIGNUP_PARTS: readonly SignupPart[] = [1, 2];
+
+export const SIGNUP_PART_FIELDS: Record<SignupPart, readonly SignupField[]> = {
+  1: ['name', 'username', 'email'],
+  2: ['phone', 'dob', 'password', 'confirmPassword'],
+};
+
+export function partIsValid(problems: SignupProblems, part: SignupPart): boolean {
+  return SIGNUP_PART_FIELDS[part].every((field) => problems[field] === null);
+}

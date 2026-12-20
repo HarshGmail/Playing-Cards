@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import LandingAuthCard from './LandingAuthCard';
-import type { AuthTab } from '@/lib/landing/authEntry';
+import type { CardFace } from '@/lib/landing/authEntry';
 
 interface LandingHeroProps {
   destination: string;
-  initialTab: AuthTab;
+  initialFace: CardFace;
 }
 
-export default function LandingHero({ destination, initialTab }: LandingHeroProps) {
+export default function LandingHero({ destination, initialFace }: LandingHeroProps) {
   return (
     <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-12 pt-10 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:pb-20 lg:pt-20">
       <div>
@@ -28,8 +28,8 @@ export default function LandingHero({ destination, initialTab }: LandingHeroProp
         </Link>
       </div>
 
-      <div className="mx-auto w-full max-w-md lg:mx-0 lg:justify-self-end">
-        <LandingAuthCard key={initialTab} destination={destination} initialTab={initialTab} />
+      <div className="w-full max-w-md lg:justify-self-end">
+        <LandingAuthCard key={initialFace} destination={destination} initialFace={initialFace} />
       </div>
     </section>
   );
