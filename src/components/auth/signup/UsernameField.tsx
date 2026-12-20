@@ -2,7 +2,7 @@
 
 import { Check, Loader2, X } from 'lucide-react';
 import type { UsernameAvailability } from './useUsernameAvailability';
-import { ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, SUCCESS_CLASS } from './fieldStyles';
+import { ERROR_CLASS, HINT_CLASS, LABEL_CLASS, SUCCESS_CLASS, inputClass } from './fieldStyles';
 
 interface UsernameFieldProps {
   value: string;
@@ -14,6 +14,7 @@ interface UsernameFieldProps {
   onPickAlternative: (candidate: string) => void;
   showErrors: boolean;
   disabled: boolean;
+  compact: boolean;
 }
 
 function StatusIcon({ availability }: { availability: UsernameAvailability }) {
@@ -40,6 +41,7 @@ export default function UsernameField({
   onPickAlternative,
   showErrors,
   disabled,
+  compact,
 }: UsernameFieldProps) {
   const formatMessage = value || showErrors ? formatError : null;
   const status = value && !formatError ? statusMessage(value, availability) : null;
@@ -67,7 +69,7 @@ export default function UsernameField({
           aria-invalid={!!message || availability === 'taken'}
           aria-describedby={describedBy}
           disabled={disabled}
-          className={`${INPUT_CLASS} pl-9 pr-10`}
+          className={`${inputClass(compact)} pl-9 pr-10`}
         />
         <span className="absolute inset-y-0 right-4 flex items-center">
           <StatusIcon availability={value && !formatError ? availability : 'idle'} />

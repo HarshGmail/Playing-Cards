@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, Eye, EyeOff } from 'lucide-react';
 import { passwordChecks } from '@/lib/domain/signupForm';
-import { ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from './fieldStyles';
+import { ERROR_CLASS, HINT_CLASS, LABEL_CLASS, fieldStackClass, inputClass } from './fieldStyles';
 
 interface PasswordFieldsProps {
   password: string;
@@ -12,6 +12,7 @@ interface PasswordFieldsProps {
   onConfirmChange: (value: string) => void;
   showErrors: boolean;
   disabled: boolean;
+  compact: boolean;
 }
 
 export default function PasswordFields({
@@ -21,6 +22,7 @@ export default function PasswordFields({
   onConfirmChange,
   showErrors,
   disabled,
+  compact,
 }: PasswordFieldsProps) {
   const [visible, setVisible] = useState(false);
   const checks = passwordChecks(password);
@@ -29,7 +31,7 @@ export default function PasswordFields({
   const weakPassword = showErrors && !checks.every((check) => check.passed);
 
   return (
-    <div className="space-y-3">
+    <div className={fieldStackClass(compact)}>
       <div>
         <label htmlFor="signup-password" className={LABEL_CLASS}>
           Password
@@ -46,7 +48,7 @@ export default function PasswordFields({
             disabled={disabled}
             aria-describedby="password-checks"
             aria-invalid={weakPassword}
-            className={`${INPUT_CLASS} pr-12`}
+            className={`${inputClass(compact)} pr-12`}
           />
           <button
             type="button"
@@ -88,7 +90,7 @@ export default function PasswordFields({
           placeholder="••••••••"
           disabled={disabled}
           aria-invalid={mismatch || missingConfirm}
-          className={INPUT_CLASS}
+          className={inputClass(compact)}
         />
         {mismatch && <p className={ERROR_CLASS}>Passwords don&apos;t match yet</p>}
         {missingConfirm && !mismatch && <p className={ERROR_CLASS}>Type your password again</p>}
