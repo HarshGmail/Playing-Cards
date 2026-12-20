@@ -1,64 +1,116 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft } from 'lucide-react';
 import LoginForm from '@/components/auth/LoginForm';
 import SignupForm from '@/components/auth/SignupForm';
-import type { AuthTab } from '@/lib/landing/authEntry';
+import AuthCardFront from './AuthCardFront';
+import type { AuthTab, CardFace } from '@/lib/landing/authEntry';
 
 interface LandingAuthCardProps {
   destination: string;
-  initialTab: AuthTab;
+  initialFace: CardFace;
 }
 
-const TABS: { value: AuthTab; label: string }[] = [
-  { value: 'signup', label: 'Create account' },
-  { value: 'login', label: 'Log in' },
-];
+const FLIP_DURATION_SECONDS = 0.6;
+const FADE_DURATION_SECONDS = 0.25;
+const HALF_TURN_DEGREES = 180;
+const FLIP_EASING = 'easeInOut';
 
-const TAB_BASE_CLASSES = 'flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors';
-const TAB_ACTIVE_CLASSES = 'bg-white text-gray-900 shadow dark:bg-gray-700 dark:text-white';
-const TAB_IDLE_CLASSES = 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200';
+const CARD_FRAME_CLASSES =
+  'mx-auto aspect-[380/680] w-full max-w-[360px] lg:mx-0 lg:aspect-auto lg:h-[680px] lg:w-[380px] lg:max-w-none';
+const CARD_FACE_CLASSES =
+  'absolute inset-0 overflow-hidden rounded-2xl border border-gray-300 bg-white shadow-xl [backface-visibility:hidden] dark:border-gray-700 dark:bg-gray-900';
+const CARD_BACK_PADDING_CLASSES = 'flex h-full flex-col p-5 sm:p-6';
+const BACK_BAR_CLASSES = 'mb-4 flex items-center justify-between gap-3';
+const BACK_BUTTON_CLASSES =
+  'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white';
+const FORM_SCROLL_CLASSES = 'min-h-0 flex-1 overflow-y-auto px-1 pb-1';
 
-export default function LandingAuthCard({ destination, initialTab }: LandingAuthCardProps) {
+const FORM_TITLES: Record<AuthTab, string> = {
+  login: 'Log in',
+  signup: 'Create account',
+};
+
+function useInert(ref: RefObject<HTMLElement>, inert: boolean) {
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.inert = inert;
+  }, [ref, inert]);
+}
+
+export default function LandingAuthCard({ destination, initialFace }: LandingAuthCardProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<AuthTab>(initialTab);
-  const panelId = useId();
+  const reduceMotion = useReducedMotion();
+  const [choice, setChoice] = useState<AuthTab>(initialFace === 'front' ? 'login' : initialFace);
+  const [flipped, setFlipped] = useState(initialFace !== 'front');
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
 
   const goToDestination = () => router.push(destination);
 
-  return (
-    <section
-      id="get-started"
-      aria-label="Account"
-      className="w-full rounded-2xl bg-gray-50 p-5 shadow-lg dark:bg-gray-900 sm:p-8"
-    >
-      <div role="tablist" aria-label="Account options" className="mb-6 flex gap-1 rounded-lg bg-gray-200 p-1 dark:bg-gray-800">
-        {TABS.map((option) => {
-          const isActive = tab === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              id={`${panelId}-${option.value}-tab`}
-              aria-selected={isActive}
-              aria-controls={`${panelId}-panel`}
-              onClick={() => setTab(option.value)}
-              className={`${TAB_BASE_CLASSES} ${isActive ? TAB_ACTIVE_CLASSES : TAB_IDLE_CLASSES}`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
+  const openForm = (tab: AuthTab) => {
+    setChoice(tab);
+    setFlipped(true);
+    window.requestAnimationFrame(() => backRef.current?.querySelector<HTMLInputElement>('input')?.focus());
+  };
 
-      <div role="tabpanel" id={`${panelId}-panel`} aria-labelledby={`${panelId}-${tab}-tab`}>
-        {tab === 'signup' ? (
-          <SignupForm onSuccess={goToDestination} />
-        ) : (
-          <LoginForm onSuccess={goToDestination} />
-        )}
+  const closeForm = () => {
+    setFlipped(false);
+    window.requestAnimationFrame(() => frontRef.current?.querySelector<HTMLButtonElement>('button')?.focus());
+  };
+
+  useInert(frontRef, flipped);
+  useInert(backRef, !flipped);
+
+  return (
+    <section id="get-started" aria-label="Account" className={CARD_FRAME_CLASSES}>
+      <div className="h-full w-full [perspective:1200px]">
+        <motion.div
+          className="relative h-full w-full [transform-style:preserve-3d]"
+          initial={false}
+          animate={{ rotateY: flipped && !reduceMotion ? HALF_TURN_DEGREES : 0 }}
+          transition={{ duration: FLIP_DURATION_SECONDS, ease: FLIP_EASING }}
+        >
+          <motion.div
+            ref={frontRef}
+            className={CARD_FACE_CLASSES}
+            initial={false}
+            animate={{ opacity: reduceMotion && flipped ? 0 : 1 }}
+            transition={{ duration: FADE_DURATION_SECONDS }}
+            aria-hidden={flipped}
+          >
+            <AuthCardFront onChoose={openForm} />
+          </motion.div>
+
+          <motion.div
+            ref={backRef}
+            className={CARD_FACE_CLASSES}
+            style={{ rotateY: reduceMotion ? 0 : HALF_TURN_DEGREES }}
+            initial={false}
+            animate={{ opacity: reduceMotion && !flipped ? 0 : 1 }}
+            transition={{ duration: FADE_DURATION_SECONDS }}
+            aria-hidden={!flipped}
+          >
+            <div className={CARD_BACK_PADDING_CLASSES}>
+              <div className={BACK_BAR_CLASSES}>
+                <button type="button" onClick={closeForm} className={BACK_BUTTON_CLASSES}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Back
+                </button>
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">{FORM_TITLES[choice]}</h2>
+              </div>
+              <div className={FORM_SCROLL_CLASSES}>
+                {choice === 'signup' ? (
+                  <SignupForm onSuccess={goToDestination} />
+                ) : (
+                  <LoginForm onSuccess={goToDestination} />
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   );

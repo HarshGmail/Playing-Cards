@@ -1,17 +1,24 @@
 import { describe, it, expect } from 'vitest';
+import { signupSchema } from '@/lib/schemas/auth';
 import {
+  SIGNUP_PART_FIELDS,
   buildDob,
   daysInMonth,
   dobPartsOf,
   emailError,
   passwordChecks,
+  partIsValid,
   passwordIsStrongEnough,
   phoneError,
   phoneKeystroke,
+  signupProblems,
   suggestUsername,
   usernameAlternatives,
   usernameFormatError,
   usernameKeystroke,
+  type SignupDraft,
+  type SignupField,
+  type UsernameAvailabilityState,
 } from './signupForm';
 
 describe('usernameKeystroke', () => {
@@ -130,5 +137,52 @@ describe('password checks', () => {
   it('is strong enough only when every rule passes', () => {
     expect(passwordIsStrongEnough('abcdefg1')).toBe(false);
     expect(passwordIsStrongEnough('abcdefg1!')).toBe(true);
+  });
+});
+
+describe('two-part sign-up', () => {
+  const serverAccepts = (field: keyof typeof signupSchema.shape, value: string) =>
+    signupSchema.shape[field].safeParse(value).success;
+
+  const completeDraft: SignupDraft = {
+    name: 'John Doe',
+    username: 'john_doe',
+    email: 'john@example.com',
+    phone: '+919876543210',
+    dobParts: { day: '4', month: '7', year: '1990' },
+    password: 'secret1!',
+    confirmPassword: 'secret1!',
+  };
+
+  const problemsFor = (draft: SignupDraft, availability: UsernameAvailabilityState = 'available') =>
+    signupProblems(draft, availability, serverAccepts);
+
+  it('puts identity fields in part one and the rest in part two, each field once', () => {
+    expect(SIGNUP_PART_FIELDS[1]).toEqual(['name', 'username', 'email']);
+    expect(SIGNUP_PART_FIELDS[2]).toEqual(['phone', 'dob', 'password', 'confirmPassword']);
+    const allFields: SignupField[] = ['name', 'username', 'email', 'phone', 'dob', 'password', 'confirmPassword'];
+    expect([...SIGNUP_PART_FIELDS[1], ...SIGNUP_PART_FIELDS[2]].sort()).toEqual([...allFields].sort());
+  });
+
+  it('is valid when name, username and email pass the existing rules', () => {
+    expect(partIsValid(problemsFor(completeDraft), 1)).toBe(true);
+  });
+
+  it('ignores part two problems when checking part one', () => {
+    const draft = { ...completeDraft, password: 'weak', confirmPassword: '', dobParts: { day: '', month: '', year: '' } };
+    expect(partIsValid(problemsFor(draft), 1)).toBe(true);
+    expect(partIsValid(problemsFor(draft), 2)).toBe(false);
+  });
+
+  it('blocks part one on a bad email', () => {
+    expect(partIsValid(problemsFor({ ...completeDraft, email: 'john@' }), 1)).toBe(false);
+  });
+
+  it('blocks part one on a username the server already has', () => {
+    expect(partIsValid(problemsFor(completeDraft, 'taken'), 1)).toBe(false);
+  });
+
+  it('does not block part one while the username availability is still being checked', () => {
+    expect(partIsValid(problemsFor(completeDraft, 'checking'), 1)).toBe(true);
   });
 });

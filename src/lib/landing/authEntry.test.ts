@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { initialAuthTab, safeRedirect } from './authEntry';
+import { initialAuthTab, initialCardFace, safeRedirect } from './authEntry';
 
 describe('safeRedirect', () => {
   it('keeps same-origin relative paths', () => {
@@ -20,5 +20,18 @@ describe('initialAuthTab', () => {
     expect(initialAuthTab('login')).toBe('login');
     expect(initialAuthTab(undefined)).toBe('login');
     expect(initialAuthTab('anything')).toBe('login');
+  });
+});
+
+describe('initialCardFace', () => {
+  it('shows the front of the card when no tab is requested', () => {
+    expect(initialCardFace(undefined)).toBe('front');
+    expect(initialCardFace(null)).toBe('front');
+    expect(initialCardFace('')).toBe('front');
+  });
+
+  it('opens the form matching the tab parameter already flipped', () => {
+    expect(initialCardFace('signup')).toBe('signup');
+    expect(initialCardFace('login')).toBe('login');
   });
 });

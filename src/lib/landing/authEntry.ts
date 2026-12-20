@@ -2,6 +2,8 @@ export const DEFAULT_DESTINATION = '/dashboard';
 
 export type AuthTab = 'login' | 'signup';
 
+export type CardFace = 'front' | AuthTab;
+
 const SIGNUP_TAB_PARAM = 'signup';
 
 export function safeRedirect(path: string | null | undefined): string {
@@ -10,4 +12,8 @@ export function safeRedirect(path: string | null | undefined): string {
 
 export function initialAuthTab(tabParam: string | null | undefined): AuthTab {
   return tabParam === SIGNUP_TAB_PARAM ? 'signup' : 'login';
+}
+
+export function initialCardFace(tabParam: string | null | undefined): CardFace {
+  return tabParam ? initialAuthTab(tabParam) : 'front';
 }

@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useSignupMutation } from '@/lib/queries/auth';
 import { signupSchema } from '@/lib/schemas/auth';
 import {
+  SIGNUP_PART_FIELDS,
+  SIGNUP_PARTS,
   hasNoProblems,
+  partIsValid,
   phoneKeystroke,
   signupPayload,
   signupProblems,
@@ -15,11 +18,13 @@ import {
   usernameKeystroke,
   type DobParts,
   type SignupField,
+  type SignupPart,
   type SignupPayload,
 } from '@/lib/domain/signupForm';
 import UsernameField from './signup/UsernameField';
 import DobField from './signup/DobField';
 import PasswordFields from './signup/PasswordFields';
+import SignupStepIndicator from './signup/SignupStepIndicator';
 import { useUsernameAvailability } from './signup/useUsernameAvailability';
 import { ERROR_CLASS, INPUT_CLASS, LABEL_CLASS } from './signup/fieldStyles';
 
@@ -31,6 +36,8 @@ const EMPTY_DOB: DobParts = { day: '', month: '', year: '' };
 const FOCUSABLE_SELECTOR = 'input, select';
 const SUBMIT_SELECTOR = 'button[type="submit"]';
 const NAME_MAX_LENGTH = 100;
+const FIRST_PART: SignupPart = 1;
+const FINAL_PART: SignupPart = 2;
 
 function serverAccepts(field: keyof SignupPayload, value: string): boolean {
   return signupSchema.shape[field].safeParse(value).success;
@@ -53,8 +60,10 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
   const [touched, setTouched] = useState<Set<SignupField>>(() => new Set());
   const [showAllErrors, setShowAllErrors] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [part, setPart] = useState<SignupPart>(FIRST_PART);
 
   const isLoading = signupMutation.isPending;
+  const isFinalPart = part === FINAL_PART;
   const availability = useUsernameAvailability(username, usernameFormatError(username) === null);
   const alternatives = useMemo(
     () => (availability === 'taken' ? usernameAlternatives(username) : []),
@@ -66,6 +75,8 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
 
   const markTouched = (field: SignupField) =>
     setTouched((current) => (current.has(field) ? current : new Set(current).add(field)));
+  const touchFields = (fields: readonly SignupField[]) =>
+    setTouched((current) => new Set([...Array.from(current), ...fields]));
   const visibleProblem = (field: SignupField) =>
     showAllErrors || touched.has(field) ? problems[field] : null;
 
@@ -88,6 +99,12 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     setUsername(candidate);
     setUsernameRejection(null);
     setUsernameEdited(true);
+  };
+
+  const focusFirstField = () => {
+    window.requestAnimationFrame(() => {
+      formRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    });
   };
 
   const submitViaButton = () => {
@@ -119,10 +136,29 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     });
   };
 
+  const returnToPart = (target: SignupPart) => {
+    setPart(target);
+    touchFields(SIGNUP_PART_FIELDS[target]);
+    focusFirstProblem();
+  };
+
+  const goToPart = (target: SignupPart) => {
+    setPart(target);
+    focusFirstField();
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isLoading) return;
     setServerError('');
+    if (!partIsValid(problems, FIRST_PART)) {
+      returnToPart(FIRST_PART);
+      return;
+    }
+    if (!isFinalPart) {
+      goToPart(FINAL_PART);
+      return;
+    }
     if (!hasNoProblems(problems)) {
       setShowAllErrors(true);
       focusFirstProblem();
@@ -145,8 +181,16 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
   const emailProblem = visibleProblem('email');
   const phoneProblem = visibleProblem('phone');
 
+  const submitLabel = isFinalPart
+    ? isLoading
+      ? 'Creating your account...'
+      : 'Create account'
+    : 'Next';
+
   return (
-    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="space-y-5">
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="space-y-3">
+      <SignupStepIndicator current={part} total={SIGNUP_PARTS.length} />
+
       {serverError && (
         <div
           role="alert"
@@ -156,106 +200,126 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
         </div>
       )}
 
-      <div>
-        <label htmlFor="signup-name" className={LABEL_CLASS}>
-          Full name
-        </label>
-        <input
-          id="signup-name"
-          type="text"
-          name="name"
-          autoComplete="name"
-          autoCapitalize="words"
-          enterKeyHint="next"
-          maxLength={NAME_MAX_LENGTH}
-          value={name}
-          onChange={(event) => handleNameChange(event.target.value)}
-          onBlur={() => markTouched('name')}
-          placeholder="John Doe"
+      {!isFinalPart && (
+        <>
+          <div>
+            <label htmlFor="signup-name" className={LABEL_CLASS}>
+              Full name
+            </label>
+            <input
+              id="signup-name"
+              type="text"
+              name="name"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              maxLength={NAME_MAX_LENGTH}
+              value={name}
+              onChange={(event) => handleNameChange(event.target.value)}
+              onBlur={() => markTouched('name')}
+              placeholder="John Doe"
+              disabled={isLoading}
+              aria-invalid={!!nameProblem}
+              className={INPUT_CLASS}
+            />
+            {nameProblem && <p className={ERROR_CLASS}>{nameProblem}</p>}
+          </div>
+
+          <UsernameField
+            value={username}
+            onChange={handleUsernameChange}
+            rejection={usernameRejection}
+            formatError={usernameFormatError(username)}
+            availability={availability}
+            alternatives={alternatives}
+            onPickAlternative={pickAlternative}
+            showErrors={showAllErrors || touched.has('username')}
+            disabled={isLoading}
+          />
+
+          <div>
+            <label htmlFor="signup-email" className={LABEL_CLASS}>
+              Email
+            </label>
+            <input
+              id="signup-email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="email"
+              enterKeyHint="next"
+              value={email}
+              onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))}
+              onBlur={() => markTouched('email')}
+              placeholder="john@example.com"
+              disabled={isLoading}
+              aria-invalid={!!emailProblem}
+              className={INPUT_CLASS}
+            />
+            {emailProblem && <p className={ERROR_CLASS}>{emailProblem}</p>}
+          </div>
+        </>
+      )}
+
+      {isFinalPart && (
+        <>
+          <div>
+            <label htmlFor="signup-phone" className={LABEL_CLASS}>
+              Phone
+            </label>
+            <input
+              id="signup-phone"
+              type="tel"
+              name="phone"
+              autoComplete="tel"
+              inputMode="tel"
+              enterKeyHint="next"
+              value={phone}
+              onChange={(event) => setPhone(phoneKeystroke(event.target.value))}
+              onBlur={() => markTouched('phone')}
+              placeholder="+91 98765 43210"
+              disabled={isLoading}
+              aria-invalid={!!phoneProblem}
+              className={INPUT_CLASS}
+            />
+            {phoneProblem && <p className={ERROR_CLASS}>{phoneProblem}</p>}
+          </div>
+
+          <DobField parts={dobParts} onChange={setDobParts} showError={showAllErrors} disabled={isLoading} />
+
+          <PasswordFields
+            password={password}
+            confirmPassword={confirmPassword}
+            onPasswordChange={setPassword}
+            onConfirmChange={setConfirmPassword}
+            showErrors={showAllErrors}
+            disabled={isLoading}
+          />
+        </>
+      )}
+
+      <div className="flex gap-2 pt-1">
+        {isFinalPart && (
+          <button
+            type="button"
+            onClick={() => goToPart(FIRST_PART)}
+            disabled={isLoading}
+            className="rounded-xl border border-gray-300 px-4 py-3 text-base font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          >
+            Previous
+          </button>
+        )}
+        <button
+          type="submit"
           disabled={isLoading}
-          aria-invalid={!!nameProblem}
-          className={INPUT_CLASS}
-        />
-        {nameProblem && <p className={ERROR_CLASS}>{nameProblem}</p>}
+          className="flex-1 rounded-xl bg-violet-600 py-3 text-base font-semibold text-white shadow-md shadow-violet-600/25 transition hover:bg-violet-700 disabled:opacity-60"
+        >
+          {submitLabel}
+        </button>
       </div>
-
-      <UsernameField
-        value={username}
-        onChange={handleUsernameChange}
-        rejection={usernameRejection}
-        formatError={usernameFormatError(username)}
-        availability={availability}
-        alternatives={alternatives}
-        onPickAlternative={pickAlternative}
-        showErrors={showAllErrors}
-        disabled={isLoading}
-      />
-
-      <div>
-        <label htmlFor="signup-email" className={LABEL_CLASS}>
-          Email
-        </label>
-        <input
-          id="signup-email"
-          type="email"
-          name="email"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          inputMode="email"
-          enterKeyHint="next"
-          value={email}
-          onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))}
-          onBlur={() => markTouched('email')}
-          placeholder="john@example.com"
-          disabled={isLoading}
-          aria-invalid={!!emailProblem}
-          className={INPUT_CLASS}
-        />
-        {emailProblem && <p className={ERROR_CLASS}>{emailProblem}</p>}
-      </div>
-
-      <div>
-        <label htmlFor="signup-phone" className={LABEL_CLASS}>
-          Phone
-        </label>
-        <input
-          id="signup-phone"
-          type="tel"
-          name="phone"
-          autoComplete="tel"
-          inputMode="tel"
-          enterKeyHint="next"
-          value={phone}
-          onChange={(event) => setPhone(phoneKeystroke(event.target.value))}
-          onBlur={() => markTouched('phone')}
-          placeholder="+91 98765 43210"
-          disabled={isLoading}
-          aria-invalid={!!phoneProblem}
-          className={INPUT_CLASS}
-        />
-        {phoneProblem && <p className={ERROR_CLASS}>{phoneProblem}</p>}
-      </div>
-
-      <DobField parts={dobParts} onChange={setDobParts} showError={showAllErrors} disabled={isLoading} />
-
-      <PasswordFields
-        password={password}
-        confirmPassword={confirmPassword}
-        onPasswordChange={setPassword}
-        onConfirmChange={setConfirmPassword}
-        showErrors={showAllErrors}
-        disabled={isLoading}
-      />
-
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full rounded-xl bg-violet-600 py-3 text-base font-semibold text-white shadow-md shadow-violet-600/25 transition hover:bg-violet-700 disabled:opacity-60"
-      >
-        {isLoading ? 'Creating your account...' : 'Create account'}
-      </button>
     </form>
   );
 }
