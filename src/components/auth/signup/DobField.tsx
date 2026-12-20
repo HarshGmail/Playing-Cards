@@ -7,18 +7,18 @@ import {
   daysInMonth,
   type DobParts,
 } from '@/lib/domain/signupForm';
-import { ERROR_CLASS, INPUT_CLASS, LABEL_CLASS } from './fieldStyles';
+import { ERROR_CLASS, LABEL_CLASS, inputClass } from './fieldStyles';
 
 interface DobFieldProps {
   parts: DobParts;
   onChange: (next: DobParts) => void;
   showError: boolean;
   disabled: boolean;
+  compact: boolean;
 }
 
-const SELECT_CLASS = `${INPUT_CLASS} appearance-none pr-8`;
-
-export default function DobField({ parts, onChange, showError, disabled }: DobFieldProps) {
+export default function DobField({ parts, onChange, showError, disabled, compact }: DobFieldProps) {
+  const selectClass = `${inputClass(compact)} appearance-none pr-8`;
   const currentYear = new Date().getFullYear();
   const years = useMemo(
     () => Array.from({ length: currentYear - DOB_OLDEST_YEAR + 1 }, (_, index) => currentYear - index),
@@ -51,7 +51,7 @@ export default function DobField({ parts, onChange, showError, disabled }: DobFi
           onChange={(event) => update('day', event.target.value)}
           disabled={disabled}
           aria-invalid={missing && !parts.day}
-          className={SELECT_CLASS}
+          className={selectClass}
         >
           <option value="">Day</option>
           {days.map((day) => (
@@ -68,7 +68,7 @@ export default function DobField({ parts, onChange, showError, disabled }: DobFi
           onChange={(event) => update('month', event.target.value)}
           disabled={disabled}
           aria-invalid={missing && !parts.month}
-          className={SELECT_CLASS}
+          className={selectClass}
         >
           <option value="">Month</option>
           {MONTH_NAMES.map((name, index) => (
@@ -85,7 +85,7 @@ export default function DobField({ parts, onChange, showError, disabled }: DobFi
           onChange={(event) => update('year', event.target.value)}
           disabled={disabled}
           aria-invalid={missing && !parts.year}
-          className={SELECT_CLASS}
+          className={selectClass}
         >
           <option value="">Year</option>
           {years.map((year) => (

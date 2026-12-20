@@ -26,11 +26,15 @@ import DobField from './signup/DobField';
 import PasswordFields from './signup/PasswordFields';
 import SignupStepIndicator from './signup/SignupStepIndicator';
 import { useUsernameAvailability } from './signup/useUsernameAvailability';
-import { ERROR_CLASS, INPUT_CLASS, LABEL_CLASS } from './signup/fieldStyles';
+import { ERROR_CLASS, LABEL_CLASS, fieldStackClass, inputClass } from './signup/fieldStyles';
 
 interface SignupFormProps {
   onSuccess?: () => void;
+  compact?: boolean;
 }
+
+const COMFORTABLE_ACTION_PADDING_CLASSES = 'py-3';
+const COMPACT_ACTION_PADDING_CLASSES = 'py-2.5';
 
 const EMPTY_DOB: DobParts = { day: '', month: '', year: '' };
 const FOCUSABLE_SELECTOR = 'input, select';
@@ -43,8 +47,9 @@ function serverAccepts(field: keyof SignupPayload, value: string): boolean {
   return signupSchema.shape[field].safeParse(value).success;
 }
 
-export default function SignupForm({ onSuccess }: SignupFormProps) {
+export default function SignupForm({ onSuccess, compact = false }: SignupFormProps) {
   const router = useRouter();
+  const actionPaddingClasses = compact ? COMPACT_ACTION_PADDING_CLASSES : COMFORTABLE_ACTION_PADDING_CLASSES;
   const signupMutation = useSignupMutation();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -188,7 +193,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     : 'Next';
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="space-y-3">
+    <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className={fieldStackClass(compact)}>
       <SignupStepIndicator current={part} total={SIGNUP_PARTS.length} />
 
       {serverError && (
@@ -220,7 +225,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
               placeholder="John Doe"
               disabled={isLoading}
               aria-invalid={!!nameProblem}
-              className={INPUT_CLASS}
+              className={inputClass(compact)}
             />
             {nameProblem && <p className={ERROR_CLASS}>{nameProblem}</p>}
           </div>
@@ -235,6 +240,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
             onPickAlternative={pickAlternative}
             showErrors={showAllErrors || touched.has('username')}
             disabled={isLoading}
+            compact={compact}
           />
 
           <div>
@@ -257,7 +263,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
               placeholder="john@example.com"
               disabled={isLoading}
               aria-invalid={!!emailProblem}
-              className={INPUT_CLASS}
+              className={inputClass(compact)}
             />
             {emailProblem && <p className={ERROR_CLASS}>{emailProblem}</p>}
           </div>
@@ -283,12 +289,18 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
               placeholder="+91 98765 43210"
               disabled={isLoading}
               aria-invalid={!!phoneProblem}
-              className={INPUT_CLASS}
+              className={inputClass(compact)}
             />
             {phoneProblem && <p className={ERROR_CLASS}>{phoneProblem}</p>}
           </div>
 
-          <DobField parts={dobParts} onChange={setDobParts} showError={showAllErrors} disabled={isLoading} />
+          <DobField
+            parts={dobParts}
+            onChange={setDobParts}
+            showError={showAllErrors}
+            disabled={isLoading}
+            compact={compact}
+          />
 
           <PasswordFields
             password={password}
@@ -297,6 +309,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
             onConfirmChange={setConfirmPassword}
             showErrors={showAllErrors}
             disabled={isLoading}
+            compact={compact}
           />
         </>
       )}
@@ -307,7 +320,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
             type="button"
             onClick={() => goToPart(FIRST_PART)}
             disabled={isLoading}
-            className="rounded-xl border border-gray-300 px-4 py-3 text-base font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            className={`rounded-xl border border-gray-300 px-4 ${actionPaddingClasses} text-base font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-60 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800`}
           >
             Previous
           </button>
@@ -315,7 +328,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
         <button
           type="submit"
           disabled={isLoading}
-          className="flex-1 rounded-xl bg-violet-600 py-3 text-base font-semibold text-white shadow-md shadow-violet-600/25 transition hover:bg-violet-700 disabled:opacity-60"
+          className={`flex-1 rounded-xl bg-violet-600 ${actionPaddingClasses} text-base font-semibold text-white shadow-md shadow-violet-600/25 transition hover:bg-violet-700 disabled:opacity-60`}
         >
           {submitLabel}
         </button>

@@ -20,11 +20,11 @@ const HALF_TURN_DEGREES = 180;
 const FLIP_EASING = 'easeInOut';
 
 const CARD_FRAME_CLASSES =
-  'mx-auto aspect-[380/680] w-full max-w-[360px] lg:mx-0 lg:aspect-auto lg:h-[680px] lg:w-[380px] lg:max-w-none';
+  'mx-auto aspect-[380/680] w-[min(100%,360px,calc(72dvh*380/680))] lg:mx-0 lg:w-[320px]';
 const CARD_FACE_CLASSES =
   'absolute inset-0 overflow-hidden rounded-2xl border border-gray-300 bg-white shadow-xl [backface-visibility:hidden] dark:border-gray-700 dark:bg-gray-900';
-const CARD_BACK_PADDING_CLASSES = 'flex h-full flex-col p-5 sm:p-6';
-const BACK_BAR_CLASSES = 'mb-4 flex items-center justify-between gap-3';
+const CARD_BACK_PADDING_CLASSES = 'flex h-full flex-col p-5 sm:p-6 lg:p-4';
+const BACK_BAR_CLASSES = 'mb-3 flex items-center justify-between gap-3';
 const BACK_BUTTON_CLASSES =
   'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white';
 const FORM_SCROLL_CLASSES = 'min-h-0 flex-1 overflow-y-auto px-1 pb-1';
@@ -103,7 +103,7 @@ export default function LandingAuthCard({ destination, initialFace }: LandingAut
               </div>
               <div className={FORM_SCROLL_CLASSES}>
                 {choice === 'signup' ? (
-                  <SignupForm onSuccess={goToDestination} />
+                  <SignupForm onSuccess={goToDestination} compact />
                 ) : (
                   <LoginForm onSuccess={goToDestination} />
                 )}
