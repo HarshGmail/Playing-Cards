@@ -56,7 +56,7 @@ export default function RootLayout({
           </ThemeProvider>
         </QueryProvider>
         <ServiceWorkerRegister />
-        <Analytics />
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   );

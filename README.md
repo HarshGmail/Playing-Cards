@@ -79,7 +79,27 @@ docs/               Game rules
 
 ## Deployment
 
-Deploys on Vercel. Set the environment variables above in the project settings.
+Runs on the home server (see [Home server](#home-server)). Vercel still serves the app until the switch; set the environment variables above in its project settings.
+
+## Home server
+
+The app runs as one container on the home server (`noddy`, Linux with Docker), behind the existing Cloudflare Tunnel at https://playing-cards.my-finances.site. MongoDB stays on Atlas. `compose.yml` publishes only `127.0.0.1:3100`, and the container joins the external `home` network so the tunnel connector can reach `http://playing-cards:3000`.
+
+First run:
+
+1. Clone the repo to `~/PlayingCards`.
+2. On the Mac, run `npx vercel env pull .env.production`, then `scp` it to the server as `~/PlayingCards/.env`. Keep the variable names and values; `compose.yml` already sets `NODE_ENV`, `PORT` and an empty `VERCEL`, so the values pulled from Vercel cannot switch those on or off. No variable holds the public URL: the app reads the host from each request.
+3. Run `./cards up`. It refuses to run with local edits to tracked files, fast-forwards the checkout, builds the image, starts the container and waits for the health check (`GET /api/health`).
+4. Run `./cards install-cron`. It installs a systemd user timer that calls `/api/cron/game-time` every day at 16:00 UTC with `CRON_SECRET` from `.env`. Run `sudo loginctl enable-linger $USER` once so the timer fires without a login session.
+5. In Cloudflare, add the public hostname `playing-cards.my-finances.site` to the tunnel, pointing at `http://playing-cards:3000`. It needs no Access policy: the app has its own login.
+6. If MongoDB Atlas Network Access is not `0.0.0.0/0`, add the server's public IP.
+
+Things to know at the switch:
+
+- Users must log in again on the new domain. Cookies are per domain.
+- Push subscriptions and installed PWAs are per domain, so each device has to install the app again and allow notifications there.
+
+Day to day: `./cards up` to deploy, `./cards logs`, `./cards status`, `./cards down`. The web push public key is inlined at build time, so change `NEXT_PUBLIC_VAPID_PUBLIC_KEY` only together with a `./cards up`.
 
 ## License
 
