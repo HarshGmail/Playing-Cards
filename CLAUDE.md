@@ -18,6 +18,7 @@ Score tracker for card games (house variant: Least Count, see `docs/LEAST_COUNT.
 - Online Least Showdown (`Match.playMode: 'online'`, `Match.deckCount`, `onlineShowdownGames` collection, `/api/matches/[id]/online`, `domain/onlineShowdown.ts`, `lib/cards/secureShuffle.ts`, `components/match/online/`): see `docs/ONLINE_PLAY.md`.
 - Live games (engine contract in `lib/live/engine.ts`, server and client registries, generic `/api/matches/[id]/live` route, `liveGames` collection, demo rounds, and how to add a game): see `docs/LIVE_GAMES.md`.
 - Realtime updates over `/ws` (invalidation-only frames, `publishMatchChange` / `publishUserChange`, the shared client socket in `lib/realtime/`): see `docs/REALTIME.md`.
+- Move notice from the old Vercel address (`lib/moved/`, `components/move/`, `app/moved/`, the `middleware.ts` 410 and rewrite, `scripts/announce-move.ts`): driven only by `NEXT_PUBLIC_MOVED_TO_URL` and `NEXT_PUBLIC_OLD_SITE_CLOSES_ON`, inert when unset.
 - MCP endpoint `/api/mcp` and its tools (`lib/mcp/`), plus the CSV data export for connected assistants (`lib/csv/`, `lib/mcp/export/`): see `docs/MCP.md`.
 - `src/lib/events/matchEvents.ts` = `onRoundsChanged` / `onMatchEnded` hooks that recompute standings, stats and send notifications.
 - `src/lib/db/collections.ts` = DB doc types + collection getters. `src/types/index.ts` = client/API types.

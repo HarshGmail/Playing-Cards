@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
 import InstallBanner from '@/components/pwa/InstallBanner';
+import MoveNotice from '@/components/move/MoveNotice';
 import { INSTALL_CAPTURE_SCRIPT } from '@/lib/install/capture';
 import { THEME_INIT_SCRIPT } from '@/lib/theme/theme';
 
@@ -51,6 +52,7 @@ export default function RootLayout({
       <body>
         <QueryProvider>
           <ThemeProvider>
+            <MoveNotice />
             <InstallBanner />
             {children}
           </ThemeProvider>
