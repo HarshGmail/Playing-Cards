@@ -5,13 +5,16 @@ import { Crown } from 'lucide-react';
 import Avatar from '@/components/common/Avatar';
 import { formatRatingWithUncertainty } from '@/lib/domain/ratingExplainer';
 import { getRatingTier, TIER_BADGE_CLASSES } from '@/lib/domain/ratingTier';
-import type { PublicLeaderboardRow } from '@/lib/domain/publicLeaderboard';
+import {
+  landingVisibleLeaderboardRows,
+  type PublicLeaderboardRow,
+} from '@/lib/domain/publicLeaderboard';
 import {
   DEFAULT_PUBLIC_LEADERBOARD_GAME,
   publicRatedFormatByKey,
   publicRatedFormats,
 } from '@/lib/games/publicLeaderboardFormats';
-import { usePublicLeaderboardQuery } from '@/lib/queries/publicLeaderboard';
+import { usePrefetchPublicLeaderboards, usePublicLeaderboardQuery } from '@/lib/queries/publicLeaderboard';
 import LeaderboardFormatPills from './LeaderboardFormatPills';
 
 const SCROLL_BOX_CLASSES =
@@ -92,7 +95,9 @@ function RankingsBody({
 export default function PublicLeaderboardPanel({ initialRows }: { initialRows: PublicLeaderboardRow[] }) {
   const [selectedKey, setSelectedKey] = useState(DEFAULT_PUBLIC_LEADERBOARD_GAME);
   const query = usePublicLeaderboardQuery(selectedKey, initialRows);
+  usePrefetchPublicLeaderboards();
   const formatName = publicRatedFormatByKey(selectedKey)?.label ?? FORMATS[0].label;
+  const visibleRows = query.data === undefined ? undefined : landingVisibleLeaderboardRows(query.data);
 
   return (
     <section aria-labelledby="global-leaderboard-heading" className="space-y-4">
@@ -105,7 +110,7 @@ export default function PublicLeaderboardPanel({ initialRows }: { initialRows: P
       </h2>
       <LeaderboardFormatPills formats={FORMATS} selectedKey={selectedKey} onSelect={setSelectedKey} />
       <RankingsBody
-        rows={query.data}
+        rows={visibleRows}
         isPending={query.isPending}
         isError={query.isError}
         formatName={formatName}

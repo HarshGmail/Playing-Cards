@@ -29,3 +29,9 @@ export function toPublicLeaderboardRow(rank: number, row: LeaderboardRow): Publi
 export function publicRankedRows(rows: LeaderboardRow[]): PublicLeaderboardRow[] {
   return rows.flatMap((row) => (row.rank === null ? [] : [toPublicLeaderboardRow(row.rank, row)]));
 }
+
+export const LANDING_LEADERBOARD_VISIBLE_ROWS = 10;
+
+export function landingVisibleLeaderboardRows(rows: PublicLeaderboardRow[]): PublicLeaderboardRow[] {
+  return rows.slice(0, LANDING_LEADERBOARD_VISIBLE_ROWS);
+}

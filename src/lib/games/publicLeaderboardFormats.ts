@@ -22,3 +22,10 @@ export function publicLeaderboardGameKeyFrom(requested: string | null): string |
   const gameKey = requested ?? DEFAULT_PUBLIC_LEADERBOARD_GAME;
   return publicRatedFormatByKey(gameKey) ? gameKey : null;
 }
+
+export function publicLeaderboardPrefetchGameKeys(): string[] {
+  const otherKeys = publicRatedFormats()
+    .map((format) => format.key)
+    .filter((key) => key !== DEFAULT_PUBLIC_LEADERBOARD_GAME);
+  return [DEFAULT_PUBLIC_LEADERBOARD_GAME, ...otherKeys];
+}
